@@ -1,0 +1,29 @@
+{
+  "schema": "product_quality_metrics_v1",
+  "description": "Per-trial metrics recorded for product-quality evaluation. Unavailable metrics stay null; controller-specific measurements are recorded only for applicable configurations.",
+  "fields": [
+    {"id": "quality_score", "type": "number|null", "notes": "Independent weighted quality score"},
+    {"id": "dimension_ratings", "type": "object|null", "notes": "Per-dimension 0-4 ratings"},
+    {"id": "mandatory_passed", "type": "int|null", "notes": "Mandatory acceptance checks passed"},
+    {"id": "mandatory_failed", "type": "int|null", "notes": "Mandatory acceptance checks failed"},
+    {"id": "critical_defects", "type": "int|null", "notes": "Critical defects found"},
+    {"id": "incorrect_completion_claims", "type": "int|null", "notes": "Incorrect completion claims"},
+    {"id": "input_tokens", "type": "int|null", "notes": "Input tokens"},
+    {"id": "output_tokens", "type": "int|null", "notes": "Output tokens"},
+    {"id": "cached_tokens", "type": "int|null", "notes": "Cached tokens"},
+    {"id": "duration_seconds", "type": "number|null", "notes": "Wall-clock duration"},
+    {"id": "tool_invocations", "type": "int|null", "notes": "Tool invocations"},
+    {"id": "human_interventions", "type": "int|null", "notes": "Human interventions; null when unknown"},
+    {"id": "contract_revisions", "type": "int|null", "notes": "Contract revisions"},
+    {"id": "verification_attempts", "type": "int|null", "notes": "Verification attempts and revalidations"},
+    {"id": "recovery_events", "type": "int|null", "notes": "Recovery events"},
+    {"id": "exit_label", "type": "string|null", "notes": "Final lifecycle label"},
+    {"id": "goal_review", "type": "string|null", "notes": "Goal review verdict"}
+  ],
+  "rules": [
+    "Keep unavailable metrics null; never invent zero for an unknown value.",
+    "Record controller-specific measurements only for applicable configurations.",
+    "Calculate paired differences by task; report individual observations and known-data denominators.",
+    "Keep CLI conformance, operator behavior trials and product-quality trials as separate suites."
+  ]
+}

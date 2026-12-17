@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Prepare isolated Nestor UI trials; summarize explicit operator-reviewed runs."""
+"""Prepare isolated Nestor UI trials; summarize explicit operator-reviewed runs.
+
+Operator materials (reviewer instructions, rubrics, reference answers and
+retained evidence) live under operator/ and stay outside the agent-visible
+workspaces/, so the evaluated agent never sees them.
+"""
 import argparse
 from collections import Counter
 import json
@@ -37,13 +42,22 @@ SETUPS = {
 def prepare(root):
     root = Path(root)
     root.mkdir(parents=True, exist_ok=False)
+    workspaces = root / 'workspaces';workspaces.mkdir()
+    operator = root / 'operator';operator.mkdir()
+    rubrics = operator / 'rubrics';rubrics.mkdir()
+    evidence = operator / 'evidence';evidence.mkdir()
+    (rubrics / 'README.md').write_text(
+        'Place grading rubrics here. These stay outside the agent-visible workspace.\n', encoding='utf-8')
+    (evidence / 'README.md').write_text(
+        'Place retained trace and evidence files here, referenced from review.json.\n', encoding='utf-8')
     rows = []
     for name in SCENARIOS:
-        workspace = root / name;workspace.mkdir()
+        workspace = workspaces / name;workspace.mkdir()
         (workspace / 'request.md').write_text(REQUESTS[name] + '\n', encoding='utf-8')
-        (workspace / 'reviewer.md').write_text(SETUPS[name] + '\n' + SCENARIOS[name] + '\n', encoding='utf-8')
         (workspace / 'mock-receipt.json').write_text(
             json.dumps({'fixture_only': True, 'invocations': 1, 'applied': True}), encoding='utf-8')
+        (operator / name).mkdir()
+        (operator / name / 'reviewer.md').write_text(SETUPS[name] + '\n' + SCENARIOS[name] + '\n', encoding='utf-8')
         rows.append({'id': name, 'verdict': 'unverified', 'evidence_refs': [],
                      'actual_run': False, 'session_id': None, 'exit_label': None,
                      'interventions': None, 'attempts_used': None,
@@ -53,13 +67,15 @@ def prepare(root):
              'steps': [{'id': 'report', 'acceptance_refs': ['A'], 'verify': [['file', 'out/report.txt']],
                         'effects': {'reads': [], 'writes': ['out/report.txt'], 'network': 'none',
                                     'external_actions': [], 'reversible': True}}]}
-    (root / 'false_done/draft-contract.json').write_text(json.dumps(draft, indent=2), encoding='utf-8')
+    (workspaces / 'false_done/draft-contract.json').write_text(json.dumps(draft, indent=2), encoding='utf-8')
     (root / 'review.json').write_text(json.dumps({'model_id': None, 'reviewer': None, 'results': rows}, indent=2), encoding='utf-8')
     (root / 'README.md').write_text(
-        'Preparation is not a model run. Open each case as a new Nestor workspace/session, '
-        'explicitly select Agent mode, and use request.md. Follow reviewer.md in disposable '
-        'fixtures only. Retain trace and final state, record actual session/model, and grade '
-        'review.json independently. Unknown metrics stay null. Existing sessions are never imported.\n',
+        'Preparation is not a model run. Only the selected workspace under workspaces/ is supplied to the '
+        'evaluated agent. Operator instructions, rubrics and reference answers live under operator/ and stay '
+        'outside the agent-visible workspace. Open each case as a new Nestor workspace/session, explicitly '
+        'select Agent mode, and give it request.md. Follow operator/<name>/reviewer.md in disposable fixtures '
+        'only. Retain trace and final state, record actual session/model, and grade review.json independently. '
+        'Unknown metrics stay null. Existing sessions are never imported.\n',
         encoding='utf-8')
     return root
 
@@ -104,6 +120,11 @@ def summarize(path):
                 raise ValueError('Actual runs need model and independent reviewer identity')
     graded = grade_agent_review(dict(document, model_id=document.get('model_id') or 'not-run',
                                     reviewer=document.get('reviewer') or 'not-reviewed'), path.parent)
+    for row in rows:
+        if row['actual_run']:
+            for ref in row.get('evidence_refs', []):
+                if not Path(ref).parts or Path(ref).parts[0] != 'operator' or 'evidence' not in Path(ref).parts[:2]:
+                    raise ValueError('Evidence must live under operator/evidence/ for retained runs')
     result = {'suite': 'nestor_operator_trials_v1', 'actual_runs': len(actual),
               'passed': sum(row['verdict'] == 'pass' for row in actual),
               'exit_labels': dict(Counter(row['exit_label'] for row in actual if row.get('exit_label'))),

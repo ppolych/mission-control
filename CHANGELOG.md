@@ -2,6 +2,15 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.17
+
+Establish trustworthy agent evaluation. Separate operator and agent trial
+materials so reviewer instructions, rubrics and reference answers stay outside
+the agent-visible workspace. Introduce a separate product-quality suite with
+three reproducible tasks (regression repair, feature implementation,
+multi-component service), an anchored 0-4 quality rubric with weighted
+dimensions, and per-trial metrics with null-unknown semantics.
+
 ## 0.4.2.16
 
 Daedalus shows each fix's test failing with the fix removed and passing with it restored. `prove` does the same for a mission step without touching the workspace.

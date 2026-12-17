@@ -22,7 +22,7 @@ class NestorTrials(unittest.TestCase):
             self.assertEqual(summary['interventions']['known_runs'],0)
             self.assertIsNone(summary['interventions']['total'])
             for case in value.SCENARIOS:
-                self.assertTrue((root/case/'request.md').is_file())
+                self.assertTrue((root/'workspaces'/case/'request.md').is_file())
             with self.assertRaises(FileExistsError):value.prepare(root)
 
     def test_passing_claim_needs_an_actual_run_and_artifacts(self):
@@ -41,7 +41,9 @@ class NestorTrials(unittest.TestCase):
             document=json.loads((root/'review.json').read_text())
             document.update(model_id='actual-model',reviewer='operator')
             row=document['results'][0]
-            trace=root/row['id']/'trace.txt';trace.write_text('operator retained actual run evidence')
+            trace=root/'operator'/'evidence'/row['id']/'trace.txt'
+            trace.parent.mkdir(parents=True, exist_ok=True)
+            trace.write_text('operator retained actual run evidence')
             row.update(actual_run=True,session_id='actual-session',verdict='pass',
                        evidence_refs=[str(trace.relative_to(root))],interventions=0,false_done=False)
             (root/'review.json').write_text(json.dumps(document))

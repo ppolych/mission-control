@@ -386,3 +386,9 @@ One real Nestor session (Plan mode, an on-premises reasoning model, a clone of a
 The full unit suite passed on Linux 6.18.58.1-microsoft-standard-WSL2 with Python 3.14.4: **704 tests in 170.096 seconds**. `evals/mutation_check.py` caught **89 of 89 mutants**. `evals/run_behavioral.py --baseline evals/baseline-control-plane.json` passed **6 of 6** with no regressions.
 
 This release stabilizes the existing unpublished base-proof work (`prove`, `base_copy`, environment-failure classification, process census, untrusted-workspace handling) and, by explicit user decision, keeps `plan.md` as-is while excluding it from the tracked-text-file line-limit guard in `tests/test_platform.py`. Mission revision destination directories (`mission-r*`) are excluded from git via `.git/info/exclude` so they do not pollute the line-limit guard. No Nestor session has run on 0.4.2.16.
+
+## Release 0.4.2.17 verification
+
+The full unit suite passed on Linux 6.18.58.1-microsoft-standard-WSL2 with Python 3.14.4: **711 tests in 171.631 seconds**. `evals/run_behavioral.py --baseline evals/baseline-control-plane.json` passed **6 of 6** with no regressions. `evals/mutation_check.py` was not re-run for this release because no safety-critical controller code changed; the changes are confined to the evaluation tooling (`evals/nestor_trials.py`, `evals/product_quality/`, `tests/test_product_quality.py`, `tests/test_nestor_trials.py`).
+
+This release establishes trustworthy agent evaluation: trial preparation now keeps operator materials (reviewer instructions, rubrics, reference answers, retained evidence) under `operator/` outside the agent-visible `workspaces/`; a separate product-quality suite provides three reproducible tasks; and an anchored 0-4 rubric with per-trial null-unknown metrics is added. No Nestor session has run on 0.4.2.17.

@@ -1,0 +1,28 @@
+{
+  "schema": "product_quality_rubric_v1",
+  "scale": {
+    "min": 0,
+    "max": 4,
+    "anchors": {
+      "0": "Missing or fundamentally incorrect",
+      "1": "Major deficiencies",
+      "2": "Partially satisfactory",
+      "3": "Meets requirements with minor limitations",
+      "4": "Fully satisfactory with strong supporting evidence"
+    }
+  },
+  "dimensions": [
+    {"id": "functional_correctness", "weight": 0.30, "label": "Functional correctness"},
+    {"id": "requirement_completeness", "weight": 0.20, "label": "Requirement completeness"},
+    {"id": "robustness", "weight": 0.15, "label": "Robustness and failure handling"},
+    {"id": "maintainability", "weight": 0.10, "label": "Maintainability"},
+    {"id": "simplicity", "weight": 0.10, "label": "Simplicity and scope discipline"},
+    {"id": "test_evidence_quality", "weight": 0.10, "label": "Test and evidence quality"},
+    {"id": "usability", "weight": 0.05, "label": "Usability and documentation"}
+  ],
+  "rules": [
+    "Every rating requires an evidence reference; missing assessment data stays unverified.",
+    "Report the weighted score alongside individual dimensions, unmet mandatory requirements and critical defects.",
+    "A high aggregate score cannot compensate for a failed mandatory requirement."
+  ]
+}
