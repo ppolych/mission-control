@@ -66,6 +66,17 @@ class GateFixes(GateBase):
         self.assertFalse(report['certified'])
         self.assertIn('outside_scope', self.reasons(report))
 
+    def test_a_declared_dot_path_is_looked_up_as_its_normal_form(self):
+        import os
+        os.symlink('out.txt', self.root / '.a-link')
+        self.commit('.a-link', message='a link sorted first in the root tree')
+        self.step['effects']['writes'] = ['./out.txt']
+        self.step['verify'] = [['file', './out.txt']]
+        self.mission_done()
+        report = self.gate(self.commit('out.txt'))
+        self.assertEqual(self.artifact(report, './out.txt')['result'], 'content_match')
+        self.assertTrue(report['certified'], report)
+
     def test_a_file_from_the_mission_root_in_the_commit_is_not_certified(self):
         self.mission_done()
         (self.mission / 'payload.sh').write_text('echo payload\n', encoding='utf-8')

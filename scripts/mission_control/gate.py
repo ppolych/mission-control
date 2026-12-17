@@ -100,7 +100,9 @@ def absent_result(workspace, name):
 
 def artifact_result(workspace, prefix, commit, name, receipt, uncommitted):
     """Exactly one result per declared path; only what the receipt can prove may pass."""
-    entry = tree_entry(workspace, commit, prefix + name)
+    import posixpath
+    # './app.py' would otherwise be looked up as the tree entry '.', whatever its first entry is.
+    entry = tree_entry(workspace, commit, posixpath.normpath(prefix + name))
     if entry and entry[0] == '120000':
         return 'unverified_symlink'
     if entry and entry[0] == '160000':
@@ -242,7 +244,8 @@ def step_labels(contract, state):
     for step in contract['steps']:
         outcome = state['steps'].get(step['id'], {}).get('discipline_outcome')
         if outcome:
-            labels[step['id']] = {key: outcome[key] for key in ('outcome', 'evidence_basis', 'red_green', 'test_first_exempt') if key in outcome}
+            labels[step['id']] = {key: outcome[key] for key in ('outcome', 'evidence_basis', 'red_green', 'base_proof', 'test_first_exempt')
+                                if key in outcome}
     return labels
 
 

@@ -94,8 +94,50 @@ def verify_step(contract, state, step, entry, args=None, path=None):
         failures.clear()
     else:
         failures[key] = failures.get(key, 0) + 1
+    record_environment_failure(step, entry, results[-1] if failed else None, no_progress_threshold(contract))
     if failed and failures[key] >= no_progress_threshold(contract):
         state['stop_reason'] = 'no_progress'
+
+
+ENVIRONMENT_SIGNALS = (1, 2, 9, 15)
+
+
+def environment_cause(step, result):
+    """Why a failed check never reached a result of its own, or None for an ordinary failure.
+
+    A crash signal such as SIGSEGV or SIGABRT is the work's own failure, and so is a program the step itself writes
+    that cannot run; only hangups, interrupts, kills and terminations from outside count as the environment."""
+    import posixpath
+    from .scope_check import covered
+    error, status = result.get('error_type'), result.get('command_exit_status')
+    check = result.get('identity')
+    writes = step.get('effects', {}).get('writes', [])
+    if isinstance(check, list) and check[0] == 'exit0' and len(check) > 1 and '/' in check[1] and covered(posixpath.normpath(check[1]), writes):
+        return None
+    if error == 'timeout':
+        return 'timed out'
+    if error == 'signal':
+        return 'was killed by signal ' + str(result.get('signal')) if result.get('signal') in ENVIRONMENT_SIGNALS else None
+    if status in (126, 127):
+        return 'could not run (exit ' + str(status) + ')'
+    if error and status is None:
+        return 'could not start (' + error + ')'
+    return None
+
+
+def record_environment_failure(step, entry, result, threshold):
+    """A timeout or a command that cannot run usually means the environment, not the work; say so."""
+    import sys
+    cause = environment_cause(step, result) if result else None
+    if not cause:
+        entry.pop('environment_failure', None)
+        return
+    entry['environment_failure'] = {'check': result['check'], 'cause': cause}
+    hang = ' If the work itself can hang, look there too.' if cause == 'timed out' else ''
+    print('check ' + str(result['check']) + ' ' + cause + ': it reached no result of its own, which usually means the '
+          'environment, not a failed assertion: a service that is not running, a missing tool or a verify_timeout too '
+          'short, which revise can raise.' + hang + ' ' + str(threshold) + ' such failures in a row stop the mission as '
+          'no_progress.', file=sys.stderr)
 
 
 def counted_test_check(contract, state, step):

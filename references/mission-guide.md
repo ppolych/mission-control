@@ -118,6 +118,12 @@ asks to continue.
 
 Each check defaults to a 60-second limit (`VERIFY_TIMEOUT`). Set step `verify_timeout`
 in the contract for slower suites, because two timeouts stop the mission as `no_progress`.
+A check that timed out, was killed by a hangup, interrupt, kill or termination signal, returned 126 or 127 or
+could not start usually means the environment: `verify` says so, `status` shows it as the step's
+`environment_failure`, and after a `no_progress` stop `next_action` names it for the step that stopped the mission.
+Look first at what the check needs, such as a running service or a longer timeout through `revise`; a timeout can
+also be a hang in the work. A crash signal such as SIGSEGV or SIGABRT, or a program the step itself writes that
+cannot run, is the work's failure and is not marked. The stop label stays `no_progress`.
 Checks must be safe to rerun and use the pinned mission workspace. JSON argv
 arrays remain exact. Deterministic checks fail fast and cannot be overridden
 by manual judgments. Verification runs in isolated process groups and cleans

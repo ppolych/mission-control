@@ -12,6 +12,7 @@ from decided_template import decided
 
 ROOT = Path(__file__).resolve().parents[1]
 SHELLS = ('bash', 'zsh')
+EXECUTABLES = ('scripts/verify.sh', 'scripts/no_progress.sh', 'evals/check_all.sh', 'templates/pre-push-gate.sh')
 PASTED_DOCUMENTS = ('SKILL.md', 'README.md')
 
 
@@ -122,8 +123,18 @@ class Wrappers(ShellBase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_tracked_wrappers_are_executable(self):
-        for name in ('verify.sh', 'no_progress.sh'):
-            self.assertTrue(os.access(ROOT / 'scripts' / name, os.X_OK), name)
+        for name in EXECUTABLES:
+            self.assertTrue(os.access(ROOT / name, os.X_OK), name)
+
+    def test_git_records_the_executable_bit(self):
+        """A checkout that drops file modes, or a commit made from one, would ship wrappers that cannot run directly."""
+        top = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+        # An extracted release inside some other repository is not this checkout, and there git lists nothing.
+        if top.returncode or Path(top.stdout.strip()).resolve() != ROOT.resolve():
+            self.skipTest('not a git checkout of this repository')
+        listed = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-s', '--', *EXECUTABLES], capture_output=True, text=True)
+        modes = {line.split('\t')[1]: line.split()[0] for line in listed.stdout.splitlines()}
+        self.assertEqual(modes, {name: '100755' for name in EXECUTABLES})
 
 
 class PastedBlocks(unittest.TestCase):

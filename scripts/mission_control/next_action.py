@@ -17,10 +17,21 @@ def _active_step(contract, state, root):
         if state['steps'].get(step['id'], {}).get('status') != 'in_progress':
             continue
         identifier = step['id']
-        from .test_first import needs_red
-        if needs_red(contract, step, state['steps'][identifier]):
-            return _report('red', ['red', '--step', identifier],
-                           'Write the test, then show it fails before implementing. test-first-note records why not.', root, identifier)
+        from .test_first import test_first_advice
+        advice = test_first_advice(contract, step, state['steps'][identifier], state.get('workspace'))
+        if advice == 'red':
+            note = ('The test changed after red and nothing is implemented yet: run red again.' if 'red' in state['steps'][identifier]
+                    else 'Write the test, then show it fails before implementing.')
+            return _report('red', ['red', '--step', identifier], note, root, identifier)
+        if advice == 'prove':
+            return _report('prove', ['prove', '--step', identifier],
+                           'After the work, show the tests fail without the implementation. It runs them in a temporary '
+                           'copy and does not change the workspace.', root, identifier)
+        if advice == 'note':
+            reason = state['steps'][identifier]['base_proof']['reason']
+            return _report('test_first_note', ['test-first-note', '--step', identifier, '--reason', 'TEXT'],
+                           'prove did not confirm the tests: ' + reason + '. Improve the tests and prove again, '
+                           'or record why.', root, identifier)
         guidance = step_guidance(contract, state, step, True)
         pending = guidance['missing_assessments'] + guidance['unverified_assessments']
         if pending:
@@ -128,12 +139,24 @@ def next_action(contract, state, root=None):
                        if (entry.get('discipline_outcome') or {}).get('red_green') == 'unconfirmed']
         if unconfirmed:
             note += ' Name each step whose test did not fail first, and why: unconfirmed red/green: ' + ', '.join(unconfirmed) + '.'
+        not_red = [name for name, entry in state['steps'].items()
+                   if (entry.get('discipline_outcome') or {}).get('base_proof') == 'not_red']
+        if not_red:
+            note += ' Say that the tests also passed without the implementation for: ' + ', '.join(not_red) + '.'
         if goal_review_status(state) == 'pass' and contract.get('discipline') == 'strict':
             note += ' Before any push, commit the result and run gate --commit SHA; it is read-only and proves content, not authorship.'
         return _report('report_outcome', [], note, root)
     if stop:
-        return _report('inspect_stop_reason', [], 'Stopped as ' + stop + '. Report it; resume only when the user asks.',
-                       root, requires_user=True)
+        note = 'Stopped as ' + stop + '. Report it; resume only when the user asks.'
+        from .budgets import no_progress_threshold
+        # Only the step whose repeated failure reached the threshold stopped the mission; others may be stale.
+        causes = [name + ' check ' + str(entry['environment_failure']['check']) + ' ' + entry['environment_failure']['cause']
+                  for name, entry in state['steps'].items() if entry.get('environment_failure')
+                  and max(entry.get('failures', {}).values(), default=0) >= no_progress_threshold(contract)]
+        if stop == 'no_progress' and causes:
+            note += (' The repeated failure is the environment, not the code: ' + '; '.join(causes) + '. Say what the check '
+                     'needs, such as a running service or a longer verify_timeout through revise.')
+        return _report('inspect_stop_reason', [], note, root, requires_user=True)
     found = _active_step(contract, state, root) or _open_step(contract, state, root)
     if found:
         return found

@@ -10,7 +10,13 @@ OWNERSHIP = 'unverified'
 
 
 def covered(name, declared):
-    return any(name == path or name.startswith(path.rstrip('/') + '/') for path in declared)
+    """Component-wise: 'app' covers 'app/x' but never 'application'. './src' and 'src//a' mean 'src' and 'src/a'."""
+    import posixpath
+    for path in declared:
+        path = posixpath.normpath(path)
+        if path != '.' and (name == path or name.startswith(path + '/')):
+            return True
+    return False
 
 
 def path_digest(workspace, name):
@@ -57,7 +63,8 @@ def snapshot(workspace, root):
 
 
 def committed_paths(workspace, before, after, prefix):
-    names = null_separated(run_git(workspace, 'diff', '--name-only', '-z', '--no-renames', '--ignore-submodules=none', before, after, '--', '.'))
+    names = null_separated(run_git(workspace, 'diff', '--name-only', '-z', '--no-renames', '--ignore-submodules=none', '--no-ext-diff',
+                                   before, after, '--', '.'))
     return [name[len(prefix):] if name.startswith(prefix) else name for name in names]
 
 

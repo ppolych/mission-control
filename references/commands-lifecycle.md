@@ -17,8 +17,9 @@ The command list, contract format, checks, initialization, goal review and migra
 
 ## Strict commands
 
-`red --step STEP`, `test-first-note --step STEP --reason TEXT`, `verify --already-satisfied --rationale TEXT` and
-`scope-note --path P --disposition D --rationale TEXT` apply to contracts with `discipline: strict`. Their rules
+`red --step STEP`, `test-first-note --step STEP --reason TEXT`, `prove --step STEP`, `verify --already-satisfied --rationale TEXT` and
+`scope-note --path P --disposition D --rationale TEXT` apply to contracts with `discipline: strict`. `prove` runs
+the step's tests in a temporary copy with and without its implementation and exits 0 only for `red_against_base`. Their rules
 are in the strict discipline reference. `test-first-note` also accepts `--rationale`, and `scope-note` also accepts `--reason`.
 
 `brief --role researcher|tester|skeptic|reviewer [--step ID] [--query TOPIC]` prints a prompt for a subagent and changes

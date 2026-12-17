@@ -2,6 +2,44 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.16
+
+Daedalus shows each fix's test failing with the fix removed and passing with it restored. `prove` does the same for a mission step without touching the workspace.
+
+- `prove --step STEP` copies the repository to a temporary directory and runs the step's tests twice: on the current files, as a control, and with the step's implementation put back as it was at the mission base. A passing control and a failing second run give `red_against_base`; tests that pass both times give `not_red`; a copy that cannot run the tests gives `inconclusive`, never red.
+- A current `red_against_base` makes `verify` record `confirmed_against_base` when no red confirms the work, so an implementation that came first no longer needs a note to be confirmed. `verify` also records the result as `base_proof`, `finish` names each `not_red` step, and `gate` labels show it.
+- `next_action` suggests `prove` after the work when no red confirms it, and `test-first-note` after a `prove` that did not confirm it. `red` refused after the implementation began now names `prove`.
+
+A review of `prove` found four more problems, now fixed and tested: an implementation path that could not be observed kept a proof current whatever changed; a test command naming the workspace path ran the workspace, not the copy, and could report `not_red` falsely; an environment variable such as `PYTHONPATH` naming the workspace could do the same; and a directory a test made unreadable was left behind in the temporary directory.
+
+Two independent reviews of these changes then found eighteen more problems, each reproduced and now fixed with a test:
+
+- `prove` reused the control's copy for the second run, so Python bytecode the control or the workspace left could load the current implementation and report `not_red` falsely. The second run now gets a fresh copy, and `__pycache__` is never copied.
+- `prove` read a declared path inside a submodule as absent and could report `red_against_base` falsely; it now refuses it, and paths git converts on checkout (eol, filters, ident, encoding), whose raw content differs from what the tests saw.
+- An editable install, a `.pth` file or `sys.path` naming the workspace could make `prove` report `not_red` falsely; a Python test command's interpreter is now asked where it imports from. The test command check matches whole path components, so `proj-venv` no longer counts as the workspace `proj`.
+- `next_action` advised `red` after the implementation began, which red refuses, and `prove` when it could not record, which looped; it now follows whether the implementation changed since the step began. The put-back also refuses a copy replaced by a link.
+- A clean filter named in the workspace's git configuration ran on `brief` and on every scope snapshot, since `git diff` against the work tree and `git status` run it. Every git read now empties every configured filter driver, through `GIT_CONFIG_COUNT` so no driver name can escape it.
+- `gate` looked up `./app.py` as the tree entry `.`, so a link first in the root tree made it `unverified_symlink`; declared names are now normalized there too.
+- `brief` called a linked file "not included for size" and invited the reviewer to read it; links and non-regular files are now listed as not to be followed.
+- The environment note could name a stale failure of another step, and named crash signals and the step's own program as the environment; the census missed aliased imports, `getattr`, `__import__`, `multiprocessing` and a second call site; a mutant matched no code; and the file-mode test failed in an extracted release inside another repository.
+
+Daedalus also tells an outage from a failure, and keeps a census of every call site that reaches outside. Both apply here:
+
+- A check that timed out, was killed from outside (hangup, interrupt, kill, termination), returned 126 or 127 or could not start is recorded as the step's `environment_failure`. `verify` says it usually means the environment, and after a `no_progress` stop `next_action` names it, so an agent looks at the service or the timeout before the code. It names only the step whose failures stopped the mission. A crash signal, or a program the step itself writes, is not marked. The stop label is unchanged.
+- A new test lists every place the controller starts a process, only `git_read.py` and `processes.py`, and every git subcommand it runs. Diffs must pass `--no-ext-diff`, plus `--no-textconv` unless they list names only, and blobs are read raw. The `scope_check` diff gained `--no-ext-diff` for that rule; a name-only diff runs no driver, so behavior is unchanged.
+
+An outside review reported three release-hygiene problems. Checked against this repository: the executable bits it reported lost were intact here, in git and on disk, so it had probably read a copy that drops file modes; the release archive in the repository root was stale, from an older release; and the recorded test count was correct but did not say how it was counted.
+
+- A new test fails if git stops recording the executable bit of the four tracked scripts, and the existing check covers all four on disk.
+- The validation record says test counts are the number `unittest` reports, and why a text count of `def test_` is lower.
+- The release archive was rebuilt from this release. The persistent publication lock beside it stays, by design.
+
+The same review flagged two read-only paths in `brief`, both confirmed here:
+
+- `brief` ran `git diff` without `--no-ext-diff --no-textconv`, so a `textconv` or `diff.external` command in the workspace's git configuration ran when a brief was printed, as a reproduction showed. `gate` only lists names and reads blobs, which run neither.
+- `brief` read new files with a separate symlink check before reading, and read them whole before applying its size limit. It now opens every path component without following links and checks the size on the open file first.
+- Declared paths such as `./src` or `src//a` passed validation but covered nothing, so `gate` refused files they declared. They are now normalized; no path is covered that was not before.
+
 ## 0.4.2.15
 
 Four independent reviewers searched the whole controller for bugs, each in one area, and reproduced every finding in a throwaway mission. They found eleven; two of them found the first one separately.

@@ -6,7 +6,7 @@ from .settings import VERSION, MAX_STATE_BYTES
 
 READ_ONLY_COMMANDS = ('status', 'history', 'metrics', 'handoff', 'coverage', 'recovery',
                       'diagnose', 'evidence-audit', 'revision-diff', 'gate', 'brief')
-STEP_COMMANDS = ('start', 'verify', 'block', 'assess', 'approve', 'deny', 'recovery', 'recover', 'red', 'test-first-note')
+STEP_COMMANDS = ('start', 'verify', 'block', 'assess', 'approve', 'deny', 'recovery', 'recover', 'red', 'test-first-note', 'prove')
 
 
 def run_report(contract, state, args, root):
@@ -136,6 +136,10 @@ def run_transition(contract, state, args, root, path):
         return int(args.verdict == 'fail')
     if command == 'deny':
         return 1
+    if command == 'prove':
+        proof = state['steps'][args.step]['base_proof']
+        print(json.dumps({'step': args.step, 'result': proof['result'], 'reason': proof['reason']}))
+        return int(proof['result'] != 'red_against_base')
     if command == 'criterion-review':
         return int(args.verdict == 'unmet')
     if command == 'recover':

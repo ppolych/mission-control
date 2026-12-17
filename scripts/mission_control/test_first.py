@@ -83,7 +83,8 @@ def record_red(contract, state, step, entry):
     started = sorted(name for name, value in implementation.items() if baseline.get(name) != value)
     if started and 'red' not in entry:
         raise ValueError('implementation already changed (' + ', '.join(started) + '), so a failure now would not show the '
-                         'earlier state; record test-first-note --reason TEXT instead of undoing work. Next time, put files '
+                         'earlier state; after the work, run prove, which shows the tests fail without it in a temporary copy, '
+                         'or record test-first-note --reason TEXT, instead of undoing work. Next time, put files '
                          'the tests need to compile, such as go.mod, in an earlier step with test_first_exempt')
     if started and implementation != entry['red']['implementation']:
         raise ValueError('implementation changed since the last red; record test-first-note --reason TEXT instead of undoing work')
@@ -124,26 +125,69 @@ def record_note(contract, step, entry, args):
     entry.setdefault('test_first_notes', []).append({'reason': reason, 'timestamp': now()})
 
 
-def red_green_status(step, entry, workspace):
-    """Confirmed needs red, the same test files and a changed implementation; a note makes it unconfirmed."""
+def red_problem(step, entry, workspace):
+    """None when the recorded red confirms the current files, else why it does not."""
     from .observations import artifact_observations, observations
     red = entry.get('red')
-    problem = 'no red was recorded'
-    if red:
-        if observations(workspace, step['test_first']['test_paths']) != red['test_digests']:
-            problem = 'test files changed after red'
-        elif artifact_observations(workspace, implementation_paths(step)) == red['implementation']:
-            problem = 'implementation did not change since red'
-        else:
-            return {'red_green': 'confirmed', 'failure_match': red['failure_match']}
+    if not red:
+        return 'no red was recorded'
+    if observations(workspace, step['test_first']['test_paths']) != red['test_digests']:
+        return 'test files changed after red'
+    if artifact_observations(workspace, implementation_paths(step)) == red['implementation']:
+        return 'implementation did not change since red'
+    return None
+
+
+def red_green_status(step, entry, workspace):
+    """Confirmed needs red, the same test files and a changed implementation; a current prove that failed without
+    the implementation confirms too; a note makes it unconfirmed. A current prove result is always reported."""
+    from .base_proof import current_result
+    proof = current_result(step, entry, workspace)
+    extra = {'base_proof': proof} if proof else {}
+    problem = red_problem(step, entry, workspace)
+    if problem is None:
+        return dict(extra, red_green='confirmed', failure_match=entry['red']['failure_match'])
+    if proof == 'red_against_base':
+        return dict(extra, red_green='confirmed_against_base')
     notes = entry.get('test_first_notes')
     if notes:
-        return {'red_green': 'unconfirmed', 'test_first_notes': notes}
-    raise ValueError(problem + '; run red before implementing, or record test-first-note --reason TEXT, '
-                     'which marks the result unconfirmed. Do not undo work to satisfy this.')
+        return dict(extra, red_green='unconfirmed', test_first_notes=notes)
+    if proof:
+        raise ValueError('prove found ' + proof + ': ' + entry['base_proof']['reason'] + '. Improve the tests and run '
+                         'prove again, or record test-first-note --reason TEXT, which marks the result unconfirmed.')
+    raise ValueError(problem + '; run red before implementing, run prove to show the tests fail without the '
+                     'implementation, or record test-first-note --reason TEXT, which marks the result unconfirmed. '
+                     'Do not undo work to satisfy this.')
 
 
-def needs_red(contract, step, entry):
+def test_first_advice(contract, step, entry, workspace):
+    """The next test-first command for the active step: 'red', 'prove', 'note', or None when the work comes next.
+
+    red is advised only while the implementation is as the step found it, since red refuses otherwise; prove only
+    after the implementation began without a red that confirms it, and only when its files can be observed, since
+    prove refuses unreadable tests and an unobservable implementation never yields a current proof; note when a
+    current prove did not confirm the tests and nothing explains why."""
+    from .base_proof import current_result
     from .discipline import is_strict
-    return (is_strict(contract) and 'test_first' in step and not entry.get('revalidating')
-            and 'red' not in entry and not entry.get('test_first_notes'))
+    from .observations import artifact_observations, observations
+    if not workspace or not is_strict(contract) or 'test_first' not in step or entry.get('revalidating'):
+        return None
+    implementation = artifact_observations(workspace, implementation_paths(step))
+    baseline = entry.get('first_effect_baseline', {})
+    started = any(baseline.get(name) != value for name, value in implementation.items())
+    notes = entry.get('test_first_notes')
+    red = entry.get('red')
+    if not red and not started:
+        return None if notes else 'red'
+    if red:
+        problem = red_problem(step, entry, workspace)
+        if problem is None or implementation == red['implementation']:
+            # Confirmed, or nothing implemented since red: implement, or run red again after a test change.
+            return 'red' if problem == 'test files changed after red' else None
+    tests = observations(workspace, step['test_first']['test_paths'])
+    if any(value.get('status') == 'unavailable' for value in [*tests.values(), *implementation.values()]):
+        return None
+    result = current_result(step, entry, workspace)
+    if result is None:
+        return 'prove'
+    return 'note' if result != 'red_against_base' and not notes else None

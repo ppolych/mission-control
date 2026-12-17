@@ -82,6 +82,8 @@ def validate_step_records(entry):
         records(record.get('evidence',[]))
     if not isinstance(entry.get('recovery_history',[]),list):raise ValueError('invalid recovery history')
     records(entry['recovery_history'] if 'recovery_history' in entry else [])
+    failure=entry.get('environment_failure',{})
+    if not isinstance(failure,dict) or not isinstance(failure.get('cause',''),str):raise ValueError('invalid environment failure record')
     for key in ('effect_baseline','input_baseline','verified_artifacts'):
         values=entry.get(key,{})
         if not isinstance(values,dict) or not all(isinstance(item,dict) for item in values.values()):

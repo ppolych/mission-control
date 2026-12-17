@@ -273,3 +273,6 @@ def validate_discipline_state(state):
         for key in ('discipline_outcome', 'first_effect_baseline', 'red'):
             if key in entry and not isinstance(entry[key], dict):
                 raise ValueError('invalid checkpoint discipline record: ' + key)
+        if 'base_proof' in entry:
+            from .base_proof import validate_proof
+            validate_proof(entry['base_proof'])

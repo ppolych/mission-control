@@ -100,6 +100,10 @@ def step_transition(contract, state, args, path):
     elif args.command == 'test-first-note':
         from .test_first import record_note
         record_note(contract, step, entry, args)
+    elif args.command == 'prove':
+        from pathlib import Path
+        from .base_proof import prove
+        prove(contract, state, step, entry, Path(path).parent.parent)
     else:
         verify_step(contract, state, step, entry, args, path)
     return None

@@ -113,6 +113,7 @@ A new function often fails with an import error, so the small-fix template omits
 | Value | Meaning |
 |---|---|
 | `confirmed` | A red exists, test files are unchanged since it, and the implementation changed since it |
+| `confirmed_against_base` | No red confirms the work, but a current `prove` showed the tests fail without the implementation |
 | `unconfirmed` | `test-first-note` recorded why that sequence could not hold |
 | `not_applicable_no_change` | Outcome was `--already-satisfied` |
 
@@ -121,13 +122,49 @@ Handling a wrong or changed test never requires undoing work:
 | Case | What to do |
 |---|---|
 | Test is wrong and implementation has not begun | Fix it and run `red` again; history is kept |
-| Test legitimately changes after implementation began | `test-first-note --step STEP --reason TEXT`; result is `unconfirmed` |
-| Implementation began before `red` | Same note; result is `unconfirmed` |
+| Test legitimately changes after implementation began | `prove --step STEP` after the work, or `test-first-note --step STEP --reason TEXT`, whose result is `unconfirmed` |
+| Implementation began before `red` | Same: `prove` after the work, or the note |
 | Test-first turned out to be unsuitable | `revise` with an exemption |
 
-Neither the controller nor these documents ask for a temporary reversion. For stronger evidence after a test
-change, optionally run the new test against the starting state in a separate clean worktree.
-`confirmed` does not show the test is good or independent of the implementation.
+Neither the controller nor these documents ask for the workspace to be reverted. `prove --step STEP`, on the
+active step after the work, shows the same thing in a temporary copy instead:
+
+1. It copies the repository's current files, tracked and untracked but not ignored, to a temporary directory
+   outside the workspace. `.git`, the mission directory and `__pycache__` bytecode are left out, links are copied
+   as links, and a repository over 100,000 files or 1 GB is not copied.
+2. It runs the `test_first` command there on the current files. This control must pass, with counted tests where
+   `verify` counts them; otherwise the copy cannot run the tests and the result is `inconclusive`.
+3. In a second, fresh copy, so nothing the control left behind is reused, it puts the step's implementation
+   paths back as they were at the mission base, removing those that did not exist then, keeps the test files as
+   they are now, and runs the command again. A path inside a submodule at the base, or one git converts on
+   checkout (an `eol=crlf`, `filter`, `ident` or `working-tree-encoding` attribute, or `core.autocrlf`), cannot be
+   put back byte for byte, so the result is `inconclusive`.
+
+| Result | Meaning |
+|---|---|
+| `red_against_base` | The control passed and the run without the implementation failed |
+| `not_red` | Both runs passed: the tests do not show that the implementation works |
+| `inconclusive` | The copy could not be made, the control did not pass, or the second run timed out, died from a signal, could not start or failed differently from `failure_matches` |
+
+It spends no attempt and records digests of the test and implementation files, never output. Only a proof of
+the current files counts: any later change to them makes it stale. `verify` records a current result as
+`base_proof` and a current `red_against_base` as `confirmed_against_base` when no red confirms the work. A current
+`not_red` or `inconclusive` still needs `test-first-note` or a new `prove`, and `finish` names each `not_red` step.
+
+A test command that names the workspace path, as a whole path component, would run the workspace instead of the
+copy, so it is `inconclusive` before anything runs. A `not_red` result is recorded as `inconclusive` when the tests
+may have read the workspace: an environment variable other than `PWD` names it, such as a `PYTHONPATH` entry, or,
+for a Python command, the interpreter's `sys.path`, a `.pth` file or an editable install (`pip install -e`) does.
+An implementation path that cannot be observed, such as a directory over the observation limit, is `inconclusive`
+too, because a proof could not tell when it changes.
+
+The copy has no ignored files, so tests that need `node_modules`, a `.venv` inside the workspace or local
+configuration are `inconclusive`, not red. Build output is not copied either, so a Rust build starts from scratch
+within the step's `verify_timeout`. The base is the mission's starting commit: when an earlier step of the
+mission changed the same implementation files, its changes are put back too. Uncommitted changes from before the
+mission are not part of the base.
+
+`confirmed` and `confirmed_against_base` do not show the test is good: they show it fails without the work.
 
 ## Scope observation
 

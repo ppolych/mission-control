@@ -94,6 +94,8 @@ python3 "$M" finish
 python3 "$M" goal-review --verdict pass --rationale TEXT
 ```
 
+If the change came before `red`, run `prove --step fix` before `verify`.
+
 Record `supported` and `pass` only if results show it. For a requested push: commit,
 run `python3 "$M" gate --commit SHA`, and push only on exit 0.
 

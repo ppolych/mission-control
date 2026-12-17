@@ -17,6 +17,9 @@
 
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
 are appended below; current release is **0.4.2.15**.
+Test counts are the number `unittest` reports (`Ran N tests`), which equals
+`unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
+`def test_` is lower, because test classes inherit test methods from shared fixtures.
 No contract schema, default mode, approval, recovery or attempt-budget policy
 was changed. The additions are `metrics`, `handoff`, bounded `lessons-search`,
 and prompt guidance for progress/waits, safe polling and evidence-based review.
@@ -377,3 +380,9 @@ One real Nestor session (Plan mode, an on-premises reasoning model, a clone of a
 ## Release 0.4.2.15 verification
 
 `check_all.sh` passed on Linux 6.18.58.1-microsoft-standard-WSL2 with Python 3.14.4: 651 tests in 337.113 seconds, then 651 in 242.848 seconds with a symlinked TMPDIR, with package smoke checks (168 entries). `evals/mutation_check.py` caught 64 of 64 mutants, five of them new for this release's fixes. Eleven defects found by four area reviewers, each reproduced in a throwaway mission, are pinned in `tests/test_bug_hunt_fixes.py`; `test_refusal_messages.py` now finds `outside_scope` by reason, because the same commit also carries mission-root files. No Nestor session has run on 0.4.2.15.
+
+## Release 0.4.2.16 verification
+
+The full unit suite passed on Linux 6.18.58.1-microsoft-standard-WSL2 with Python 3.14.4: **704 tests in 170.096 seconds**. `evals/mutation_check.py` caught **89 of 89 mutants**. `evals/run_behavioral.py --baseline evals/baseline-control-plane.json` passed **6 of 6** with no regressions.
+
+This release stabilizes the existing unpublished base-proof work (`prove`, `base_copy`, environment-failure classification, process census, untrusted-workspace handling) and, by explicit user decision, keeps `plan.md` as-is while excluding it from the tracked-text-file line-limit guard in `tests/test_platform.py`. Mission revision destination directories (`mission-r*`) are excluded from git via `.git/info/exclude` so they do not pollute the line-limit guard. No Nestor session has run on 0.4.2.16.

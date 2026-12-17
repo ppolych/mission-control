@@ -35,6 +35,11 @@ def print_unconfirmed(state):
     if names:
         print('Report in the final message: red/green unconfirmed for ' + ', '.join(names)
               + '; status shows each test_first_notes reason.')
+    not_red = [name for name, entry in state['steps'].items()
+               if (entry.get('discipline_outcome') or {}).get('base_proof') == 'not_red']
+    if not_red:
+        print('Report in the final message: the tests of ' + ', '.join(not_red) + ' also passed without the '
+              'implementation (prove), so they do not show that it works.')
     uncounted = [name for name, entry in state['steps'].items()
                  if ((entry.get('discipline_outcome') or {}).get('tests') or {}).get('tier') == 'uncounted']
     if uncounted:

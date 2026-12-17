@@ -3,7 +3,7 @@ import argparse
 import re
 
 COMMAND_GROUPS = (
-    ('Lifecycle', ('validate', 'init', 'start', 'red', 'test-first-note', 'assess', 'verify', 'block', 'stop', 'resume',
+    ('Lifecycle', ('validate', 'init', 'start', 'red', 'test-first-note', 'prove', 'assess', 'verify', 'block', 'stop', 'resume',
                    'criterion-review', 'finish', 'goal-review')),
     ('Controlled mode', ('approve', 'deny')),
     ('Acceptance panel', ('brief', 'skeptic-record', 'review-record')),

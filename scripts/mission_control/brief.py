@@ -39,6 +39,51 @@ def checks_text(contract, state):
     return '\n'.join(lines) or '- (no automated checks)'
 
 
+def read_new_file(workspace, name, limit):
+    """A declared file's bytes, or None when it is not a regular file reached without links, or exceeds limit.
+
+    Every path component is opened without following links, and the size is checked on the open file before
+    reading, so a file swapped for a link, or a huge file, never reaches the brief."""
+    import os
+    import stat
+    from pathlib import Path
+    from .fsio import open_directory_chain
+    directory = fd = None
+    try:
+        parts = Path(name).parts
+        directory = open_directory_chain(workspace, parts[:-1])
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            return None
+        data = os.read(fd, limit + 1)
+        return None if len(data) > limit else data
+    except (OSError, ValueError):
+        return None
+    finally:
+        for handle in (fd, directory):
+            if handle is not None:
+                os.close(handle)
+
+
+def is_plain_file(workspace, name):
+    """Whether name is a regular file reached without following a link in any component."""
+    import os
+    import stat
+    from pathlib import Path
+    from .fsio import open_directory_chain
+    directory = None
+    try:
+        parts = Path(name).parts
+        directory = open_directory_chain(workspace, parts[:-1])
+        return stat.S_ISREG(os.stat(parts[-1], dir_fd=directory, follow_symlinks=False).st_mode)
+    except (OSError, ValueError):
+        return False
+    finally:
+        if directory is not None:
+            os.close(directory)
+
+
 def work_text(contract, state):
     """The change since the mission began, bounded; names what it omits instead of cutting silently."""
     from pathlib import Path
@@ -49,10 +94,12 @@ def work_text(contract, state):
     if not writes:
         # An empty pathspec would mean the whole repository, secrets included; the panel judges declared files only.
         return '(the contract declares no files to write, so there is no work to show)'
-    parts, omitted, size = [], [], 0
+    parts, omitted, unsafe, size = [], [], [], 0
     try:
         if base.get('status') == 'commit':
-            diff = run_git(workspace, 'diff', '--no-color', base['commit'], '--', *writes, literal=True).stdout
+            # Repository configuration can name a textconv or external diff command; a read-only brief runs neither.
+            diff = run_git(workspace, 'diff', '--no-color', '--no-ext-diff', '--no-textconv', base['commit'], '--',
+                           *writes, literal=True).stdout
             parts.append(diff.decode('utf-8', 'replace'))
             size = len(diff)
         untracked = set(null_separated(run_git(workspace, 'ls-files', '-z', '--others', '--exclude-standard', '--', *writes)))
@@ -61,19 +108,17 @@ def work_text(contract, state):
     if base.get('status') != 'commit':
         untracked |= {name for name in writes if (Path(workspace) / name).is_file()}
     for name in sorted(untracked):
-        path = Path(workspace) / name
-        try:
-            content = path.read_bytes() if path.is_file() and not path.is_symlink() else b''
-        except OSError:
-            content = b''
-        if size + len(content) > DIFF_BYTES:
-            omitted.append(name)
+        content = read_new_file(workspace, name, DIFF_BYTES - size)
+        if content is None:
+            (omitted if is_plain_file(workspace, name) else unsafe).append(name)
             continue
         size += len(content)
         parts.append('new file ' + name + '\n' + content.decode('utf-8', 'replace'))
     if size > DIFF_BYTES and parts:
         parts[0] = parts[0][:DIFF_BYTES] + '\n[diff cut at ' + str(DIFF_BYTES) + ' bytes]'
     note = '\nNot included for size; read them yourself: ' + ', '.join(omitted) if omitted else ''
+    if unsafe:
+        note += ('\nNot included because they are links or not regular files; do not follow them: ' + ', '.join(unsafe))
     return ('\n'.join(parts) or '(no changes found in the declared files)') + note
 
 

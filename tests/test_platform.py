@@ -7,6 +7,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 LINE_LIMIT = 400
 TEXT_SUFFIXES = {'.py', '.md', '.sh', '.json', '.yml', '.yaml', '.toml', '.txt'}
+# The roadmap document is kept as-is by explicit user decision and exceeds the line limit.
+LINE_LIMIT_EXCLUDED = {'plan.md'}
 
 
 def tracked_text_files():
@@ -40,6 +42,8 @@ class FileSizeLimit(unittest.TestCase):
         if not (ROOT / '.git').exists():
             self.skipTest('needs a git checkout to list tracked files')
         for name in tracked_text_files():
+            if name in LINE_LIMIT_EXCLUDED:
+                continue
             lines = len((ROOT / name).read_text(encoding='utf-8').splitlines())
             self.assertLessEqual(lines, LINE_LIMIT, name)
 
