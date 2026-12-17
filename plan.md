@@ -58,13 +58,13 @@ External findings inform the design. Mission Control-specific benefits must be e
 
 ## 4. Release roadmap
 
-| Release | Primary objective | Priority |
-|---|---|---|
-| 0.4.2.16 | Complete base proof and stabilize existing changes | P0 |
-| 0.4.2.17 | Establish trustworthy agent evaluation | P0 |
-| 0.4.2.18 | Improve evidence visibility and final reporting | P1 |
-| 0.4.2.19 | Improve contract drafting and independent review | P1 |
-| 0.4.2.20 | Reduce measured orchestration and context overhead | P1 |
+| Release | Primary objective | Priority | Status |
+|---|---|---|---|
+| 0.4.2.16 | Complete base proof and stabilize existing changes | P0 | ✅ Done (commit `ba269fa`) |
+| 0.4.2.17 | Establish trustworthy agent evaluation | P0 | Pending |
+| 0.4.2.18 | Improve evidence visibility and final reporting | P1 | Pending |
+| 0.4.2.19 | Improve contract drafting and independent review | P1 | Pending |
+| 0.4.2.20 | Reduce measured orchestration and context overhead | P1 | Pending |
 
 Each release represents one independently validated change set. Adjust patch numbers if intervening commits occur.
 
