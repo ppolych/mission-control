@@ -37,6 +37,37 @@ def metrics_report(contract, state, root):
             'duration_seconds':duration,'tokens_used':None,'interventions':None,'source':'checkpoint_and_journal'}
 
 
+def completion_summary(contract, state):
+    """Advisory projection of completion and acceptance status. Read-only."""
+    steps = state.get('steps', {})
+    total = len(contract.get('steps', []))
+    completed = sum(1 for s in contract.get('steps', [])
+                    if steps.get(s['id'], {}).get('status') == 'completed')
+    acceptance = {'supported': 0, 'unmet': 0, 'unverified': 0, 'stale': 0}
+    reviews = state.get('acceptance_reviews', {})
+    for crit in contract.get('acceptance', []):
+        verdict = reviews.get(crit['id'], {}).get('verdict')
+        if verdict == 'supported':
+            acceptance['supported'] += 1
+        elif verdict == 'unmet':
+            acceptance['unmet'] += 1
+        else:
+            acceptance['unverified'] += 1
+    limitations = []
+    for step in contract.get('steps', []):
+        entry = steps.get(step['id'], {})
+        if entry.get('discipline_outcome') == 'unconfirmed':
+            limitations.append({'step': step['id'], 'reason': 'unconfirmed_red_green'})
+    return {
+        'exit_label': state.get('stop_reason'),
+        'goal_review': goal_review_status(state),
+        'completed_steps': completed,
+        'total_steps': total,
+        'acceptance': acceptance,
+        'limitations': limitations,
+    }
+
+
 def handoff_report(contract, state, root):
     from .guidance import installation_identity, step_guidance
     from .next_action import next_action
@@ -66,6 +97,7 @@ def handoff_report(contract, state, root):
             'pending_approvals':{key:entry['approval_request'] for key,entry in state['steps'].items() if entry.get('status')=='awaiting_approval'},
             'approved_digests':{key:record['digest'] for key,record in state.get('approved_steps',{}).items()},
             'evidence_refs':{key:[{'check':e.get('check'),'code':e.get('code')} for e in entry.get('evidence',[])] for key,entry in state['steps'].items()},
+            'completion_summary': completion_summary(contract, state),
             'reminder':'Reinspect current workspace and evidence; use recovery for uncertain work. This summary grants no approval and starts no work.'}
     from .discipline import is_strict
     if is_strict(contract):

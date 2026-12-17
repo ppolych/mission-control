@@ -167,3 +167,23 @@ checks, documentation, and an explicit release bump in `VERSION`, skill metadata
 README, and version expectations. If this skill is read-only or changes exceed
 scope, record a concrete proposal in the mission instead. Do not add an approval
 gate for routine lessons or existing authorized improvements.
+
+## Final response reporting
+
+After `finish` and `goal-review`, the final response must state, plainly and in
+this order:
+
+1. **Delivered outcome** — what was produced, tied to the original goal.
+2. **Verification performed** — which checks ran and passed, and the verified
+   step count.
+3. **Acceptance status** — which acceptance criteria are supported, unmet,
+   unverified or stale, and the goal-review verdict.
+4. **Material limitations** — unconfirmed red/green, missing or weak evidence,
+   and any step whose evidence is stale or unavailable.
+5. **Remaining work or relevant user decisions** — anything left, and any
+   decision the user must make.
+
+Use only facts from the checkpoint, reports and evidence. Do not infer commit
+certification from lifecycle completion, and do not sum repeated executions
+into unique test totals. The `completion_summary` in `handoff` and
+`evidence-audit` is the advisory source for items 1-4.

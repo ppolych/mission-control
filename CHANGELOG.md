@@ -2,6 +2,17 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.18
+
+Make the final result understandable without reconstructing the checkpoint.
+Add a shared advisory completion summary to `handoff`, `handoff --compact` and
+`evidence-audit`: exit label, goal review status, completed/total steps,
+acceptance supported/unmet/unverified/stale counts and evidence limitations.
+Missing goal review stays visible and reports remain read-only. Document the
+final-response reporting requirements (delivered outcome, verification,
+acceptance status, limitations, remaining work) in
+`references/agentic-workflow.md`.
+
 ## 0.4.2.17
 
 Establish trustworthy agent evaluation. Separate operator and agent trial

@@ -13,6 +13,7 @@ def evidence_audit(contract,state):
     from .coverage import coverage_report
     from .traceability import traceability_report
     from .contract_index import requirement_steps
+    from .reports import completion_summary
     index=requirement_steps(contract)
     report=coverage_report(contract,state,index)
     rows=[]
@@ -27,6 +28,7 @@ def evidence_audit(contract,state):
             'gaps':gaps,'sufficient':not gaps})
     return {'criteria':rows,'all_sufficient':all(row['sufficient'] for row in rows),
             'traceability':traceability_report(contract,index),
+            'completion_summary':completion_summary(contract,state),
             'advisory_only':True,'warning':'Kinds are reviewer declarations, not automatic semantic proof. No score or approval is granted.'}
 
 
