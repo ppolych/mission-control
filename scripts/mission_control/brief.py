@@ -13,6 +13,11 @@ the inputs or conditions that trigger it and the code that is provably affected.
 missing comments or speculative risks. Priority: 0 drop everything, 1 urgent, 2 normal, 3 low. Use 0 or 1 only for
 a bug that breaks the requested behavior or security."""
 REVIEW_SCHEMA = """{"findings": [{"title": "[P1] short statement", "body": "one paragraph: why, and when it happens",
+  "requirement": "the acceptance criterion or requirement this finding breaks",
+  "expected": "the behavior the requirement demands",
+  "observed": "what the work actually does",
+  "impact": "the user-visible or safety consequence",
+  "verification": "how to confirm it (command, test, or reproducible input)",
   "priority": 1, "confidence_score": 0.8, "location": "path:line"}],
  "overall_correctness": "patch is correct" or "patch is incorrect",
  "overall_explanation": "one to three sentences"}"""
@@ -131,15 +136,26 @@ def header(contract, state, role):
 def skeptic(contract, state):
     return (header(contract, state, 'skeptic') + '\nChecks the controller ran:\n' + checks_text(contract, state)
             + '\n\nThe work:\n```\n' + work_text(contract, state) + '\n```\n\n'
-            'Decide one thing: does this work satisfy every acceptance criterion? Judge the work itself, not its '
-            'description. Do not suggest improvements, style or extra scope. On any concrete doubt about a criterion, '
-            'refute it. End your reply with exactly one of these lines:\n'
+            'You are the requirement skeptic. Judge the work against the acceptance criteria, not its description. '
+            'Look only for: a criterion the work does not satisfy; a claim the work makes that its own output does not '
+            'support; or an integration the work leaves incomplete (a criterion met in isolation but not end to end). '
+            'Do not flag style, naming, missing comments, or improvements beyond the stated criteria. On any concrete '
+            'doubt about a criterion, refute it. End your reply with exactly one of these lines:\n'
             'VERDICT: NOT_REFUTED\nVERDICT: REFUTED - <the criterion that is not met, and why>\n')
+
+
+USER_PERSPECTIVE = """Also judge the work from the user's side, as a second lens on the same findings, not a new role:
+is the delivered behavior usable and observable the way the request asked, and is it documented well enough to be used?
+A finding under this lens is still a discrete, actionable defect by the rubric above (for example a required behavior that
+works but is unreachable or undocumented), never a general complaint about the product."""
 
 
 def reviewer(contract, state):
     return (header(contract, state, 'bug reviewer') + '\nThe work:\n```\n' + work_text(contract, state) + '\n```\n\n'
-            + RUBRIC + '\n\nReply with only this JSON, no prose around it:\n' + REVIEW_SCHEMA + '\n')
+            + RUBRIC + '\n\n' + USER_PERSPECTIVE + '\n\n'
+            'For each finding, name the requirement it breaks, the affected artifact, the expected and observed behavior, '
+            'its impact, and how to verify it, using the fields below.\n\n'
+            'Reply with only this JSON, no prose around it:\n' + REVIEW_SCHEMA + '\n')
 
 
 def researcher(contract, state, topic):

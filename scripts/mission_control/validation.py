@@ -70,6 +70,65 @@ def validate(c):
     validate_discipline(c)
 
 
+def advisory_diagnostics(c):
+    """Deterministic structural warnings for draft contracts; never modifies the contract."""
+    warnings=[]
+    def warn(code,step_ids,detail,suggestion):
+        warnings.append({'code':code,'steps':sorted(set(step_ids)),'detail':detail,'suggestion':suggestion})
+    acceptance=c.get('acceptance',[]) if isinstance(c.get('acceptance',[]),list) else []
+    steps=c.get('steps',[]) if isinstance(c.get('steps',[]),list) else []
+    for item in acceptance:
+        if not isinstance(item,dict) or not isinstance(item.get('id'),str):continue
+        refs={ref for step in steps if isinstance(step,dict) for ref in step.get('acceptance_refs',[]) if ref==item['id']}
+        if not refs:continue
+        checks=[]
+        manual=0
+        for step in steps:
+            if not isinstance(step,dict) or item['id'] not in step.get('acceptance_refs',[]):continue
+            for check in step.get('verify',[]):
+                if isinstance(check,dict):manual+=1
+                elif isinstance(check,list) and check:checks.append(check)
+        kinds={check[0] for check in checks}
+        existence_only=kinds and kinds<={'file','not_file'}
+        if existence_only and ('behavior' in item.get('description','').lower() or 'integration' in item.get('description','').lower()):
+            warn('existence_only',[item['id']],'criterion requires behavior or integration but maps exclusively to existence checks',
+                 'add a behavioral check (exec, exit0, test, or grep) that observes the required behavior')
+        if manual and not checks:
+            warn('manual_only',[item['id']],'behavioral requirement relies entirely on manual assessment',
+                 'add at least one automated check so the criterion is verifiable without judgment')
+    outputs={}
+    for step in steps:
+        if not isinstance(step,dict):continue
+        writes=(step.get('effects') or {}).get('writes') if isinstance(step.get('effects'),dict) else []
+        for path in writes if isinstance(writes,list) else []:
+            outputs.setdefault(path,[]).append(step['id'])
+    for path,step_ids in sorted(outputs.items()):
+        if len(step_ids)>1:
+            warn('shared_output',step_ids,'multiple steps declare the same output: '+path,
+                 'declare the output on the step that produces it; other steps should read it, not write it')
+    seen={}
+    for step in steps:
+        if not isinstance(step,dict):continue
+        for check in step.get('verify',[]):
+            if isinstance(check,list):
+                key=tuple(check)
+                seen.setdefault(key,[]).append(step['id'])
+    for key,step_ids in sorted(seen.items()):
+        if len(step_ids)>1:
+            warn('duplicate_check',step_ids,'identical verification command occurs across steps: '+' '.join(key),
+                 'keep the check on the step that owns the behavior; shared checks are valid when the behavior is shared')
+    for step in steps:
+        if not isinstance(step,dict):continue
+        writes=(step.get('effects') or {}).get('writes') if isinstance(step.get('effects'),dict) else []
+        if not writes:continue
+        checks=[check for check in step.get('verify',[]) if isinstance(check,list) and check]
+        kinds={check[0] for check in checks}
+        if kinds<={'file','not_file'}:
+            warn('missing_behavior_expectation',[step['id']],'code-changing step declares only inspection checks and no behavioral evidence expectation',
+                 'add a behavioral check (exec, exit0, test, or grep) so the change is verified, not just inspected')
+    return warnings
+
+
 def validate_step_records(entry):
     """Stored records reach reports, so their element types must be checked here."""
     def records(values):

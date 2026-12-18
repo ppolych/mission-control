@@ -71,6 +71,7 @@ FLAGS = (
     ('--max-age', {'type': int, 'default': 86400, 'help': 'cache age limit in seconds'}),
     ('--compact', {'action': 'store_true', 'help': 'handoff only: at most five step rows'}),
     ('--role', {'choices': ['researcher', 'tester', 'skeptic', 'reviewer'], 'help': 'brief: the subagent role to write a prompt for'}),
+    ('--advisory', {'action': 'store_true', 'help': 'validate only: emit deterministic structural warnings without changing validation'}),
 )
 
 
@@ -107,6 +108,8 @@ def reject_misplaced_flags(args):
         raise ValueError('--digest is only for approve, deny or recover')
     if args.contract and args.command not in ('init', 'validate', 'revise', 'revision-diff'):
         raise ValueError('--contract is only for init, validate or revision commands; lifecycle uses the stored contract')
+    if args.advisory and args.command != 'validate':
+        raise ValueError('--advisory is only for validate')
     if args.workspace and args.command not in ('init', 'resume'):
         raise ValueError('--workspace is only for init or legacy resume')
     if args.command == 'assess' and args.verdict not in ('pass', 'fail', 'unverified'):

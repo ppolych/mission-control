@@ -125,6 +125,23 @@ class Refs(GateBase):
 
 
 class RevisionLineage(GateBase):
+    def test_fresh_init_captures_current_head_not_stale_base(self):
+        """A fresh (non-revision) init into a root carrying stale lineage captures the current HEAD, not the stale parent base."""
+        self.mission_done()
+        stale_base = self.state()['mission_base']
+        commit = self.commit()  # HEAD moves forward
+        reused = self.root / 'reused-root'
+        (reused / 'lineage').mkdir(parents=True)
+        (reused / 'lineage/parent-progress.json').write_text(
+            json.dumps({'mission_base': stale_base}), encoding='utf-8')
+        result = self.call('init', '--mission', str(reused),
+                           '--contract', str(self.contract),
+                           '--workspace', str(self.root))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        state = json.loads((reused / 'state/progress.json').read_text())
+        self.assertEqual(state['mission_base']['commit'], commit)
+        self.assertNotEqual(state['mission_base']['commit'], stale_base['commit'])
+
     def test_new_revision_keeps_the_base_and_open_observations(self):
         self.init()
         self.assertEqual(self.call('start', '--step', 'one').returncode, 0)

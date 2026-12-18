@@ -26,7 +26,10 @@ def begin_mission(contract, state, workspace, root):
     from .settings import MAX_STATE_BYTES
     from .store import read_bounded
     parent_path = root / 'lineage/parent-progress.json'
-    if not parent_path.exists():
+    # A fresh init into a reused root may carry stale lineage from an earlier
+    # mission; only a genuine revision destination (marked by revision metadata)
+    # inherits its parent's base. Otherwise capture the current workspace HEAD.
+    if not parent_path.exists() or not contract.get('revision'):
         state['mission_base'] = capture_base(workspace)
         return
     parent = json.loads(read_bounded(parent_path, MAX_STATE_BYTES)[0].decode('utf-8-sig'))

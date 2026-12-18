@@ -2,6 +2,33 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.19
+
+Fix the mission base a fresh mission inherits, and make contract drafting and
+independent review more useful.
+
+- A fresh contract in a reused mission root now captures the current HEAD as
+  its `mission_base` instead of inheriting a stale parent base from
+  `lineage/parent-progress.json`. Only a genuine revision (a contract with a
+  `revision` field) inherits the parent base. This is why `gate` had been
+  rejecting release commits that contained work from an earlier release: it
+  was diffing against the wrong base.
+- `validate --advisory` (opt-in; default `validate` and its exit codes are
+  unchanged) reports deterministic structural warnings: `existence_only`
+  (a behavior/integration criterion mapped only to existence checks),
+  `manual_only`, `shared_output`, `duplicate_check`, and
+  `missing_behavior_expectation`. Each names the affected identifiers, the
+  observed condition, and a suggested improvement; legitimate shared checks
+  stay valid.
+- The skeptic and reviewer briefs now cover complementary perspectives: the
+  skeptic is the requirement skeptic (missing requirements, unsupported
+  claims, incomplete integration) and the reviewer integrates the user
+  perspective (usable and observable the way the request asked) into the
+  engineering rubric, without an additional subagent. Actionable findings now
+  carry `requirement`, `expected`, `observed`, `impact` and `verification`.
+  Reply parsing, content binding, and the `observe`/`enforce` panel modes are
+  unchanged.
+
 ## 0.4.2.18
 
 Make the final result understandable without reconstructing the checkpoint.

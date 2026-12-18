@@ -83,6 +83,18 @@ class Panel(PanelFixture):
         self.assertEqual(self.checkpoint(), before)
         self.assertIn('"overall_correctness"', self.ok('brief', '--role', 'reviewer').stdout)
 
+    def test_the_briefs_carry_the_complementary_perspectives(self):
+        self.finished()
+        skeptic = self.ok('brief', '--role', 'skeptic').stdout
+        self.assertIn('requirement skeptic', skeptic)
+        self.assertIn('criterion the work does not satisfy', skeptic)
+        self.assertIn('integration the work leaves incomplete', skeptic)
+        reviewer = self.ok('brief', '--role', 'reviewer').stdout
+        self.assertIn("from the user's side", reviewer)
+        self.assertIn('usable and observable the way the request asked', reviewer)
+        self.assertIn('"requirement"', reviewer)
+        self.assertIn('"verification"', reviewer)
+
     def test_a_majority_and_a_clean_review_allow_the_pass(self):
         self.finished()
         for text in ('A\nVERDICT: NOT_REFUTED', 'B\nVERDICT: NOT_REFUTED', 'VERDICT: REFUTED - unsure about AC-1'):

@@ -136,10 +136,13 @@ def run_helper(args, root):
         return run_migrate(args, root)
     if command == 'validate':
         from .contract import validate_allowed_paths, validate_known_fields
-        from .validation import validate
+        from .validation import advisory_diagnostics, validate
         contract = json.loads(Path(args.contract or root / 'contract.json').read_text(encoding='utf-8-sig'))
         validate(contract)
         validate_known_fields(contract)
         validate_allowed_paths(contract, Path.cwd())
+        if getattr(args, 'advisory', False):
+            warnings = advisory_diagnostics(contract)
+            print(json.dumps({'advisory_warnings': warnings}, indent=2))
         return 0
     return None
