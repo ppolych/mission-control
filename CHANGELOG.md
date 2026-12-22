@@ -2,6 +2,18 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.21
+
+- Use current acceptance coverage in handoff and evidence audit. Show recorded
+  regression, base-proof and test outcomes alongside open scope and panel status.
+- Separate product trial inputs from operator materials. Prepare paired workspaces,
+  require distinct sessions and retained evidence, and summarize independently
+  graded outcomes with missing measurements preserved. Keep legacy behavior
+  review imports readable.
+- Base draft advisories on declared evidence kinds and flag source-file writes
+  covered by documentation or configuration exemptions for review.
+- Synchronize version references and document the release verification procedure.
+
 ## 0.4.2.20
 
 Reduce the instruction and context an agent must load to run a mission. No

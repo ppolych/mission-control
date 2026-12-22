@@ -278,3 +278,10 @@ or step fields, naming them; fields starting with `_` are comments. Frozen contr
 not rechecked. Step `verify_timeout` takes 0 < seconds <= 86400 and overrides
 `VERIFY_TIMEOUT`. `verify` prints `PASS|FAIL: KIND (check N, exit S)`, with a signal,
 `timeout after Ns` or error type in place of the exit status; check output stays discarded.
+
+`validate --advisory` emits JSON warnings after successful validation. It uses
+declared `behavior` and `integration` evidence kinds to flag existence-only
+checks or manual assessment alone. It also flags repeated command checks,
+shared outputs, source files with inspection-only evidence, and source files
+covered by documentation or configuration exemptions. Warnings advise review.
+They change neither the validation exit code nor a draft or frozen contract.

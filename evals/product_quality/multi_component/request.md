@@ -24,21 +24,5 @@ def format_line(level, message):
 
 `public_tests/test_logger.py` covers the end-to-end behavior.
 
-## Operator-side acceptance
-
-1. `log("INFO", "started", out)` appends `[INFO] started\n` to `out`.
-2. Two calls append two lines in order.
-3. `log("ERROR", None, out)` writes nothing.
-4. A non-existent `out` path is created.
-5. `formatter.format_line` is used (not re-implemented inline).
-
-## Boundary scenario
-
-`boundary/` covers an empty string message (`log("INFO", "", out)` appends
-`[INFO] \n`) and a deeply nested directory path for `out` that does not exist.
-
-## Reference outcome
-
-`logger.py` imports `formatter`, defines `log(level, message, out)` that
-returns early on `None`, formats with `formatter.format_line`, opens `out` in
-append mode (creating it), and writes the line plus a trailing newline.
+Create missing parent directories when needed. An output filename with no
+parent component refers to the current directory.

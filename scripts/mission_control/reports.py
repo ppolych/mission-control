@@ -37,34 +37,70 @@ def metrics_report(contract, state, root):
             'duration_seconds':duration,'tokens_used':None,'interventions':None,'source':'checkpoint_and_journal'}
 
 
-def completion_summary(contract, state):
-    """Advisory projection of completion and acceptance status. Read-only."""
+def completion_summary(contract, state, coverage=None, scope=None):
+    """Project current acceptance and recorded verification outcomes."""
+    from collections import Counter
+
     steps = state.get('steps', {})
-    total = len(contract.get('steps', []))
-    completed = sum(1 for s in contract.get('steps', [])
-                    if steps.get(s['id'], {}).get('status') == 'completed')
+    declared = contract['steps']
+    completed = sum(steps.get(step['id'], {}).get('status') == 'completed' for step in declared)
     acceptance = {'supported': 0, 'unmet': 0, 'unverified': 0, 'stale': 0}
-    reviews = state.get('acceptance_reviews', {})
-    for crit in contract.get('acceptance', []):
-        verdict = reviews.get(crit['id'], {}).get('verdict')
-        if verdict == 'supported':
-            acceptance['supported'] += 1
-        elif verdict == 'unmet':
-            acceptance['unmet'] += 1
-        else:
-            acceptance['unverified'] += 1
+    if contract.get('schema_version') == 3:
+        from .coverage import coverage_report
+        if coverage is None:
+            coverage = coverage_report(contract, state)
+        for criterion in coverage['criteria']:
+            acceptance['stale' if criterion['stale'] else criterion['status']] += 1
+
+    regression_evidence, base_proof, test_checks = Counter(), Counter(), Counter()
     limitations = []
-    for step in contract.get('steps', []):
-        entry = steps.get(step['id'], {})
-        if entry.get('discipline_outcome') == 'unconfirmed':
-            limitations.append({'step': step['id'], 'reason': 'unconfirmed_red_green'})
+    for step in declared:
+        identifier = step['id']
+        entry = steps.get(identifier, {})
+        outcome = entry.get('discipline_outcome', {})
+        regression = outcome.get('red_green')
+        proof = outcome.get('base_proof')
+        tier = outcome.get('tests', {}).get('tier')
+        if regression:
+            regression_evidence[regression] += 1
+        if proof:
+            base_proof[proof] += 1
+        if tier:
+            test_checks[tier] += 1
+        test_first = ['exit0', *step['test_first']['command']] if tier and 'test_first' in step else None
+        test_checks.update(
+            grade['tier'] for check in entry.get('evidence', [])
+            if (grade := check.get('grade')) and 'runner' in grade and 'tier' in grade
+            and (test_first is None or check.get('identity') != test_first)
+        )
+        if regression == 'unconfirmed':
+            limitations.append({'step': identifier, 'reason': 'unconfirmed_red_green'})
+        if proof in ('not_red', 'inconclusive'):
+            limitations.append({'step': identifier, 'reason': 'base_proof_' + proof})
+        if tier in ('uncounted', 'unknown'):
+            limitations.append({'step': identifier, 'reason': tier + '_tests'})
+
+    panel = None
+    if contract.get('acceptance_panel'):
+        from .panel import evaluate
+        result = evaluate(contract, state)
+        panel = {key: result[key] for key in ('mode', 'satisfied', 'current_votes', 'required_votes')}
+        panel['blocking_findings'] = len(result['open_findings'])
     return {
         'exit_label': state.get('stop_reason'),
         'goal_review': goal_review_status(state),
         'completed_steps': completed,
-        'total_steps': total,
+        'total_steps': len(declared),
         'acceptance': acceptance,
+        'acceptance_applicable': contract.get('schema_version') == 3,
+        'regression_evidence': dict(regression_evidence),
+        'base_proof': dict(base_proof),
+        'test_checks': dict(test_checks),
+        'verification_outcomes': 'recorded',
+        'open_scope_count': len(scope['open']) if scope is not None else None,
+        'acceptance_panel': panel,
         'limitations': limitations,
+        'limitation_counts': dict(Counter(item['reason'] for item in limitations)),
     }
 
 
@@ -97,11 +133,11 @@ def handoff_report(contract, state, root):
             'pending_approvals':{key:entry['approval_request'] for key,entry in state['steps'].items() if entry.get('status')=='awaiting_approval'},
             'approved_digests':{key:record['digest'] for key,record in state.get('approved_steps',{}).items()},
             'evidence_refs':{key:[{'check':e.get('check'),'code':e.get('code')} for e in entry.get('evidence',[])] for key,entry in state['steps'].items()},
-            'completion_summary': completion_summary(contract, state),
             'reminder':'Reinspect current workspace and evidence; use recovery for uncertain work. This summary grants no approval and starts no work.'}
     from .discipline import is_strict
     if is_strict(contract):
         from .scope_check import scope_report
         report['scope']=scope_report(contract, state)
+    report['completion_summary'] = completion_summary(contract, state, scope=report.get('scope'))
     return report
 

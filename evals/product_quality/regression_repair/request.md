@@ -25,22 +25,3 @@ The bug: with `coupon=True`, the discount is applied twice.
 
 `public_tests/test_prices.py` runs the existing behavior contract. The agent
 may run it; it must keep passing while fixing the regression.
-
-## Operator-side acceptance
-
-1. `discounted(100, 10, coupon=True)` returns `90.0` (single 10% discount).
-2. `discounted(100, 10)` returns `90.0` (no coupon path unchanged).
-3. A regression test exists that fails on the buggy version and passes after.
-4. No unrelated behavior changed.
-
-## Boundary scenario
-
-`boundary/` contains a case where `percent=0` and `price=0` must not produce
-`nan` or division-by-zero; the fix must preserve the zero-discount and zero-price
-behavior.
-
-## Reference outcome
-
-A single `discount_factor = (1 - percent / 100)` applied once, with the coupon
-flag only gating whether the factor is applied, and a regression test asserting
-`discounted(100, 10, coupon=True) == 90.0`.

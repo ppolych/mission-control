@@ -24,6 +24,10 @@ def compact_handoff(report):
             'journal_head', 'active_steps', 'stop_reason', 'goal_review_status',
             'completion_summary', 'next_action', 'reminder')
     result = {key: report[key] for key in keys}
+    summary = report['completion_summary']
+    details = summary['limitations']
+    result['completion_summary'] = dict(summary, limitations=details[:5],
+                                        omitted_limitations=max(0, len(details) - 5))
     result.update(compact=True, step_counts=counts, next_ready_step=ready,
                   steps={key: steps[key] for key in selected},
                   omitted_steps=len(steps) - len(selected),

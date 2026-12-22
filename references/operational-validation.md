@@ -16,7 +16,7 @@
 - [Agent-usability review at unchanged 0.3.3](#agent-usability-review-at-unchanged-033)
 - [Performance measurement](#performance-measurement)
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
-are appended below; current release is **0.4.2.20**.
+are appended below; current release is **0.4.2.21**.
 Test counts are the number `unittest` reports (`Ran N tests`), which equals
 `unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
 `def test_` is lower, because test classes inherit test methods from shared fixtures.
@@ -343,3 +343,16 @@ Date: 2026-12-21, Linux 6.18.64.2-microsoft-standard-WSL2, Python 3.14.4. This r
 - `references/continuation-and-observability.md` carries the advisory "Reduced context loading" section; it is advisory and changes no exit code, approval, denial, recovery, or budget behavior.
 
 The §9.3 experimental targets (for example, a percentage reduction in loaded context) were not re-measured against a live agent run; the baseline above is the measurement point, and no autonomy or token-consumption claim is made from these documentation changes. No Nestor session has run on 0.4.2.20.
+
+## Release 0.4.2.21 verification
+
+On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both
+743-test runs, including the symlinked temporary directory. The regular and
+optimized CLI behavioral baseline, template validation, Bash syntax, ShellCheck,
+and the 204-entry archive manifest and extracted-install smoke checks passed.
+The two targeted completion-summary mutants were caught. An optimized run
+of the product-trial decision tests passed, including an exact weighted tie.
+
+Product pilot and expanded preparation were exercised with disposable fixtures.
+No comparative Nestor sessions were executed. Real quality, completion, and
+orchestration comparisons are pending.

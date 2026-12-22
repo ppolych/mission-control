@@ -186,4 +186,8 @@ this order:
 Use only facts from the checkpoint, reports and evidence. Do not infer commit
 certification from lifecycle completion, and do not sum repeated executions
 into unique test totals. The `completion_summary` in `handoff` and
-`evidence-audit` is the advisory source for items 1-4.
+`evidence-audit` is the advisory source for items 1-4. Acceptance counts reflect
+current receipts. The goal-review verdict and red/green, base-proof and test
+counts summarize recorded outcomes. Check current acceptance separately even
+when the recorded goal review passed. Compact handoff keeps the full limitation
+counts and includes at most five limitation details.

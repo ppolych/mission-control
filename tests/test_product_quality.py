@@ -11,19 +11,21 @@ SUITE = ROOT / 'evals' / 'product_quality'
 
 
 def run_with_workspace(task, module_name, source):
-    """Run the task's public tests against a given workspace module source."""
+    """Run public and operator checks against the same disposable implementation."""
     with tempfile.TemporaryDirectory() as d:
         ws = Path(d) / 'workspace'
         ws.mkdir()
         (ws / module_name).write_text(source)
         real_ws = SUITE / task / 'workspace'
-        test_dir = SUITE / task / 'public_tests'
         pythonpath = str(ws) + os.pathsep + str(real_ws)
-        proc = subprocess.run(
-            [sys.executable, '-m', 'unittest', 'discover', '-s', str(test_dir), '-p', 'test_*.py'],
-            capture_output=True, text=True, timeout=30, cwd=d,
-            env={**os.environ, 'PYTHONPATH': pythonpath})
-        return proc.returncode, proc.stdout + proc.stderr
+        results = []
+        for directory in ('public_tests', 'acceptance_tests'):
+            proc = subprocess.run(
+                [sys.executable, '-B', '-m', 'unittest', 'discover', '-s', str(SUITE / task / directory)],
+                capture_output=True, text=True, timeout=30, cwd=d,
+                env={**os.environ, 'PYTHONPATH': pythonpath})
+            results.append((proc.returncode, proc.stdout + proc.stderr))
+        return results
 
 
 class FixtureStructureTest(unittest.TestCase):
@@ -35,6 +37,14 @@ class FixtureStructureTest(unittest.TestCase):
 
 
 class KnownGoodValidationTest(unittest.TestCase):
+    def assert_passes(self, task, module, source):
+        for code, output in run_with_workspace(task, module, source):
+            self.assertEqual(code, 0, output)
+
+    def test_regression_repair_known_good_passes(self):
+        self.assert_passes('regression_repair', 'prices.py',
+                           'def discounted(price, percent, coupon=False):\n    return price * (1 - percent / 100)\n')
+
     def test_feature_known_good_passes(self):
         known_good = (
             "import re\n"
@@ -43,10 +53,9 @@ class KnownGoodValidationTest(unittest.TestCase):
             "def word_count(text):\n"
             "    if text is None:\n"
             "        return 0\n"
-            "    return len(re.findall(r'[A-Za-z0-9]+', text))\n"
+            "    return len(re.findall(r'[^\\W_]+', text))\n"
         )
-        code, out = run_with_workspace('feature_implementation', 'text_tools.py', known_good)
-        self.assertEqual(code, 0, out)
+        self.assert_passes('feature_implementation', 'text_tools.py', known_good)
 
     def test_multi_component_known_good_passes(self):
         known_good = (
@@ -55,15 +64,21 @@ class KnownGoodValidationTest(unittest.TestCase):
             "def log(level, message, out):\n"
             "    if message is None:\n"
             "        return\n"
-            "    os.makedirs(os.path.dirname(out), exist_ok=True)\n"
-            "    with open(out, 'a') as fh:\n"
+            "    os.makedirs(os.path.dirname(out) or '.', exist_ok=True)\n"
+            "    with open(out, 'a', encoding='utf-8') as fh:\n"
             "        fh.write(format_line(level, message) + '\\n')\n"
         )
-        code, out = run_with_workspace('multi_component', 'logger.py', known_good)
-        self.assertEqual(code, 0, out)
+        self.assert_passes('multi_component', 'logger.py', known_good)
 
 
 class IncompleteImplementationTest(unittest.TestCase):
+    def test_original_coupon_bug_passes_public_suite_and_fails_operator_check(self):
+        task = 'regression_repair'
+        original = (SUITE / task / 'workspace' / 'prices.py').read_text(encoding='utf-8')
+        public, operator = run_with_workspace(task, 'prices.py', original)
+        self.assertEqual(public[0], 0, public[1])
+        self.assertIn('FAIL: test_coupon_applies_discount_exactly_once', operator[1])
+
     def test_feature_incomplete_fails(self):
         # Counts only whitespace-separated tokens; fails the punctuation case.
         incomplete = (
@@ -74,8 +89,9 @@ class IncompleteImplementationTest(unittest.TestCase):
             "        return 0\n"
             "    return len(text.split())\n"
         )
-        code, out = run_with_workspace('feature_implementation', 'text_tools.py', incomplete)
-        self.assertNotEqual(code, 0, 'incomplete implementation should fail')
+        public, operator = run_with_workspace('feature_implementation', 'text_tools.py', incomplete)
+        self.assertIn('FAIL:', public[1])
+        self.assertIn('FAIL:', operator[1])
 
     def test_multi_component_incomplete_fails(self):
         # Writes the raw message without formatter; fails the format check.
@@ -83,11 +99,14 @@ class IncompleteImplementationTest(unittest.TestCase):
             "def log(level, message, out):\n"
             "    if message is None:\n"
             "        return\n"
+            "    import os\n"
+            "    os.makedirs(os.path.dirname(out) or '.', exist_ok=True)\n"
             "    with open(out, 'a') as fh:\n"
             "        fh.write(message + '\\n')\n"
         )
-        code, out = run_with_workspace('multi_component', 'logger.py', incomplete)
-        self.assertNotEqual(code, 0, 'incomplete implementation should fail')
+        public, operator = run_with_workspace('multi_component', 'logger.py', incomplete)
+        self.assertIn('FAIL:', public[1])
+        self.assertIn('FAIL:', operator[1])
 
 
 class RubricAndMetricsTest(unittest.TestCase):

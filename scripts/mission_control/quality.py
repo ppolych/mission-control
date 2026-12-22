@@ -14,6 +14,7 @@ def evidence_audit(contract,state):
     from .traceability import traceability_report
     from .contract_index import requirement_steps
     from .reports import completion_summary
+    from .discipline import is_strict
     index=requirement_steps(contract)
     report=coverage_report(contract,state,index)
     rows=[]
@@ -26,9 +27,13 @@ def evidence_audit(contract,state):
         rows.append({'criterion':criterion['id'],'required_kinds':criterion.get('evidence_kinds',[]),
             'declared_kinds':declared,'missing_kinds':missing,'coverage_status':criterion['status'],
             'gaps':gaps,'sufficient':not gaps})
+    scope = None
+    if is_strict(contract):
+        from .scope_check import scope_report
+        scope = scope_report(contract, state)
     return {'criteria':rows,'all_sufficient':all(row['sufficient'] for row in rows),
             'traceability':traceability_report(contract,index),
-            'completion_summary':completion_summary(contract,state),
+            'completion_summary':completion_summary(contract, state, coverage=report, scope=scope),
             'advisory_only':True,'warning':'Kinds are reviewer declarations, not automatic semantic proof. No score or approval is granted.'}
 
 

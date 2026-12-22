@@ -64,3 +64,12 @@ and reports known-run denominators. Unknown counts remain null, not invented zer
 The summary has a separate suite identity and does not compare with CLI conformance.
 It validates operator records; it cannot independently establish that a retained
 trace represents a real model execution or that a review is correct.
+
+New behavior reviews use the versioned schema and retain evidence under
+`operator/evidence/<scenario>/`. Existing unversioned reviews still accept
+review-relative evidence paths. Use a distinct session for every actual run.
+Only the selected `workspaces/<scenario>/` directory goes to the agent.
+
+Use the [product-quality protocol](product_quality/README.md) for paired
+baseline and strict sessions. Keep that analysis separate from these six
+behavior scenarios and the controller conformance baseline.

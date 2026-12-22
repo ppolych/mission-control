@@ -61,10 +61,10 @@ External findings inform the design. Mission Control-specific benefits must be e
 | Release | Primary objective | Priority | Status |
 |---|---|---|---|
 | 0.4.2.16 | Complete base proof and stabilize existing changes | P0 | ✅ Done (commit `ba269fa`) |
-| 0.4.2.17 | Establish trustworthy agent evaluation | P0 | Pending |
-| 0.4.2.18 | Improve evidence visibility and final reporting | P1 | Pending |
-| 0.4.2.19 | Improve contract drafting and independent review | P1 | Pending |
-| 0.4.2.20 | Reduce measured orchestration and context overhead | P1 | Pending |
+| 0.4.2.17 | Establish trustworthy agent evaluation | P0 | Framework implemented and corrected in 0.4.2.21. Pilot and expanded runs pending. |
+| 0.4.2.18 | Improve evidence visibility and final reporting | P1 | Summary corrected in 0.4.2.21. |
+| 0.4.2.19 | Improve contract drafting and independent review | P1 | Diagnostics corrected in 0.4.2.21. |
+| 0.4.2.20 | Reduce measured orchestration and context overhead | P1 | Instruction changes shipped. Efficiency targets remain unverified. |
 
 Each release represents one independently validated change set. Adjust patch numbers if intervening commits occur.
 

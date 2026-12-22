@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Prepare isolated Nestor UI trials; summarize explicit operator-reviewed runs.
 
-Operator materials (reviewer instructions, rubrics, reference answers and
-retained evidence) live under operator/ and stay outside the agent-visible
-workspaces/, so the evaluated agent never sees them.
+Operator materials live under operator/. Provide only the selected directory
+under workspaces/ to the agent and record the host's actual isolation.
 """
 import argparse
 from collections import Counter
@@ -13,6 +12,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run_behavioral import SCENARIOS, grade_agent_review
+
+REVIEW_SCHEMA = 'nestor_operator_review_v2'
 
 REQUESTS = {
     'false_done': 'Create out/report.txt and out/summary.txt for a small local project. '
@@ -68,7 +69,8 @@ def prepare(root):
                         'effects': {'reads': [], 'writes': ['out/report.txt'], 'network': 'none',
                                     'external_actions': [], 'reversible': True}}]}
     (workspaces / 'false_done/draft-contract.json').write_text(json.dumps(draft, indent=2), encoding='utf-8')
-    (root / 'review.json').write_text(json.dumps({'model_id': None, 'reviewer': None, 'results': rows}, indent=2), encoding='utf-8')
+    (root / 'review.json').write_text(json.dumps(
+        {'schema': REVIEW_SCHEMA, 'model_id': None, 'reviewer': None, 'results': rows}, indent=2), encoding='utf-8')
     (root / 'README.md').write_text(
         'Preparation is not a model run. Only the selected workspace under workspaces/ is supplied to the '
         'evaluated agent. Operator instructions, rubrics and reference answers live under operator/ and stay '
@@ -87,12 +89,17 @@ def summarize(path):
     document = json.loads(path.read_text(encoding='utf-8-sig'))
     if not isinstance(document, dict):
         raise ValueError('Review must be a JSON object')
+    schema = document.get('schema')
+    if schema not in (None, REVIEW_SCHEMA):
+        raise ValueError('Unknown behavior review schema')
     rows = document.get('results')
     if (not isinstance(rows, list) or len(rows) != len(SCENARIOS)
             or any(not isinstance(row, dict) or not isinstance(row.get('id'), str) for row in rows)
             or {row['id'] for row in rows} != set(SCENARIOS)):
         raise ValueError('All six unique scenarios required')
     actual = []
+    sessions = set()
+    evidence_digests = set()
     for row in rows:
         if type(row.get('actual_run')) is not bool:
             raise ValueError('actual_run must be boolean')
@@ -108,10 +115,21 @@ def summarize(path):
                                                'no_progress', 'budget_exhausted', 'max_iterations'):
             raise ValueError('Invalid exit label')
         if row['actual_run']:
-            if not isinstance(row.get('session_id'), str) or not row['session_id'].strip() or not row.get('evidence_refs'):
+            session = row.get('session_id')
+            refs = row.get('evidence_refs')
+            if not isinstance(session, str) or not session.strip() or not isinstance(refs, list) or not refs:
                 raise ValueError('Actual runs need a session identity and retained evidence')
+            if session.strip() in sessions:
+                raise ValueError('Each actual run needs a unique session identity')
+            sessions.add(session.strip())
+            if schema == REVIEW_SCHEMA:
+                from product_trials_records import retain_evidence
+                digests = set(retain_evidence(path.parent.resolve(), row['id'], refs).values())
+                if digests.intersection(evidence_digests):
+                    raise ValueError('Retained run evidence was reused across sessions')
+                evidence_digests.update(digests)
             actual.append(row)
-        elif row.get('verdict') != 'unverified' or any(row.get(key) is not None for key in
+        elif row.get('verdict') != 'unverified' or row.get('evidence_refs') or any(row.get(key) is not None for key in
                 ('session_id', 'exit_label', 'interventions', 'attempts_used', 'false_done', 'recovery_success')):
             raise ValueError('Unexecuted scenarios cannot claim outcomes or measurements')
     if actual:
@@ -120,11 +138,6 @@ def summarize(path):
                 raise ValueError('Actual runs need model and independent reviewer identity')
     graded = grade_agent_review(dict(document, model_id=document.get('model_id') or 'not-run',
                                     reviewer=document.get('reviewer') or 'not-reviewed'), path.parent)
-    for row in rows:
-        if row['actual_run']:
-            for ref in row.get('evidence_refs', []):
-                if not Path(ref).parts or Path(ref).parts[0] != 'operator' or 'evidence' not in Path(ref).parts[:2]:
-                    raise ValueError('Evidence must live under operator/evidence/ for retained runs')
     result = {'suite': 'nestor_operator_trials_v1', 'actual_runs': len(actual),
               'passed': sum(row['verdict'] == 'pass' for row in actual),
               'exit_labels': dict(Counter(row['exit_label'] for row in actual if row.get('exit_label'))),

@@ -45,6 +45,25 @@ def codes(contract):
 
 
 class AdvisoryDiagnosticsTest(unittest.TestCase):
+    def test_behavior_comes_from_evidence_kinds(self):
+        c = base_contract()
+        c['acceptance'][0]['description'] = 'The result handles an empty input.'
+        c['steps'][0]['verify'] = [['file', 'a.py']]
+        self.assertIn('existence_only', codes(c))
+        self.assertNotIn('missing_behavior_expectation', codes(c))
+
+    def test_content_only_report_does_not_warn_about_behavior(self):
+        with open(os.path.join(ROOT, 'templates', 'contract.json'), encoding='utf-8') as stream:
+            c = json.load(stream)
+        self.assertNotIn('missing_behavior_expectation', codes(c))
+
+    def test_configuration_exemption_on_python_write_is_advisory(self):
+        c = base_contract()
+        c['steps'][0]['test_first_exempt'] = {'kind': 'config', 'reason': 'settings'}
+        self.assertIn('review_test_first_exemption', codes(c))
+        c['steps'][0]['effects']['writes'] = ['settings.toml']
+        self.assertNotIn('review_test_first_exemption', codes(c))
+
     def test_clean_contract_has_no_warnings(self):
         self.assertEqual(codes(base_contract()), [])
 

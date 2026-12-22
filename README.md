@@ -1,6 +1,6 @@
 # Mission Control
 
-Current release: **0.4.2.15**. See `VERSION` (`python3 scripts/mission.py --version`). Release history is in [the changelog](CHANGELOG.md).
+Current release: **0.4.2.21**. See `VERSION` (`python3 scripts/mission.py --version`). Release history is in [the changelog](CHANGELOG.md).
 
 Author: Panos Polychronis — [ppolych@netcompany.com](mailto:ppolych@netcompany.com)
 
@@ -131,6 +131,15 @@ python3 scripts/package_release.py
 ```
 
 Pass `--output PATH` to choose another location. The build emits a reproducible ZIP with an embedded `MANIFEST.sha256` and a `.zip.sha256` sidecar, and runs extracted-install smoke checks before publishing. Verify the checksum before distribution, because an abrupt stop between replacements can leave a mixed pair.
+
+For a release, stage only the intended changes on `main` and verify that the
+staged source matches the files being tested. Run `evals/check_all.sh` before
+committing. Run the mutation checks for changes to safety rules and record the
+results in [operational validation](references/operational-validation.md).
+After committing a strict mission, retain the result of `gate --commit SHA`
+in the selected mission root. Resolve any refusal before a requested push.
+Check the published archive checksum and confirm its embedded `VERSION`
+matches the commit before distribution.
 
 ## WSL2
 

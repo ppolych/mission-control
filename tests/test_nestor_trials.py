@@ -12,6 +12,40 @@ def module():
     value=importlib.util.module_from_spec(spec);spec.loader.exec_module(value);return value
 
 class NestorTrials(unittest.TestCase):
+    def test_legacy_evidence_location_remains_readable(self):
+        value = module()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = value.prepare(Path(temporary) / 'trial')
+            path = root / 'review.json'
+            document = json.loads(path.read_text())
+            document.pop('schema', None)
+            document.update(model_id='model', reviewer='operator')
+            document['results'][0].update(actual_run=True, session_id='one', verdict='pass', evidence_refs=['trace.txt'])
+            (root / 'trace.txt').write_text('legacy trace')
+            path.write_text(json.dumps(document))
+            self.assertEqual(value.summarize(path)['passed'], 1)
+
+    def test_duplicate_sessions_and_generated_placeholder_are_refused(self):
+        value = module()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = value.prepare(Path(temporary) / 'trial')
+            path = root / 'review.json'
+            document = json.loads(path.read_text())
+            document.update(model_id='model', reviewer='operator')
+            first, second = document['results'][:2]
+            first.update(actual_run=True, session_id='one', verdict='pass', evidence_refs=['operator/evidence/README.md'])
+            path.write_text(json.dumps(document))
+            with self.assertRaises(ValueError):
+                value.summarize(path)
+            for row in (first, second):
+                trace = root / 'operator' / 'evidence' / row['id'] / 'trace.txt'
+                trace.parent.mkdir()
+                trace.write_text(row['id'])
+                row.update(actual_run=True, session_id='one', verdict='pass', evidence_refs=[str(trace.relative_to(root))])
+            path.write_text(json.dumps(document))
+            with self.assertRaisesRegex(ValueError, 'unique session'):
+                value.summarize(path)
+
     def test_preparation_creates_six_isolated_cases_and_no_claimed_runs(self):
         value=module()
         with tempfile.TemporaryDirectory() as temporary:

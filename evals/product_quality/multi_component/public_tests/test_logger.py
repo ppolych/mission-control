@@ -5,6 +5,17 @@ from logger import log
 
 
 class LoggerTest(unittest.TestCase):
+    def test_accepts_a_filename_without_a_parent_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cwd = os.getcwd()
+            try:
+                os.chdir(directory)
+                log('INFO', 'hello', 'logger.txt')
+                with open('logger.txt', encoding='utf-8') as stream:
+                    self.assertEqual(stream.read(), '[INFO] hello\n')
+            finally:
+                os.chdir(cwd)
+
     def test_appends_formatted_line(self):
         with tempfile.NamedTemporaryFile(mode='w+', delete=False) as f:
             path = f.name

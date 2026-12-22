@@ -45,6 +45,10 @@ Each step that writes declares one of these:
 Exemption kinds are `docs`, `config`, `exploratory`, `low_impact`, `not_reproducible` and
 `not_applicable`. A small change needs only this one line.
 
+Use `validate --advisory` to review `docs` or `config` exemptions that mention
+source files. Read-only projections can have behavior worth testing, including
+freshness, omission limits, and unchanged checkpoint bytes.
+
 **Manual-only exception.** A step with no automated check is accepted only when the step itself declares
 `"manual_only": {"reason": "why no automated check is possible"}`. It cannot be supplied on the command
 line. The result reads `manual_evidence_only: agent assessment, not automated verification`, with the

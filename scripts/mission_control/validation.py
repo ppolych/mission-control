@@ -72,60 +72,59 @@ def validate(c):
 
 def advisory_diagnostics(c):
     """Deterministic structural warnings for draft contracts; never modifies the contract."""
+    from pathlib import PurePosixPath
+    from .validation_tier import INSPECTION, argv_tier
+
     warnings=[]
-    def warn(code,step_ids,detail,suggestion):
-        warnings.append({'code':code,'steps':sorted(set(step_ids)),'detail':detail,'suggestion':suggestion})
-    acceptance=c.get('acceptance',[]) if isinstance(c.get('acceptance',[]),list) else []
-    steps=c.get('steps',[]) if isinstance(c.get('steps',[]),list) else []
-    for item in acceptance:
-        if not isinstance(item,dict) or not isinstance(item.get('id'),str):continue
-        refs={ref for step in steps if isinstance(step,dict) for ref in step.get('acceptance_refs',[]) if ref==item['id']}
-        if not refs:continue
-        checks=[]
-        manual=0
-        for step in steps:
-            if not isinstance(step,dict) or item['id'] not in step.get('acceptance_refs',[]):continue
-            for check in step.get('verify',[]):
-                if isinstance(check,dict):manual+=1
-                elif isinstance(check,list) and check:checks.append(check)
-        kinds={check[0] for check in checks}
-        existence_only=kinds and kinds<={'file','not_file'}
-        if existence_only and ('behavior' in item.get('description','').lower() or 'integration' in item.get('description','').lower()):
-            warn('existence_only',[item['id']],'criterion requires behavior or integration but maps exclusively to existence checks',
-                 'add a behavioral check (exec, exit0, test, or grep) that observes the required behavior')
-        if manual and not checks:
-            warn('manual_only',[item['id']],'behavioral requirement relies entirely on manual assessment',
-                 'add at least one automated check so the criterion is verifiable without judgment')
+    def warn(code, step_ids, detail, suggestion, criterion=None):
+        warning = {'code': code, 'steps': sorted(set(step_ids)), 'detail': detail, 'suggestion': suggestion}
+        if criterion is not None:
+            warning['criterion'] = criterion
+        warnings.append(warning)
+
+    steps = c['steps']
+    behavioral = {
+        item['id'] for item in c.get('acceptance', [])
+        if {'behavior', 'integration'}.intersection(item.get('evidence_kinds', []))
+    }
+    behavioral_check = 'add a check that executes the required behavior and tests an observable outcome'
+    for criterion in sorted(behavioral):
+        mapped = [step for step in steps if criterion in step.get('acceptance_refs', [])]
+        checks = [check for step in mapped for check in step['verify']]
+        step_ids = [step['id'] for step in mapped]
+        if checks and all(isinstance(check, list) and check[0] in ('file', 'not_file') for check in checks):
+            warn('existence_only', step_ids, 'declared behavioral evidence has only existence checks', behavioral_check, criterion)
+        if checks and all(isinstance(check, dict) for check in checks):
+            warn('manual_only', step_ids, 'declared behavioral evidence has only manual assessments', behavioral_check, criterion)
+
     outputs={}
+    commands={}
     for step in steps:
-        if not isinstance(step,dict):continue
-        writes=(step.get('effects') or {}).get('writes') if isinstance(step.get('effects'),dict) else []
-        for path in writes if isinstance(writes,list) else []:
-            outputs.setdefault(path,[]).append(step['id'])
-    for path,step_ids in sorted(outputs.items()):
-        if len(step_ids)>1:
-            warn('shared_output',step_ids,'multiple steps declare the same output: '+path,
-                 'declare the output on the step that produces it; other steps should read it, not write it')
-    seen={}
-    for step in steps:
-        if not isinstance(step,dict):continue
-        for check in step.get('verify',[]):
-            if isinstance(check,list):
-                key=tuple(check)
-                seen.setdefault(key,[]).append(step['id'])
-    for key,step_ids in sorted(seen.items()):
-        if len(step_ids)>1:
-            warn('duplicate_check',step_ids,'identical verification command occurs across steps: '+' '.join(key),
-                 'keep the check on the step that owns the behavior; shared checks are valid when the behavior is shared')
-    for step in steps:
-        if not isinstance(step,dict):continue
-        writes=(step.get('effects') or {}).get('writes') if isinstance(step.get('effects'),dict) else []
-        if not writes:continue
-        checks=[check for check in step.get('verify',[]) if isinstance(check,list) and check]
-        kinds={check[0] for check in checks}
-        if kinds<={'file','not_file'}:
-            warn('missing_behavior_expectation',[step['id']],'code-changing step declares only inspection checks and no behavioral evidence expectation',
-                 'add a behavioral check (exec, exit0, test, or grep) so the change is verified, not just inspected')
+        identifier = step['id']
+        writes = step.get('effects', {}).get('writes', []) if c['schema_version'] == 3 else []
+        for path in writes:
+            outputs.setdefault(str(PurePosixPath(path)), set()).add(identifier)
+        checks = step['verify']
+        for check in checks:
+            if isinstance(check, list) and check[0] in ('exec', 'exit0'):
+                commands.setdefault(tuple(check), set()).add(identifier)
+        code_paths = [path for path in writes if PurePosixPath(path).suffix in ('.py', '.sh', '.rs', '.go', '.js', '.ts')]
+        if code_paths and not behavioral.intersection(step.get('acceptance_refs', [])):
+            if all(isinstance(check, list) and argv_tier(check) == INSPECTION for check in checks):
+                warn('missing_behavior_expectation', [identifier],
+                     'a source file is declared with inspection checks and no behavioral evidence requirement', behavioral_check)
+        exempt = step.get('test_first_exempt', {})
+        if code_paths and exempt.get('kind') in ('docs', 'config'):
+            warn('review_test_first_exemption', [identifier], 'a documentation or configuration exemption covers source files',
+                 'confirm the rationale or declare a regression test that exercises the change')
+    for path, step_ids in sorted(outputs.items()):
+        if len(step_ids) > 1:
+            warn('shared_output', step_ids, 'multiple steps declare the same output: ' + path,
+                 'check whether the shared output will require checks-only revalidation')
+    for step_ids in commands.values():
+        if len(step_ids) > 1:
+            warn('duplicate_check', step_ids, 'an identical verification command occurs across steps',
+                 'confirm that each step needs the shared check')
     return warnings
 
 
