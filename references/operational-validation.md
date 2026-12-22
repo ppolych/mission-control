@@ -16,7 +16,7 @@
 - [Agent-usability review at unchanged 0.3.3](#agent-usability-review-at-unchanged-033)
 - [Performance measurement](#performance-measurement)
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
-are appended below; current release is **0.4.2.15**.
+are appended below; current release is **0.4.2.20**.
 Test counts are the number `unittest` reports (`Ran N tests`), which equals
 `unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
 `def test_` is lower, because test classes inherit test methods from shared fixtures.
