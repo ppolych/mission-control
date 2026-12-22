@@ -5,6 +5,7 @@
 - [Progress, verified waits, and no progress](#progress-verified-waits-and-no-progress)
 - [Automatic metrics from committed state](#automatic-metrics-from-committed-state)
 - [Handoff for another session or agent](#handoff-for-another-session-or-agent)
+- [Reduced context loading (advisory)](#reduced-context-loading-advisory)
 - [Search lessons selectively](#search-lessons-selectively)
 - [Bounded recovery from transient observations](#bounded-recovery-from-transient-observations)
 - [Origin and adaptation](#origin-and-adaptation)
@@ -84,6 +85,26 @@ On resume, re-read current state, inspect the workspace, and use recovery for
 uncertain work. Stored digests and statuses in a handoff are historical hints;
 current approval identity and evidence freshness are enforced by the lifecycle.
 The exporter itself does not assert that the workspace or approvals remain live.
+
+## Reduced context loading (advisory)
+
+Context is the scarcest resource in a long mission, so load the least that keeps
+the decision safe. This is guidance, not a controller rule: it changes no exit
+code, approval, denial, recovery, or budget behavior.
+
+- **Routine context:** prefer `handoff --compact` (five step rows, advisory) to
+  re-orient after an interruption. Use full `status` or `handoff` only when the
+  compact view is not enough for the decision in front of you.
+- **Exceptions:** pull detailed `status`/`diagnose` when a step is blocked, a
+  stop reason or recovery flag is set, a dependency is unmet, or a refusal names
+  missing evidence. Do not read the whole checkpoint merely to be sure.
+- **References:** open only the reference(s) the active operation needs, as the
+  SKILL.md reference map and Paths section point to. Do not preload every
+  reference at the start of a step.
+- **Recovery and approval are unchanged:** a compact or partial read never
+  replaces inspecting authoritative state, a current approval digest, a
+  report-bound recovery decision, or a user's explicit approval or denial. When
+  work is uncertain, take the full recovery path rather than a lighter read.
 
 ## Search lessons selectively
 

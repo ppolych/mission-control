@@ -2,6 +2,22 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.20
+
+Reduce the instruction and context an agent must load to run a mission. No
+controller behavior, exit code, or checkpoint format changes.
+
+- `SKILL.md` is reorganized around three documented paths (small fix, standard,
+  strict) in a new Paths table, each linking to its detail. The controlled-mode
+  approval procedure and other long paragraphs are condensed, with operational
+  detail deferred to `references/agentic-workflow.md`. `SKILL.md` stays under the
+  13,000-byte limit with no net growth.
+- `references/continuation-and-observability.md` gains an advisory
+  "Reduced context loading" section: prefer `handoff --compact` for routine
+  re-orientation, pull detailed `status`/`diagnose` only for exceptions, and open
+  only the reference(s) the active operation needs. It is advisory and changes no
+  exit code, approval, denial, recovery, or budget behavior.
+
 ## 0.4.2.19
 
 Fix the mission base a fresh mission inherits, and make contract drafting and
