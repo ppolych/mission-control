@@ -45,10 +45,23 @@ def write_archive(root, destination):
 
 
 def check_manifest(archive):
+    prefix = 'mission-control/'
+    manifest_path = prefix + 'MANIFEST.sha256'
+    names = archive.namelist()
+    members = set(names)
+    if manifest_path not in members or len(names) != len(members):
+        raise ValueError('Release manifest is missing or ZIP contains duplicate members')
     if archive.testzip() is not None:
         raise ValueError('Corrupt release ZIP')
-    manifest = archive.read('mission-control/MANIFEST.sha256').decode('utf-8')
+    members.remove(manifest_path)
+    manifest = archive.read(manifest_path).decode('utf-8')
     for line in manifest.splitlines():
         expected, name = line.split('  ', 1)
-        if hashlib.sha256(archive.read('mission-control/' + name)).hexdigest() != expected:
+        member = prefix + name
+        if member not in members:
+            raise ValueError('Release manifest contains a duplicate or missing member: ' + name)
+        members.remove(member)
+        if hashlib.sha256(archive.read(member)).hexdigest() != expected:
             raise ValueError('Release manifest mismatch: ' + name)
+    if members:
+        raise ValueError('Release manifest omits ZIP members: ' + ', '.join(sorted(members)[:5]))

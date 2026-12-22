@@ -83,8 +83,9 @@ def advisory_diagnostics(c):
         warnings.append(warning)
 
     steps = c['steps']
+    acceptance = c['acceptance'] if c['schema_version'] == 3 else []
     behavioral = {
-        item['id'] for item in c.get('acceptance', [])
+        item['id'] for item in acceptance
         if {'behavior', 'integration'}.intersection(item.get('evidence_kinds', []))
     }
     behavioral_check = 'add a check that executes the required behavior and tests an observable outcome'

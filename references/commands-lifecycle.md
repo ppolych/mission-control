@@ -49,6 +49,9 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 - `stop --reason LABEL`: record a non-success stop reason.
 - `resume`: invalidate completion, preserve counters, and allow revalidation.
 - `finish`: require every step completed and set step-level `done_verified`.
+  If a separately cited file changes after finish while step receipts stay
+  current, the next action names the affected criteria and advises `resume`
+  for checks-only revalidation followed by a new review.
 - `goal-review --verdict pass|fail --rationale TEXT`: record the post-finish holistic goal assessment; failure sets `blocked` without invalidating step evidence.
 - `migrate --destination NEW_PATH`: convert an unversioned legacy mission into a separate directory; initialize the new mission afterward.
 
@@ -285,3 +288,4 @@ checks or manual assessment alone. It also flags repeated command checks,
 shared outputs, source files with inspection-only evidence, and source files
 covered by documentation or configuration exemptions. Warnings advise review.
 They change neither the validation exit code nor a draft or frozen contract.
+Schema-2 drafts keep their legacy interpretation of acceptance fields.

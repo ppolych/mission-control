@@ -108,8 +108,9 @@ def parse_review(text):
 
 def blocking(finding):
     """P0/P1 with confidence at or above the threshold; an unknown priority or confidence blocks, never passes."""
-    return ((finding['priority'] is None or finding['priority'] <= BLOCKING_PRIORITY)
-            and (finding['confidence'] is None or finding['confidence'] >= BLOCKING_CONFIDENCE))
+    priority, confidence = finding['priority'], finding['confidence']
+    return (priority is None or confidence is None
+            or (priority <= BLOCKING_PRIORITY and confidence >= BLOCKING_CONFIDENCE))
 
 
 def read_reply(args):

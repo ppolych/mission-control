@@ -48,7 +48,7 @@ def validate_metric(value, field, kind):
     if value is None:
         return
     if kind == 'int':
-        valid = type(value) is int and value >= 0
+        valid = type(value) is int and 0 <= value <= sys.maxsize
     elif kind == 'number':
         valid = type(value) in (float, int) and 0 <= value <= sys.maxsize and math.isfinite(value)
     else:
@@ -83,6 +83,8 @@ def grade_trial(root, row, dimensions, metrics, mandatory_total):
     if all(result is not None for result in ratings.values()):
         score = sum(result['rating'] * dimensions[key] for key, result in ratings.items()) * 25
     passed, failed = row.get('mandatory_passed'), row.get('mandatory_failed')
+    if any(value is not None and value > mandatory_total for value in (passed, failed)):
+        raise ValueError('Mandatory acceptance outcomes exceed the predefined check count')
     if passed is not None and failed is not None and passed + failed != mandatory_total:
         raise ValueError('Mandatory acceptance outcomes must account for every predefined check')
     controller_only = ('contract_revisions', 'verification_attempts', 'recovery_events', 'exit_label', 'goal_review',

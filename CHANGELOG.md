@@ -2,6 +2,15 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.22
+
+- Flag cited acceptance evidence that changes after finish, even when the
+  mapped steps' verification receipts remain current.
+- Treat unknown finding priority or confidence as blocking in an enforced panel.
+- Keep advisory validation compatible with schema-2 drafts.
+- Reject impossible partial acceptance counts and out-of-range trial counters.
+- Require the release manifest to cover each archive member exactly once.
+
 ## 0.4.2.21
 
 - Use current acceptance coverage in handoff and evidence audit. Show recorded

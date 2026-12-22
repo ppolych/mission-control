@@ -90,13 +90,20 @@ def _review_step(contract, state, root):
 def _stale_after_finish(contract, state, root):
     if contract['schema_version'] != 3:
         return None
-    from .coverage import stale_steps
+    from .coverage import coverage_report, stale_steps
     stale = stale_steps(contract, state)
-    if not stale:
-        return None
-    return _report('revalidate', ['start', '--step', stale[0], '--revalidate'],
-                   'A change after finish made this step stale: rerun its checks alone; this reopens the mission for a new '
-                   'finish and goal review.', root, stale[0])
+    if stale:
+        return _report('revalidate', ['start', '--step', stale[0], '--revalidate'],
+                       'A change after finish made this step stale: rerun its checks alone; this reopens the mission for a new '
+                       'finish and goal review.', root, stale[0])
+    # A criterion can cite a file outside the mapped steps' outputs and watches.
+    # Its review can become stale while every verification receipt stays current.
+    unsupported = [row['id'] for row in coverage_report(contract, state)['criteria'] if row['status'] != 'supported']
+    if unsupported:
+        return _report('resume', ['resume'],
+                       'Acceptance evidence needs a new review for: ' + ', '.join(unsupported)
+                       + '. Inspect the evidence, then resume for checks-only revalidation and a new goal review.', root)
+    return None
 
 
 def _panel_step(contract, state, root):

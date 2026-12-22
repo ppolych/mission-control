@@ -16,7 +16,7 @@
 - [Agent-usability review at unchanged 0.3.3](#agent-usability-review-at-unchanged-033)
 - [Performance measurement](#performance-measurement)
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
-are appended below; current release is **0.4.2.21**.
+are appended below; current release is **0.4.2.22**.
 Test counts are the number `unittest` reports (`Ran N tests`), which equals
 `unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
 `def test_` is lower, because test classes inherit test methods from shared fixtures.
@@ -356,3 +356,14 @@ of the product-trial decision tests passed, including an exact weighted tie.
 Product pilot and expanded preparation were exercised with disposable fixtures.
 No comparative Nestor sessions were executed. Real quality, completion, and
 orchestration comparisons are pending.
+
+## Release 0.4.2.22 verification
+
+On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both
+749-test runs, including the symlinked temporary directory. The regular and
+optimized CLI behavioral baseline, template validation, Bash syntax, ShellCheck,
+and the 204-entry archive manifest and extracted-install smoke checks passed.
+All four targeted stale-guidance and panel mutations were caught. An optimized
+product trial test run also passed. A disposable completed mission recovered
+from a changed cited file through checks-only revalidation without an extra
+execution attempt.

@@ -30,6 +30,11 @@ MUTANTS = (
     ('observation_follows_symlink', 'observations.py', 'fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)', 'fd = os.open(parts[-1], os.O_RDONLY | os.O_NONBLOCK, dir_fd=directory)'),
     ('tree_follows_symlinks', 'observations.py', 'info = item.stat(follow_symlinks=False)', 'info = item.stat(follow_symlinks=True)'),
     ('goal_pass_ignores_evidence', 'lifecycle_stop.py', "raise ValueError('acceptance evidence changed; cannot record a passing goal review')", 'pass'),
+    ('finished_advice_ignores_stale_review', 'next_action.py', "    if unsupported:\n", "    if False:\n"),
+    ('panel_ignores_unknown_finding_metadata', 'panel.py',
+     "return (priority is None or confidence is None\n            or (priority <= BLOCKING_PRIORITY and confidence >= BLOCKING_CONFIDENCE))",
+     "return ((priority is None or priority <= BLOCKING_PRIORITY)\n"
+     "            and (confidence is None or confidence >= BLOCKING_CONFIDENCE))"),
     ('circuit_never_opens', 'services.py', "if len(record['failures'])>=3 or record['until'] or retry_after:", 'if False:'),
     ('unknown_fields_allowed', 'contract.py', "    if names:\n        raise ValueError('unknown contract fields", "    if False:\n        raise ValueError('unknown contract fields"),
     ('stale_failure_accepted', 'recovery.py', "if not entry.get('failed_verification'):", 'if False:'),

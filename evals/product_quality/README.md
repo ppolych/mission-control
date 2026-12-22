@@ -42,6 +42,9 @@ measurements in `operator/evidence/<trial-id>/`. Use paths relative to
 evidence references. Retain the critical defects and the mandatory pass/fail
 counts separately from the weighted score. Leave unavailable fields as `null`.
 Only record Mission Control-specific metrics for strict runs.
+Each known mandatory count must fit the task's acceptance list, even if its
+counterpart is still unknown. Recorded counters must fit the platform's
+supported integer range.
 
 Before the pilot, agree how to count comparable orchestration tokens for both
 configurations. Use the same host telemetry or tokenizer and count context

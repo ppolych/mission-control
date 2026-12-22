@@ -128,6 +128,14 @@ class AdvisoryCliTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn('advisory', proc.stdout.lower())
 
+    def test_advisory_ignores_schema_two_acceptance_metadata(self):
+        contract = {'schema_version': 2, 'mission': 'Legacy review',
+                    'steps': [{'id': 'legacy', 'verify': [['file', 'result']]}], 'acceptance': None}
+        self.assertEqual(self._validate(contract).returncode, 0)
+        result = self._validate(contract, '--advisory')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {'advisory_warnings': []})
+
     def test_advisory_adds_warnings_without_changing_exit(self):
         c = base_contract()
         c['steps'][0]['verify'] = [['file', 'a.py']]

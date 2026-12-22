@@ -85,3 +85,18 @@ class ProductTrialTest(unittest.TestCase):
         second['evidence_refs'] = first['evidence_refs']
         with self.assertRaisesRegex(ValueError, 'evidence'):
             self.write(document)
+
+    def test_partial_mandatory_count_must_fit_the_task(self):
+        document = self.prepare('pilot')
+        self.populate(document)
+        row = document['results'][0]
+        row.update(mandatory_passed=product_trials.TASKS[row['task']] + 1, mandatory_failed=None)
+        with self.assertRaisesRegex(ValueError, 'Mandatory acceptance'):
+            self.write(document)
+
+    def test_counts_outside_supported_range_are_refused(self):
+        document = self.prepare('expanded')
+        self.populate(document)
+        document['results'][0]['orchestration_tokens'] = 10 ** 400
+        with self.assertRaisesRegex(ValueError, 'orchestration_tokens'):
+            self.write(document)

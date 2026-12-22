@@ -119,6 +119,18 @@ class Panel(PanelFixture):
         refused = self.pass_review()
         self.assertIn('1 open P0/P1 finding(s): [P1] value ignores input', refused.stderr)
 
+    def test_unknown_finding_metadata_blocks_enforced_review(self):
+        self.finished()
+        self.votes()
+        for finding in ({'title': 'Unknown severity', 'confidence_score': 0.1},
+                        {'title': 'Unknown confidence', 'priority': 3}):
+            with self.subTest(finding=finding):
+                reply = json.dumps({'findings': [finding], 'overall_correctness': 'patch is correct'})
+                self.assertEqual(self.reply('review-record', reply).returncode, 0)
+                refused = self.pass_review()
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertIn(finding['title'], refused.stderr)
+
     def test_votes_on_older_content_are_stale(self):
         self.finished()
         self.votes()

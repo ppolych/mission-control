@@ -6,7 +6,7 @@ from test_stale_revalidation import Fixture, contract
 
 
 class StaleAfterFinish(Fixture):
-    def finished(self):
+    def finished(self, separate_evidence=False):
         data = contract()
         data['steps'][1]['effects']['writes'] = ['more.txt']
         data['steps'][1]['verify'] = [['exit0', 'grep', '-q', 'two', 'more.txt']]
@@ -17,12 +17,28 @@ class StaleAfterFinish(Fixture):
             (self.work / name).write_text('one\ntwo\n', encoding='utf-8')
             self.ok('verify', '--step', step_id)
         for step_id, criterion in (('base', 'AC-1'), ('extend', 'AC-2')):
-            self.assertEqual(self.review(criterion, step_id).returncode, 0)
+            if separate_evidence and criterion == 'AC-1':
+                (self.work / 'evidence.txt').write_text('Reviewed result', encoding='utf-8')
+                self.ok('criterion-review', '--criterion', criterion, '--verdict', 'supported', '--rationale', 'Checked evidence',
+                        '--evidence-ref', 'file:evidence.txt', '--evidence-ref', 'check:base:0')
+            else:
+                self.assertEqual(self.review(criterion, step_id).returncode, 0)
         self.ok('finish')
         self.ok('goal-review', '--verdict', 'pass', '--rationale', 'Both lines are present')
 
     def checkpoint(self):
         return (self.work / '.mission/state/progress.json').read_bytes()
+
+    def test_change_only_to_cited_file_requires_review_before_reporting_done(self):
+        self.finished(separate_evidence=True)
+        before = self.checkpoint()
+        (self.work / 'evidence.txt').write_text('Changed review evidence', encoding='utf-8')
+        coverage = json.loads(self.ok('coverage').stdout)
+        self.assertFalse(coverage['all_supported'])
+        advice = json.loads(self.ok('status').stdout)['next_action']
+        self.assertEqual(advice['action'], 'resume')
+        self.assertIn('AC-1', advice['note'])
+        self.assertEqual(self.checkpoint(), before)
 
     def test_a_stale_step_reopens_the_mission_but_only_itself(self):
         self.finished()
