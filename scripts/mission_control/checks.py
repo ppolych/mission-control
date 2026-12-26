@@ -49,7 +49,7 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
         result['code']=2;result['error_type']=type(error).__name__
     explanation=None
     if grade:
-        result['grade']=validation_tier.grade(check,output)
+        result['grade']=validation_tier.grade(check,output,require_tests=require_tests)
         if require_tests and result['code']==0:
             explanation=validation_tier.shortfall(result['grade'])
             if explanation:

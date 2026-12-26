@@ -53,8 +53,20 @@ def runs_no_go_tests(args):
     return any(arg == '-run' and args[index + 1:index + 2] == ['^$'] for index, arg in enumerate(args)) or '-run=^$' in args
 
 
+def go_count_flags(args):
+    """Track enabled and explicitly disabled flags before arguments passed to the test binary."""
+    flags = {}
+    for arg in args:
+        if arg == '-args':
+            break
+        flag, _, value = arg.partition('=')
+        if flag in ('-v', '-json'):
+            flags[flag] = value in ('', '1', 'true', 'True', 'TRUE', 't', 'T')
+    return flags
+
+
 def go_counts_tests(args):
-    return any(arg in ('-v', '-json') or arg.startswith(('-v=', '-json=')) for arg in args)
+    return any(go_count_flags(args).values())
 
 
 def is_test_runner(argv):
@@ -103,7 +115,7 @@ def number_before(text, label):
     return int(match.group(1)) if match else 0
 
 
-def go_counts(output):
+def go_counts(output, require_test_events=False):
     verbose = re.findall(r'^\s*--- (PASS|FAIL|SKIP): ', output, re.M)
     events = re.findall(r'"Action":"(pass|fail|skip)","Package":"[^"]*","Test":', output)
     if verbose or events:
@@ -111,6 +123,9 @@ def go_counts(output):
         return found.count('pass'), found.count('fail'), found.count('skip'), 'tests'
     passed = len(re.findall(r'^ok\s+\S+(?!.*\[no tests to run\]).*$', output, re.M))
     failed = len(re.findall(r'^FAIL\s+\S+', output, re.M))
+    # A successful package can contain only skipped tests, or TestMain can exit before running any.
+    if require_test_events and (passed or failed):
+        return None
     if passed or failed or re.search(r'^(ok|\?)\s+\S+', output, re.M):
         return passed, failed, 0, 'packages'
     return None
@@ -229,13 +244,16 @@ def summary_counts(output, argv=()):
     return None
 
 
-def grade(check, output):
+def grade(check, output, require_tests=False):
     """Return a grade record: tier plus counts when a test runner printed a summary."""
     tier = argv_tier(check)
     if tier != ASSERTIONS:
         return {'tier': tier}
     program = program_name(check[1:])
-    counts = go_counts(output) if program == 'go' else summary_counts(output, check[1:])
+    if program == 'go':
+        counts = go_counts(output, require_test_events=require_tests or bool(go_count_flags(check[3:])))
+    else:
+        counts = summary_counts(output, check[1:])
     if counts is None:
         return {'tier': UNKNOWN, 'runner': program}
     passed, failed, skipped, unit = counts

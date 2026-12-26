@@ -80,13 +80,16 @@ def verify_step(contract, state, step, entry, args=None, path=None):
             entry.pop('verified_artifacts', None)
         else:
             entry['verified_artifacts'] = receipt
+            if entry.get('revalidating') and 'test_first' in step and 'discipline_outcome' in entry:
+                from .test_first import refresh_outcome
+                outcome = refresh_outcome(step, entry, workspace)
             if outcome:
                 if 'test_first' in step:
                     outcome['tests'] = test_count(step, results)
                 entry['discipline_outcome'] = outcome
                 entry.pop('scope_start', None)
-    entry['needs_revalidation'] = False
-    if failed and schema3 and step.get('retry', 'inspect') == 'inspect' and not entry.get('revalidating'):
+    entry['needs_revalidation'] = bool(failed and schema3 and entry.get('revalidating'))
+    if failed and schema3 and step.get('retry', 'inspect') == 'inspect':
         entry['recovery_required'] = True
     key = digest([step['verify'], entry.get('context'), [result['check'] for result in results if result['code']]])
     failures = entry.setdefault('failures', {})

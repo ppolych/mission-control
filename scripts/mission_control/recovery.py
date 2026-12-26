@@ -1,5 +1,23 @@
 
 
+def last_verification(entry):
+    return entry.get('evidence') or next(
+        (record['evidence'] for record in reversed(entry.get('history', [])) if record.get('evidence')), [])
+
+
+def requires_recovery(step, entry):
+    """Older checkpoints omitted the flag after a failed checks-only run."""
+    if entry.get('recovery_required'):
+        return True
+    if (step.get('retry', 'inspect') != 'inspect' or not entry.get('revalidating')
+            or not entry.get('failed_verification') or entry.get('status') not in ('pending', 'blocked')):
+        return False
+    # A previous reconciliation may have left an explicit false flag. Only a
+    # decision covering this failed verification can release the step.
+    history = entry.get('recovery_history', [])
+    return not history or history[-1].get('report', {}).get('last_verification') != last_verification(entry)
+
+
 def recovery_report(contract, state, step):
     from .approvals import validate_approval_workspace
     from .observations import artifact_observations
@@ -16,17 +34,15 @@ def recovery_report(contract, state, step):
                           or old.get('status') == 'unavailable' else
                           'unchanged' if old == observed else 'changed')
         files[name] = {'before': old, 'current': observed, 'classification': classification}
-    last_verification = entry.get('evidence', []) or next(
-        (record['evidence'] for record in reversed(entry.get('history', [])) if record.get('evidence')), [])
     report = {'step': step['id'], 'workspace': state['workspace'],
               'contract_hash': state['contract_hash'], 'attempts': entry.get('attempts', 0),
               'step_status': entry.get('status', 'pending'),
               'needs_revalidation': entry.get('needs_revalidation', False),
               'reconciliation_sequence': len(entry.get('recovery_history', [])),
-              'recovery_required': entry.get('recovery_required', False), 'files': files,
+              'recovery_required': requires_recovery(step, entry), 'files': files,
               'external_actions': step['effects']['external_actions'],
               'external_result': 'unknown' if step['effects']['external_actions'] or step['effects']['network'] != 'none' else 'not_declared',
-              'last_verification': last_verification,
+              'last_verification': last_verification(entry),
               'notice': 'File hashes do not prove external actions occurred or succeeded; operator reconciliation is required.'}
     report['digest'] = digest(report)
     return report
@@ -36,7 +52,7 @@ def reconcile_recovery(contract, state, step, args):
     from .publication import now
     entry = state['steps'].get(step['id'], {})
     if state.get('stop_reason'):raise ValueError('resume mission before recovery reconciliation')
-    if not entry.get('recovery_required') or entry.get('status') == 'in_progress':
+    if not requires_recovery(step, entry) or entry.get('status') == 'in_progress':
         raise ValueError('recover requires interrupted work awaiting reconciliation')
     if any(e.get('status') == 'in_progress' for e in state['steps'].values()):raise ValueError('another step active')
     report = recovery_report(contract, state, step)

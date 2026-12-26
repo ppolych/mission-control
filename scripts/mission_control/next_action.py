@@ -131,10 +131,11 @@ def next_action(contract, state, root=None):
         stale = _stale_after_finish(contract, state, root)
         if stale:
             return stale
-        if goal_review_status(state) == 'missing':
+        if goal_review_status(state) == 'missing' or contract.get('acceptance_panel', {}).get('mode') == 'enforce':
             panel = _panel_step(contract, state, root)
             if panel:
                 return panel
+        if goal_review_status(state) == 'missing':
             return _report('goal_review', ['goal-review', '--verdict', 'VERDICT', '--rationale', 'TEXT'],
                            'Compare the combined outcome with the original goal.', root)
         open_paths = sorted(name for name, record in state.get('scope_observations', {}).items() if record.get('status') == 'open')

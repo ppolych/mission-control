@@ -34,7 +34,7 @@ def print_unconfirmed(state):
              if (entry.get('discipline_outcome') or {}).get('red_green') == 'unconfirmed']
     if names:
         print('Report in the final message: red/green unconfirmed for ' + ', '.join(names)
-              + '; status shows each test_first_notes reason.')
+              + '; status shows the test_first_notes or revalidation_reason.')
     not_red = [name for name, entry in state['steps'].items()
                if (entry.get('discipline_outcome') or {}).get('base_proof') == 'not_red']
     if not_red:

@@ -71,6 +71,8 @@ change after a vote makes it stale: fix what a refuting vote names, then ask aga
 
 In `observe` mode, `goal-review --verdict pass` still succeeds and prints what the panel lacks. In `enforce` mode it is
 refused until the panel is satisfied. Start with `observe`, and use `enforce` once refusals have proved accurate.
+If a later vote or review leaves an enforced panel unsatisfied, the controller archives the passing goal review.
+Resolve the findings and record a new passing goal review. `gate` checks the current panel even on older checkpoints.
 
 ## Counted tests
 
@@ -88,6 +90,8 @@ tests. Recognized runners: `go test`, `cargo test`, `pytest` and `python -m pyte
 own summary is read, and another runner's summary line in the output is ignored. `npm test` and similar run a script the
 project chose, so any JavaScript runner's summary is read there. Go counts tests with `-v` or `-json`; a `test_first`
 command must use one of them. `go test -list`, `-c` and `-run '^$'` run no tests and grade `build_only`.
+For counted Go tests, a package summary alone leaves the count unknown. A suite with only skipped tests grades
+`build_only`. Disabled flags such as `-v=false` and `-json=false` do not satisfy the draft requirement.
 
 In a strict mission whose `status` records a `controller`, the `test_first` command of each step must reach
 `assertions_executed`, or verify fails with the reason. Drafting refuses a `test_first` command that is not a recognized

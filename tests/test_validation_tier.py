@@ -7,7 +7,7 @@ import unittest
 from test_draft_in_mission import DraftFixture
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from mission_control.validation_tier import grade, is_test_runner, shortfall  # noqa: E402
+from mission_control.validation_tier import go_counts_tests, grade, is_test_runner, shortfall  # noqa: E402
 
 DRAFT = '.mission/draft-contract.json'
 SKIPPED = ('import unittest\n\n\nclass T(unittest.TestCase):\n    @unittest.skip("later")\n'
@@ -19,6 +19,20 @@ def tier(argv, output=''):
 
 
 class Grading(unittest.TestCase):
+    def test_go_package_success_alone_cannot_prove_counted_tests(self):
+        for flag in ('-v', '-v=false', '-json', '-json=false'):
+            with self.subTest(flag=flag):
+                result = tier(['go', 'test', flag, '.'], 'ok  \texample.com/m\t0.004s\n')
+                self.assertEqual(result['tier'], 'unknown')
+                self.assertIsNotNone(shortfall(result))
+        self.assertEqual(tier(['go', 'test', '-v'], '--- SKIP: TestOne (0.00s)\nok  \tm\t0.01s\n')['tier'], 'build_only')
+        self.assertFalse(go_counts_tests(['-v=false', '-json=false']))
+        self.assertEqual(grade(['exit0', 'go', 'test', '.'], 'ok  \tm\t0.01s\n', require_tests=True)['tier'], 'unknown')
+        self.assertFalse(go_counts_tests(['-args', '-v']))
+        self.assertTrue(go_counts_tests(['-json=true']))
+        self.assertEqual(tier(['go', 'test', '-json'], '{"Action":"pass","Package":"m","Test":"TestOne"}\n'
+                              '{"Action":"pass","Package":"m"}\n')['passed'], 1)
+
     def test_runner_summaries_are_counted(self):
         samples = {
             ('go', 'test', './...'): ('ok  \texample.com/a\t0.01s\n?   \texample.com/b\t[no test files]\n', 1),

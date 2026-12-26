@@ -107,6 +107,7 @@ def completion_summary(contract, state, coverage=None, scope=None):
 def handoff_report(contract, state, root):
     from .guidance import installation_identity, step_guidance
     from .next_action import next_action
+    from .recovery import requires_recovery
     active_step_present=any(entry.get('status')=='in_progress' for entry in state['steps'].values())
     steps={}
     for step in contract['steps']:
@@ -114,6 +115,8 @@ def handoff_report(contract, state, root):
         steps[step['id']]={key:entry.get(key) for key in
             ('status','attempts','needs_revalidation','recovery_required','approval_denied')}
         steps[step['id']]['status']=entry.get('status','pending')
+        if requires_recovery(step, entry):
+            steps[step['id']]['recovery_required'] = True
         steps[step['id']]['depends_on']=step.get('depends_on',[])
         steps[step['id']].update(step_guidance(contract, state, step, active_step_present))
         if 'discipline_outcome' in entry:

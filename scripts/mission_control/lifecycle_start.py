@@ -12,8 +12,9 @@ def start_step(contract, state, step, entry, args, path):
     import json
     schema3 = contract['schema_version'] == 3
     if schema3:
+        from .recovery import requires_recovery
         validate_approval_workspace(state)
-        if entry.get('recovery_required'):
+        if requires_recovery(step, entry):
             raise ValueError(recovery_needed(step))
     active = any(value.get('status') == 'in_progress' for value in state['steps'].values())
     dependency_open = any(state['steps'].get(name, {}).get('status') != 'completed' for name in step.get('depends_on', []))

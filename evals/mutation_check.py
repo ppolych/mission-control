@@ -13,6 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = 'scripts/mission_control/'
 # name, file, original text, replacement. Each must be caught by at least one test.
 MUTANTS = (
+    ('failed_revalidation_allows_work', 'lifecycle_verify.py',
+     "if failed and schema3 and step.get('retry', 'inspect') == 'inspect':",
+     "if failed and schema3 and step.get('retry', 'inspect') == 'inspect' and not entry.get('revalidating'):"),
+    ('revalidation_keeps_old_test_claims', 'lifecycle_verify.py',
+     'outcome = refresh_outcome(step, entry, workspace)', 'outcome = entry["discipline_outcome"].copy()'),
+    ('go_package_counts_as_tests', 'validation_tier.py', 'if require_test_events and (passed or failed):', 'if False:'),
+    ('gate_ignores_enforced_panel', 'gate.py', 'panel = blocking_panel(contract, state)', 'panel = None'),
     ('approval_always_valid', 'approvals.py', "return record.get('digest') == approval_digest(contract, step, state.get('workspace'))", 'return True'),
     ('digest_ignores_workspace', 'approvals.py', "'step_id': step['id'], 'workspace': workspace}", "'step_id': step['id']}"),
     ('receipt_always_current', 'coverage.py', "if entry.get('status') != 'completed':return False", "return entry.get('status') == 'completed'"),

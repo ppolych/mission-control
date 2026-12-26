@@ -61,6 +61,39 @@ class PanelFixture(DraftFixture):
 
 
 class Panel(PanelFixture):
+    def test_later_blocking_review_invalidates_enforced_pass_and_gate(self):
+        from gate_state_helper import rewrite
+        self.finished()
+        self.votes()
+        self.reply('review-record', CLEAN)
+        self.assertEqual(self.pass_review().returncode, 0)
+        self.git('add', 'app.py')
+        self.git('commit', '-q', '-m', 'Reviewed work')
+        self.ok('gate', '--commit', 'HEAD')
+        self.assertEqual(self.reply('review-record', BLOCKING).returncode, 0)
+        before = self.checkpoint()
+        refused = self.call('gate', '--commit', 'HEAD')
+        self.assertEqual(refused.returncode, 1)
+        self.assertFalse(json.loads(refused.stdout)['certified'])
+        status = json.loads(self.ok('status').stdout)
+        self.assertEqual(status['next_action']['action'], 'acceptance_panel')
+        self.assertEqual(status['goal_review_status'], 'missing')
+        self.assertEqual(status['goal_review_history'][-1]['verdict'], 'pass')
+        self.assertEqual(self.checkpoint(), before)
+        # Older controllers kept the pass even when the latest review was blocking.
+        legacy = json.loads(before)
+        legacy['goal_review'] = legacy['goal_review_history'].pop()
+        rewrite(self.work / '.mission', legacy)
+        refused = self.call('gate', '--commit', 'HEAD')
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn('acceptance_panel_unsatisfied', refused.stdout)
+        self.assertEqual(json.loads(self.ok('status').stdout)['next_action']['action'], 'acceptance_panel')
+        rewrite(self.work / '.mission', json.loads(before))
+        self.reply('review-record', CLEAN)
+        self.assertEqual(self.call('gate', '--commit', 'HEAD').returncode, 1)
+        self.assertEqual(self.pass_review().returncode, 0)
+        self.ok('gate', '--commit', 'HEAD')
+
     def test_enforce_refuses_a_pass_without_votes_and_names_the_way(self):
         self.finished()
         before = self.checkpoint()
@@ -146,6 +179,11 @@ class Panel(PanelFixture):
         passed = self.pass_review()
         self.assertEqual(passed.returncode, 0, passed.stderr)
         self.assertIn('acceptance panel (observe, not enforced)', passed.stdout)
+        self.reply('review-record', BLOCKING)
+        self.assertEqual(json.loads(self.ok('status').stdout)['goal_review_status'], 'pass')
+        self.git('add', 'app.py')
+        self.git('commit', '-q', '-m', 'Observed work')
+        self.ok('gate', '--commit', 'HEAD')
 
     def test_votes_are_refused_before_the_steps_are_done(self):
         self.repository()

@@ -138,7 +138,7 @@ def red_problem(step, entry, workspace):
     return None
 
 
-def red_green_status(step, entry, workspace):
+def red_green_status(step, entry, workspace, revalidating=False):
     """Confirmed needs red, the same test files and a changed implementation; a current prove that failed without
     the implementation confirms too; a note makes it unconfirmed. A current prove result is always reported."""
     from .base_proof import current_result
@@ -152,12 +152,26 @@ def red_green_status(step, entry, workspace):
     notes = entry.get('test_first_notes')
     if notes:
         return dict(extra, red_green='unconfirmed', test_first_notes=notes)
+    if revalidating:
+        reason = problem if not proof else 'prove found ' + proof + ': ' + entry['base_proof']['reason']
+        return dict(extra, red_green='unconfirmed', revalidation_reason=reason)
     if proof:
         raise ValueError('prove found ' + proof + ': ' + entry['base_proof']['reason'] + '. Improve the tests and run '
                          'prove again, or record test-first-note --reason TEXT, which marks the result unconfirmed.')
     raise ValueError(problem + '; run red before implementing, run prove to show the tests fail without the '
                      'implementation, or record test-first-note --reason TEXT, which marks the result unconfirmed. '
                      'Do not undo work to satisfy this.')
+
+
+def refresh_outcome(step, entry, workspace):
+    """Keep the original work outcome, but derive test claims from the files checked this time."""
+    outcome = entry['discipline_outcome'].copy()
+    if outcome.get('red_green') == 'not_applicable_no_change':
+        return outcome
+    for key in ('red_green', 'failure_match', 'base_proof', 'test_first_notes', 'revalidation_reason'):
+        outcome.pop(key, None)
+    outcome.update(red_green_status(step, entry, workspace, revalidating=True))
+    return outcome
 
 
 def test_first_advice(contract, step, entry, workspace):

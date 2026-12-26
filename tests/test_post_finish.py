@@ -87,6 +87,46 @@ class StaleAfterFinish(Fixture):
 
 
 class ScaffoldingAndReport(DraftBase):
+    def test_revalidation_of_implementation_keeps_red_for_the_same_test(self):
+        self.repository()
+        self.ok('init', '--contract', '.mission/draft-contract.json')
+        self.ok('start', '--step', 'fix')
+        self.ok('red', '--step', 'fix')
+        app = self.work / 'app.py'
+        app.write_text('def value():\n    return 2\n', encoding='utf-8')
+        self.finish()
+        app.write_text('def value():\n    return 1 + 1\n', encoding='utf-8')
+        self.ok('start', '--step', 'fix', '--revalidate')
+        self.finish()
+        outcome = json.loads(self.ok('status').stdout)['steps']['fix']['discipline_outcome']
+        self.assertEqual(outcome['red_green'], 'confirmed')
+        self.assertEqual(outcome['tests']['passed'], 1)
+
+    def test_revalidation_refreshes_counts_and_invalidates_red_for_changed_tests(self):
+        self.repository()
+        self.ok('init', '--contract', '.mission/draft-contract.json')
+        self.ok('start', '--step', 'fix')
+        self.ok('red', '--step', 'fix')
+        (self.work / 'app.py').write_text('def value():\n    return 2\n', encoding='utf-8')
+        self.finish()
+        (self.work / 'test_app.py').write_text(
+            'import unittest\nclass TestNew(unittest.TestCase):\n'
+            '    def test_one(self): self.assertTrue(True)\n'
+            '    def test_two(self): self.assertTrue(True)\n', encoding='utf-8')
+        self.ok('start', '--step', 'fix', '--revalidate')
+        reviewed = self.finish()
+        entry = json.loads(self.ok('status').stdout)['steps']['fix']
+        outcome = entry['discipline_outcome']
+        self.assertEqual(outcome['tests'], entry['evidence'][0]['grade'])
+        self.assertEqual(outcome['tests']['passed'], 2)
+        self.assertEqual(outcome['red_green'], 'unconfirmed')
+        self.assertNotIn('failure_match', outcome)
+        self.assertIn('unconfirmed red/green: fix', reviewed.stderr)
+        self.git('add', 'app.py', 'test_app.py')
+        self.git('commit', '-q', '-m', 'Rechecked files')
+        gate = json.loads(self.ok('gate', '--commit', 'HEAD').stdout)
+        self.assertEqual(gate['step_labels']['fix']['red_green'], 'unconfirmed')
+
     def test_red_after_scaffolding_suggests_an_exempt_step(self):
         self.repository()
         self.ok('init', '--contract', '.mission/draft-contract.json', '--workspace', str(self.work))

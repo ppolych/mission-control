@@ -2,6 +2,16 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.23
+
+- Require reconciliation after a failed checks-only run under `retry: inspect`.
+  Safe retries stay checks-only and preserve the attempt count.
+- Refresh test counts and red/green evidence on revalidation. Changed tests
+  can invalidate an earlier red or base proof.
+- Require individual Go test results for counted verification and base proofs.
+- Archive a passing goal review when a later panel record blocks approval.
+  The commit gate checks the current enforced panel, including older checkpoints.
+
 ## 0.4.2.22
 
 - Flag cited acceptance evidence that changes after finish, even when the

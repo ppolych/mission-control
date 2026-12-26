@@ -233,6 +233,11 @@ def mission_problems(contract, state):
     if state.get('goal_review', {}).get('verdict') != 'pass':
         problems.append({'reason': 'goal_review_not_passed', 'detail': 'A passing goal review is required.'})
     validate_approval_workspace(state)
+    if contract.get('acceptance_panel'):
+        from .panel import blocking_panel
+        panel = blocking_panel(contract, state)
+        if panel:
+            problems.append({'reason': 'acceptance_panel_unsatisfied', 'detail': '; '.join(panel['missing'])})
     if not coverage_report(contract, state)['all_supported']:
         problems.append({'reason': 'coverage_not_current', 'detail': 'Acceptance coverage is unmet, unverified or stale.'})
     unresolved = scope_report(contract, state)['open']

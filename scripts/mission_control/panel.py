@@ -134,6 +134,8 @@ def record(contract, state, args):
     entry = dict(parsed, reply_digest=digest(reply), work_digest=work_digest(contract, state), timestamp=now())
     key = 'votes' if args.command == 'skeptic-record' else 'reviews'
     state.setdefault('acceptance_panel', {'votes': [], 'reviews': []})[key].append(entry)
+    if state.get('goal_review', {}).get('verdict') == 'pass' and blocking_panel(contract, state):
+        state.setdefault('goal_review_history', []).append(state.pop('goal_review'))
     return entry
 
 
@@ -167,6 +169,15 @@ def evaluate(contract, state):
                                + ' | '.join(item['title'] for item in open_findings[:3]))
     return {'mode': declared['mode'], 'votes': counts, 'current_votes': len(votes), 'required_votes': declared['skeptics'],
             'open_findings': open_findings, 'satisfied': not missing, 'missing': missing}
+
+
+def blocking_panel(contract, state):
+    """Only an enforced panel can invalidate a previously passing goal review."""
+    if contract.get('acceptance_panel', {}).get('mode') == 'enforce':
+        result = evaluate(contract, state)
+        if not result['satisfied']:
+            return result
+    return None
 
 
 def require_for_pass(contract, state):

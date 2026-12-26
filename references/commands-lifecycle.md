@@ -48,6 +48,8 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 - `block --step ID --reason TEXT`: park the active step with a nonblank diagnosis.
 - `stop --reason LABEL`: record a non-success stop reason.
 - `resume`: invalidate completion, preserve counters, and allow revalidation.
+  After a failed schema-3 checks-only run, use `recovery` and `recover` for `retry: inspect` before restarting.
+  For `retry: safe`, restart with `--revalidate` to repeat the checks without spending an attempt.
 - `finish`: require every step completed and set step-level `done_verified`.
   If a separately cited file changes after finish while step receipts stay
   current, the next action names the affected criteria and advises `resume`

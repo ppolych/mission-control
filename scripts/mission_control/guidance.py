@@ -12,6 +12,7 @@ def installation_identity():
 
 def step_guidance(contract, state, step, active_step_present=None):
     from .budgets import attempts_per_step, mission_attempts
+    from .recovery import requires_recovery
     entry = state['steps'].get(step['id'], {})
     status = entry.get('status', 'pending')
     dependencies = [name for name in step.get('depends_on', [])
@@ -24,7 +25,7 @@ def step_guidance(contract, state, step, active_step_present=None):
         action = 'respect_denial'
     elif state.get('stop_reason'):
         action = 'inspect_stop_reason'
-    elif entry.get('recovery_required'):
+    elif requires_recovery(step, entry):
         action = 'inspect_recovery'
     elif status == 'awaiting_approval':
         action = 'wait_for_approval'

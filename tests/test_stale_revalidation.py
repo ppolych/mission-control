@@ -71,6 +71,58 @@ class Fixture(unittest.TestCase):
 
 
 class StaleCompletedStep(Fixture):
+    def test_failed_revalidation_requires_recovery_before_repeating_external_work(self):
+        from gate_state_helper import rewrite
+        data = contract()
+        data['steps'][0]['effects']['external_actions'] = ['Submit once']
+        self.contract_path.write_text(json.dumps(data), encoding='utf-8')
+        self.ok('init', '--contract', str(self.contract_path))
+        self.ok('start', '--step', 'base')
+        output = self.work / 'app.txt'
+        output.write_text('one\n', encoding='utf-8')
+        self.ok('verify', '--step', 'base')
+        output.unlink()
+        self.ok('start', '--step', 'base', '--revalidate')
+        self.assertEqual(self.call('verify', '--step', 'base').returncode, 1)
+        checkpoint = self.work / '.mission/state/progress.json'
+        before = checkpoint.read_bytes()
+        self.assertTrue(json.loads(before)['steps']['base']['recovery_required'])
+        self.assertEqual(self.call('start', '--step', 'base').returncode, 2)
+        self.assertEqual(checkpoint.read_bytes(), before)
+        legacy = json.loads(before)
+        legacy['steps']['base'].pop('recovery_required')
+        legacy['steps']['base']['needs_revalidation'] = False
+        rewrite(self.work / '.mission', legacy)
+        self.assertEqual(self.call('start', '--step', 'base').returncode, 2)
+        self.assertEqual(json.loads(self.ok('status').stdout)['next_action']['action'], 'inspect_recovery')
+        report = json.loads(self.ok('recovery', '--step', 'base').stdout)
+        self.assertTrue(report['recovery_required'])
+        self.ok('recover', '--step', 'base', '--digest', report['digest'], '--resolution', 'completed',
+                '--rationale', 'Confirmed the submission externally')
+        self.assertEqual(self.call('start', '--step', 'base').returncode, 2)
+        output.write_text('restored\n', encoding='utf-8')
+        self.ok('start', '--step', 'base', '--revalidate')
+        self.ok('verify', '--step', 'base')
+        self.assertEqual(json.loads(self.ok('status').stdout)['attempts'], 1)
+
+    def test_safe_failed_revalidation_stays_checks_only(self):
+        data = contract()
+        data['steps'][0]['retry'] = 'safe'
+        self.contract_path.write_text(json.dumps(data), encoding='utf-8')
+        self.ok('init', '--contract', str(self.contract_path))
+        self.ok('start', '--step', 'base')
+        output = self.work / 'app.txt'
+        output.write_text('one\n', encoding='utf-8')
+        self.ok('verify', '--step', 'base')
+        output.unlink()
+        self.ok('start', '--step', 'base', '--revalidate')
+        self.assertEqual(self.call('verify', '--step', 'base').returncode, 1)
+        self.assertEqual(self.call('start', '--step', 'base').returncode, 2)
+        output.write_text('one\n', encoding='utf-8')
+        self.ok('start', '--step', 'base', '--revalidate')
+        self.ok('verify', '--step', 'base')
+        self.assertEqual(json.loads(self.ok('status').stdout)['attempts'], 1)
+
     def test_finish_names_the_stale_step_and_the_command_that_refreshes_it(self):
         self.build_with_stale_base()
         self.assertEqual(self.coverage()['AC-1'], ('unverified', True))

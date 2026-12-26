@@ -118,8 +118,13 @@ A new function often fails with an import error, so the small-fix template omits
 |---|---|
 | `confirmed` | A red exists, test files are unchanged since it, and the implementation changed since it |
 | `confirmed_against_base` | No red confirms the work, but a current `prove` showed the tests fail without the implementation |
-| `unconfirmed` | `test-first-note` recorded why that sequence could not hold |
+| `unconfirmed` | A note explains the missing sequence, or revalidation found the previous evidence no longer applies |
 | `not_applicable_no_change` | Outcome was `--already-satisfied` |
+
+Checks-only revalidation refreshes the counts and checks the recorded red and
+base proof against the current files. If a changed test invalidates the earlier
+evidence, `status` shows the reason under `discipline_outcome.revalidation_reason`
+or the recorded `test_first_notes`. The final guidance and gate use the refreshed label.
 
 Handling a wrong or changed test never requires undoing work:
 
@@ -208,7 +213,7 @@ Outside git nothing is observed. Repository configuration such as a clean filter
 
 `gate --commit SHA` is read-only. Exit 0 needs all of:
 
-1. `done_verified`, a passing goal review, current coverage and no open scope observation.
+1. `done_verified`, a passing goal review, current coverage, a satisfied panel when enforced and no open scope observation.
 2. A completed scope check for every step.
 3. Every declared write passes the artifact table.
 4. The commit passes the range table.

@@ -34,7 +34,7 @@ def run_tests(command, cwd, limit, pattern):
         return {'exit_status': None, 'error': 'timed out after ' + format(limit, 'g') + 's'}
     except OSError as error:
         return {'exit_status': None, 'error': 'could not run: ' + type(error).__name__}
-    run = {'exit_status': status, 'grade': grade(['exit0', *command], output)}
+    run = {'exit_status': status, 'grade': grade(['exit0', *command], output, require_tests=True)}
     if status < 0 or status in NOT_RUNNABLE_STATUSES:
         run['error'] = 'did not reach a test result (status ' + str(status) + ')'
     if pattern is not None:
