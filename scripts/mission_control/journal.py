@@ -40,6 +40,8 @@ def commit_state(path, state, contract, args):
                  'stop_reason': state.get('stop_reason')}
         for key in ('criterion', 'verdict', 'resolution', 'check'):
             if getattr(args, key, None) is not None:event[key] = getattr(args, key)
+        if args.command == 'criterion-review' and getattr(args, 'host_metadata', None):
+            event['provenance'] = state['acceptance_reviews'][args.criterion]['provenance']
         event['hash'] = digest(event)
         events.append(event)
     atomic(path, state)

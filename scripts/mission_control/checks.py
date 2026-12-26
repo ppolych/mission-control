@@ -6,7 +6,7 @@ MISSING_TEXT={'file':lambda args:args[0]+' missing','not_file':lambda args:args[
               'grep':lambda args:'pattern not found in '+args[1],'not_grep':lambda args:'pattern found in '+args[1]}
 
 
-def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=False, require_tests=False):
+def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=False, require_tests=False, census=None):
     """Return normalized verification status separately from process status.
 
     grade adds what the check proved (validation_tier); require_tests fails a passing
@@ -17,6 +17,7 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
     check_args(check)
     capture=grade and validation_tier.argv_tier(check)==validation_tier.ASSERTIONS
     output=''
+    truncated=False
     kind,*args=check
     result={'code':0,'command_exit_status':None,'signal':None,'error_type':None}
     limit=float(os.environ.get('VERIFY_TIMEOUT','60')) if timeout is None else float(timeout)
@@ -34,7 +35,8 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
             elif kind=='exec':cmd=['bash','-o','pipefail','-c',args[0]]
             elif kind=='test':cmd=['test',*args]
             else:cmd=args
-            if capture:status,output=run_captured(cmd,cwd,limit)
+            if census is not None:status,output,truncated=run_captured(cmd,cwd,limit,with_limit=True)
+            elif capture:status,output=run_captured(cmd,cwd,limit)
             else:status=supervised_process(cmd,cwd,quiet,limit).returncode
             result['command_exit_status']=status
             result['code']=int(status!=0)
@@ -48,6 +50,12 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
     except OSError as error:
         result['code']=2;result['error_type']=type(error).__name__
     explanation=None
+    if census is not None:
+        from .census import reconcile
+        result['census']=reconcile(check,output,census,truncated)
+        if result['code']==0 and not result['census']['satisfied']:
+            result.update(code=1,error_type='test_census_mismatch')
+            explanation='test census incomplete or unmet: '+str(result['census']['unmet'])
     if grade:
         result['grade']=validation_tier.grade(check,output,require_tests=require_tests)
         if require_tests and result['code']==0:
@@ -67,17 +75,20 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
     return result
 
 
-def run_captured(cmd,cwd,limit):
+def run_captured(cmd,cwd,limit,with_limit=False):
     """Run with output drained through a pipe; only the tail, where runners print their summary, is kept in memory."""
     import threading
     from .processes import supervised_process
     from .validation_tier import TAIL_BYTES
     read_end,write_end=os.pipe()
     tail=bytearray()
+    truncated=False
     def drain():
+        nonlocal truncated
         with os.fdopen(read_end,'rb') as stream:
             for chunk in iter(lambda:stream.read(65536),b''):
                 tail.extend(chunk)
+                if len(tail)>TAIL_BYTES:truncated=True
                 del tail[:-TAIL_BYTES]
     reader=threading.Thread(target=drain,daemon=True)
     reader.start()
@@ -86,7 +97,9 @@ def run_captured(cmd,cwd,limit):
     finally:
         os.close(write_end)
         reader.join(timeout=5)
-    return status,bytes(tail).decode('utf-8','replace')
+    output=bytes(tail).decode('utf-8','replace')
+    if with_limit:return status,output,truncated or reader.is_alive()
+    return status,output
 
 
 def verify(args, quiet=False, cwd=None, split=False):

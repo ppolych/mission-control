@@ -33,7 +33,7 @@ def adopt(state, args):
     if not nonblank(args.rationale):
         raise ValueError('controller-adopt requires a nonblank --rationale saying who changed the controller and why')
     current = current_identity()
-    if current['engine_fingerprint'] == state['controller']['engine_fingerprint']:
+    if current == state['controller']:
         raise ValueError('the controller is unchanged; nothing to adopt')
     state.setdefault('controller_history', []).append(dict(state['controller'], replaced=now(), rationale=args.rationale))
     state['controller'] = current

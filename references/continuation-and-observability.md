@@ -10,7 +10,7 @@
 - [Bounded recovery from transient observations](#bounded-recovery-from-transient-observations)
 - [Origin and adaptation](#origin-and-adaptation)
 
-These additions were introduced in 0.3.1 and remain available in 0.4.2.23. Contract schemas,
+These additions were introduced in 0.3.1 and remain available in 0.4.2.24. Contract schemas,
 approval policy, attempt budgets and recovery transitions are unchanged. All
 three helpers below are read-only: they do not execute checks, add journal events,
 record approvals, or reset counters. Explicit shell redirection writes an export.
@@ -58,7 +58,10 @@ exports by that ID; cumulative snapshots must not be summed across resumes.
 update, including pauses, not active execution time. It is null when unavailable.
 Schema-2 event counts are null because no journal exists. Token use and human
 interventions stay null: recorded approve/deny counts do not prove how many
-human interactions occurred, and host token accounting is not available here.
+human interactions occurred. Optional `--provenance` captures host observations
+with reported, estimated or unknown usage. Partial observations never imply a total.
+When present, the `provenance` array lists individual observations. The active
+step retains fast proof history when a full run consumes or supersedes it.
 
 Export final metrics AFTER goal review. A `finish` transition may record
 step-level `done_verified`; `goal_review_passed` reports the stored judgment,

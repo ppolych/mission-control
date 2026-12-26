@@ -250,10 +250,13 @@ def grade(check, output, require_tests=False):
     if tier != ASSERTIONS:
         return {'tier': tier}
     program = program_name(check[1:])
-    if program == 'go':
-        counts = go_counts(output, require_test_events=require_tests or bool(go_count_flags(check[3:])))
-    else:
-        counts = summary_counts(output, check[1:])
+    try:
+        if program == 'go':
+            counts = go_counts(output, require_test_events=require_tests or bool(go_count_flags(check[3:])))
+        else:
+            counts = summary_counts(output, check[1:])
+    except (ValueError, OverflowError):
+        counts = None
     if counts is None:
         return {'tier': UNKNOWN, 'runner': program}
     passed, failed, skipped, unit = counts

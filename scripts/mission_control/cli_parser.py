@@ -6,7 +6,7 @@ COMMAND_GROUPS = (
     ('Lifecycle', ('validate', 'init', 'start', 'red', 'test-first-note', 'prove', 'assess', 'verify', 'block', 'stop', 'resume',
                    'criterion-review', 'finish', 'goal-review')),
     ('Controlled mode', ('approve', 'deny')),
-    ('Acceptance panel', ('brief', 'skeptic-record', 'review-record')),
+    ('Acceptance panel', ('brief', 'skeptic-record', 'review-record', 'finding-record')),
     ('Recovery and revision', ('recovery', 'recover', 'revision-diff', 'revise', 'migrate', 'scope-note',
                                'controller-adopt')),
     ('Read-only reports', ('status', 'history', 'coverage', 'metrics', 'handoff', 'evidence-audit',
@@ -29,6 +29,7 @@ FLAGS = (
                            'criterion-review: supported/unmet/unverified'}),
     ('--rationale', {'help': 'evidence-based reason; required to resume a human_abort stop'}),
     ('--revalidate', {'action': 'store_true', 'help': 'start for checks only; do not repeat work'}),
+    ('--fast', {'action': 'store_true', 'help': 'verify only declared fast prerequisites, leaving the step active on success'}),
     ('--already-satisfied', {'action': 'store_true',
                              'help': 'verify, strict only: the requested state already existed; needs --rationale'}),
     ('--workspace', {'help': 'workspace to pin at init (default: current directory)'}),
@@ -41,8 +42,10 @@ FLAGS = (
                               '(failed verification; new corrective attempt), partial or unknown '
                               '(stay blocked)'}),
     ('--path', {'help': 'observed workspace-relative path for scope-note'}),
-    ('--disposition', {'choices': ['mine', 'not_mine', 'unknown'],
-                       'help': 'scope-note: a recorded statement about an observed path, not proof'}),
+    ('--finding', {'help': 'finding-record: stable ID from status'}),
+    ('--provenance', {'help': 'bounded host JSON for verification and review evidence'}),
+    ('--disposition', {'choices': ['mine', 'not_mine', 'unknown', 'confirmed', 'false', 'resolved'],
+                       'help': 'scope-note ownership statement or finding-record disposition'}),
     ('--commit', {'help': 'gate: commit to compare with the recorded evidence'}),
     ('--remote-sha', {'help': 'gate: commit the remote has for this ref, all zeros for a new ref; refuses work older than the mission'}),
     ('--lessons-root', {'help': 'known lessons directory to search'}),
@@ -94,6 +97,16 @@ def build_parser():
 
 
 def reject_misplaced_flags(args):
+    if args.provenance is not None:
+        from .provenance import ROLES
+        if args.command not in ROLES or not args.provenance:
+            raise ValueError('--provenance requires a verification or review command and a file')
+    if args.finding is not None and args.command != 'finding-record':
+        raise ValueError('--finding is only for finding-record')
+    if args.command == 'finding-record' and not args.finding:
+        raise ValueError('finding-record requires --finding')
+    if args.fast and (args.command != 'verify' or args.already_satisfied):
+        raise ValueError('--fast is only for verify without --already-satisfied')
     if args.role and args.command != 'brief':
         raise ValueError('--role is only for brief')
     if args.compact and args.command != 'handoff':
@@ -104,8 +117,8 @@ def reject_misplaced_flags(args):
         raise ValueError('--commit is only for gate')
     if args.remote_sha is not None and (args.command != 'gate' or not args.commit or not re.fullmatch(r'[0-9a-f]{40}|[0-9a-f]{64}', args.remote_sha)):
         raise ValueError('--remote-sha is only for gate --commit and must be a full commit hash')
-    if args.digest and args.command not in ('approve', 'deny', 'recover'):
-        raise ValueError('--digest is only for approve, deny or recover')
+    if args.digest and args.command not in ('approve', 'deny', 'recover', 'finding-record'):
+        raise ValueError('--digest is only for approve, deny, recover or finding-record')
     if args.contract and args.command not in ('init', 'validate', 'revise', 'revision-diff'):
         raise ValueError('--contract is only for init, validate or revision commands; lifecycle uses the stored contract')
     if args.advisory and args.command != 'validate':

@@ -56,6 +56,9 @@ def init_mission(contract, state, args, root):
         atomic(destination, contract)
     state['contract_hash'] = digest(contract)
     state['workspace'] = str(workspace)
+    if any('validation' in step for step in contract['steps']):
+        from .scope_check import mission_relative
+        state['validation_mission'] = mission_relative(root, workspace)
     state['approved_steps'] = {}
     if contract['schema_version'] == 3:
         from .guidance import installation_identity

@@ -289,6 +289,15 @@ def gate_report(contract, state, commit_value, root, remote_sha=None):
         problems.append({'reason': 'scope_check_not_performed', 'steps': scope['steps'],
                          'detail': 'The scope check did not complete, so it cannot count as passed.'})
     problems.extend(range_problems(contract, state, workspace, commit, prefix, root))
+    exact_steps = [step for step in contract['steps'] if 'validation' in step]
+    if exact_steps:
+        from .workspace_identity import commit_tree
+        tree = commit_tree(workspace, commit, prefix)
+        for step in exact_steps:
+            receipt = state['steps'].get(step['id'], {}).get('validation_receipt', {})
+            if receipt.get('tree') != tree:
+                problems.append({'reason': 'validation_tree_mismatch', 'step': step['id'],
+                                 'detail': 'The commit tree differs from the verified workspace.'})
     if remote_sha is not None:
         problems.extend(pushed_range_problems(contract, state, workspace, commit, prefix, remote_sha))
     receipts = latest_receipts(contract, state)

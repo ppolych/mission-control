@@ -23,6 +23,8 @@ def _run(command, overrides=()):
     # A hook sets GIT_DIR and similar variables that would redirect these reads.
     environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
     environment['GIT_OPTIONAL_LOCKS'] = '0'
+    # A replacement ref must never substitute another commit, tree or blob for the object being certified.
+    environment['GIT_NO_REPLACE_OBJECTS'] = '1'
     # GIT_CONFIG_KEY_n takes any key, so a driver name containing '=' cannot escape the override as it could with -c.
     for index, (key, value) in enumerate(overrides):
         environment['GIT_CONFIG_KEY_' + str(index)] = key

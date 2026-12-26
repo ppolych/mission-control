@@ -1,5 +1,14 @@
 # Repository Guidelines
 
+## Validation evidence
+
+Keep schema-3 `validation` and panel `lifecycle` opt-in. Recheck bindings around
+each check and before relying on full receipts. Only current fast file checks
+may be reused. Named tests need individual results. An enforced blocking finding
+survives a clean review until a current disposition. Host provenance is a claim.
+See [validation evidence](references/validation-evidence.md) and the regression
+tests for validation identity, census, finding lifecycle, fast checks and provenance.
+
 ## Working Rules
 
 These rules are the author's and apply to every agent working in this repository.
@@ -48,7 +57,7 @@ Where the code lives in `scripts/mission_control/`:
 
 ## Project Structure & Module Organization
 
-Mission Control 0.4.2.23 is a Nestor orchestration skill with a Python core and Bash entrypoints.
+Mission Control 0.4.2.24 is a Nestor orchestration skill with a Python core and Bash entrypoints.
 
 - `VERSION` is the canonical release; keep skill metadata consistent. Contract schemas 2 and 3 are separate from the release version.
 - `SKILL.md` is the concise agent entrypoint; workflow details belong in `references/`.
@@ -167,7 +176,7 @@ Use imperative subjects; describe behavior, validation, and limitations. Exclude
 
 ## Operational Helpers
 
-Version is 0.4.2.23. Every committed change gets the next 0.4.2.x, by explicit author instruction. Keep VERSION, skill metadata
+Version is 0.4.2.24. Every committed change gets the next 0.4.2.x, by explicit author instruction. Keep VERSION, skill metadata
 and current documentation consistent. Keep metrics/handoff/search/impact read-only and all helpers dependency-free.
 Store publication and service observations may update only explicitly selected
 auxiliary files under persistent locks; they grant no lifecycle permissions. Search only

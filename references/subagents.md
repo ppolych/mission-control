@@ -74,6 +74,9 @@ refused until the panel is satisfied. Start with `observe`, and use `enforce` on
 If a later vote or review leaves an enforced panel unsatisfied, the controller archives the passing goal review.
 Resolve the findings and record a new passing goal review. `gate` checks the current panel even on older checkpoints.
 
+With `acceptance_panel.lifecycle: true`, use stable finding IDs and current check references. A clean reply cannot
+close a blocker. Use `finding-record` with the current evidence digest and a passed check to record its disposition.
+
 ## Counted tests
 
 A passing test command proves nothing if it ran no tests: `go test ./...` exits 0 with `[no test files]`, and a `-run`

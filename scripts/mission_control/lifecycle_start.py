@@ -74,6 +74,7 @@ def start_step(contract, state, step, entry, args, path):
     if entry.get('manual') or entry.get('evidence'):
         entry.setdefault('history', []).append({'manual': entry.get('manual', {}), 'evidence': entry.get('evidence', []), 'timestamp': now()})
     entry['evidence'] = []
+    entry.pop('fast_validation', None)
     entry.pop('failed_verification', None)
     if schema3 and not args.revalidate:
         entry['effect_baseline'] = artifact_observations(state['workspace'], step['effects']['writes'])

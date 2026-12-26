@@ -66,6 +66,11 @@ def record_goal_review(contract, state, args):
         state.setdefault('goal_review_history', []).append(state['goal_review'])
     state['goal_review'] = {'verdict': args.verdict, 'rationale': args.rationale, 'timestamp': now(),
                             'goal': contract['mission'], 'contract_hash': state['contract_hash']}
+    if getattr(args, 'host_metadata', None):
+        from .provenance import attach
+        from .publication import digest
+        attach(state['goal_review'], args.host_metadata, digest([state['contract_hash'], state['steps'],
+                                                               state.get('acceptance_reviews'), state.get('acceptance_panel')]))
     if args.verdict == 'fail':
         state['stop_reason'] = 'blocked'
 
@@ -111,6 +116,9 @@ def resume_mission(contract, state, args):
         entry['needs_revalidation'] = entry.get('status') in ('completed', 'in_progress') or entry.get('needs_revalidation', False)
         entry['status'] = 'pending'
         entry['evidence'] = []
+        if 'fast_validation' in entry:
+            from .lifecycle_verify import archive_fast
+            archive_fast(entry)
         entry['manual'] = {}
         entry.pop('approval_request', None)
     state['resume_note'] = 'Revalidate completed work; inspect interrupted actions before retrying.'

@@ -2,6 +2,15 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.24
+
+- Add opt-in validation receipts for workspace content, checks, controller,
+  tools and environment. Compare the verified tree at the Git gate.
+- Reconcile expected tests with named outcomes and explicit skips.
+- Track review findings through evidence-linked dispositions and history.
+- Run fast prerequisites first and reuse eligible, current fast results.
+- Accept bounded host provenance with reported, estimated or unknown usage.
+
 ## 0.4.2.23
 
 - Require reconciliation after a failed checks-only run under `retry: inspect`.

@@ -61,6 +61,11 @@ declared outputs and watched inputs. Supported review requires those receipts to
 match current observations: rerecording the judgment cannot re-bless old checks
 after a file changes. Perform checks-only revalidation, and then review.
 
+With the optional step field `validation`, the full receipt additionally binds the workspace,
+checks, controller, toolchain and environment. Coverage lists invalid receipts under
+`invalid_validation`, including support steps without a mapped criterion. Fast-only evidence
+cannot support completion.
+
 A later step often changes a file an earlier step declared, as when a project
 grows step by step. That earlier step then has a stale receipt and `finish`
 names it. Run `start --step ID --revalidate` on that step alone: it spends no

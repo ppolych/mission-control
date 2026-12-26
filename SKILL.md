@@ -2,14 +2,14 @@
 name: mission-control
 description: Orchestrate goals with durable mission state, evidence-based verification, bounded recovery, and explicit outcomes. Use for substantial multi-step, controlled, autonomous, or multi-session work, and whenever the user asks for this skill by name, however small or urgent. Otherwise exclude simple edits and quick questions.
 metadata:
-  version: "0.4.2.23"
+  version: "0.4.2.24"
   author: "Panos Polychronis"
   email: "ppolych@netcompany.com"
 ---
 
 # Mission Control
 
-Version 0.4.2.23. Requires Python 3.11+, Bash, and Unix locking on Linux, WSL2,
+Version 0.4.2.24. Requires Python 3.11+, Bash, and Unix locking on Linux, WSL2,
 or macOS. For WSL paths and setup, read [WSL guidance](references/wsl.md).
 Preserve the user's scope, existing authorization, and host permissions.
 
@@ -180,7 +180,8 @@ Read only the file a task needs. Each one is linked from here directly.
 | `discipline: strict`, `red`, `scope-note`, `gate`, pre-push hook | [strict discipline](references/strict-discipline.md) |
 | Splitting steps, choosing tests, review in proportion to risk | [development method](references/development-method.md) |
 | Drafting detail, running rules, lessons, stores, install paths | [mission guide](references/mission-guide.md) |
-| Subagents, `brief`, the acceptance panel, counted tests | [subagents](references/subagents.md) |
+| Panels, counted tests | [subagents](references/subagents.md) |
+| Exact checks, findings, provenance | [evidence](references/validation-evidence.md) |
 | Starting safely before project changes | [controller activation](references/controller-activation.md) |
 | Drafting, final review, lessons | [agent workflow](references/agentic-workflow.md) |
 | Mission selection, briefs, decisions | [execution context](references/execution-context.md) |

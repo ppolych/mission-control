@@ -9,6 +9,7 @@
   "terminal_transitions": [],
   "goal_review_passed": false,
   "tokens_used": null,
+  "provenance": [],
   "interventions": null,
   "source": "checkpoint_and_journal",
   "duration_seconds": null

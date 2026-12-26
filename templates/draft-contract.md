@@ -41,6 +41,9 @@ a new CLI command, approval gate, or part of the frozen JSON schema.
 - Watched input paths, declared read/write effects, network/external effects:
 - Inspect/safe retry policy and evidence needed to reconcile interrupted effects:
 - Why checks are safe to repeat without external side effects:
+- Optional exact validation, relevant ignored inputs, tools, environment names,
+  fast indices, reusable file checks and expected test names with skip reasons:
+- Optional panel finding history and the evidence needed to resolve each blocker:
 - Workspace, budgets, recovery approach, and final holistic review:
 
 ## Complete draft contract

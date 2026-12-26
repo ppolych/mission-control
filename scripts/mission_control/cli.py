@@ -46,6 +46,9 @@ def run_report(contract, state, args, root):
             report = compact_handoff(report)
     elif command == 'status':
         report = dict(state, goal_review_status=goal_review_status(state), next_action=next_action(contract, state, root))
+        if contract.get('acceptance_panel', {}).get('lifecycle'):
+            from .panel import evaluate
+            report['panel'] = evaluate(contract, state)
     elif command == 'history':
         report = {'events': state.get('journal', [])}
     elif command == 'coverage':
@@ -98,6 +101,10 @@ def run_transition(contract, state, args, root, path):
         validate_approval_workspace(state)
         recorded = record(contract, state, args)
         print(json.dumps({key: recorded[key] for key in recorded if key not in ('reply_digest', 'work_digest')}))
+    elif command == 'finding-record':
+        from .findings import record_decision
+        validate_approval_workspace(state)
+        record_decision(contract, state, args)
     elif command == 'controller-adopt':
         from .controller_identity import adopt
         adopt(state, args)
@@ -128,6 +135,9 @@ def run_transition(contract, state, args, root, path):
     if command == 'finish':
         lifecycle_stop.print_goal_review_notice(state)
     if command == 'verify':
+        if args.fast and state['steps'][args.step]['status'] == 'in_progress':
+            print('Fast prerequisites passed. Run verify without --fast for full validation.')
+            return 0
         from .discipline import print_outcome
         print_outcome(state['steps'][args.step])
         return int(state['steps'][args.step]['status'] != 'completed')
@@ -201,6 +211,12 @@ def run_mission_command(args, root):
         if command not in ('init', 'controller-adopt'):
             from .controller_identity import require_unchanged
             require_unchanged(state)
+        args.host_metadata = None
+        if args.provenance:
+            from .provenance import read_metadata
+            if contract['schema_version'] != 3:
+                raise ValueError('--provenance requires schema 3')
+            args.host_metadata = read_metadata(args.provenance, command)
         return run_transition(contract, state, args, root, path)
 
 

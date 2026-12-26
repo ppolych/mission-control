@@ -32,11 +32,12 @@ def validate_panel(contract):
     value = contract['acceptance_panel']
     if not is_strict(contract):
         raise ValueError('acceptance_panel requires discipline: strict')
-    if (not isinstance(value, dict) or set(value) - {'mode', 'skeptics', 'review'} or value.get('mode') not in MODES
+    if (not isinstance(value, dict) or set(value) - {'mode', 'skeptics', 'review', 'lifecycle'} or value.get('mode') not in MODES
+            or type(value.get('lifecycle', False)) is not bool or (value.get('lifecycle') and not value.get('review', True))
             or type(value.get('skeptics', DEFAULT_SKEPTICS)) is not int or not 1 <= value.get('skeptics', DEFAULT_SKEPTICS) <= 5
             or type(value.get('review', True)) is not bool):
         raise ValueError('acceptance_panel needs mode observe or enforce, optional skeptics 1..5 (default 3) '
-                         'and optional review true or false (default true)')
+                         'and optional review true or false (default true). lifecycle requires review')
 
 
 def validate_records(panel):
@@ -47,30 +48,50 @@ def validate_records(panel):
                 and isinstance(item.get('title'), str))
     def common(item):
         return isinstance(item, dict) and all(isinstance(item.get(key), str) for key in ('work_digest', 'reply_digest', 'timestamp'))
-    if (not isinstance(panel, dict) or set(panel) != {'votes', 'reviews'}
+    if (not isinstance(panel, dict) or set(panel) - {'decisions'} != {'votes', 'reviews'}
             or not isinstance(panel['votes'], list) or not isinstance(panel['reviews'], list)
             or not all(common(vote) and vote.get('verdict') in ('not_refuted', 'refuted', 'inconclusive') for vote in panel['votes'])
             or not all(common(review) and review.get('status') in ('parsed', 'inconclusive') and isinstance(review.get('findings'), list)
                        and all(valid_finding(item) for item in review['findings']) for review in panel['reviews'])):
         raise ValueError('invalid acceptance panel record')
+    if 'decisions' in panel and not isinstance(panel['decisions'], list):
+        raise ValueError('invalid finding decisions')
 
 
-def work_digest(contract, state):
-    """What the panel judged: the content of every declared write, now."""
+def content_digest(contract, state):
+    """Content identity excludes timestamps, review replies and verification run IDs."""
     from .observations import artifact_observations
     from .publication import digest
     names = sorted({name for step in contract['steps'] for name in step['effects']['writes']})
-    return digest(artifact_observations(state['workspace'], names))
+    artifacts = artifact_observations(state['workspace'], names)
+    if contract.get('acceptance_panel', {}).get('lifecycle'):
+        exact = [state['steps'].get(step['id'], {}).get('validation_receipt', {}).get('content')
+                 for step in contract['steps'] if 'validation' in step]
+        return digest([artifacts, exact])
+    return digest(artifacts)
+
+
+def work_digest(contract, state):
+    """Bind the panel to the current work and, for opt-in validation, the checks it saw."""
+    from .publication import digest
+    content = content_digest(contract, state)
+    if contract.get('acceptance_panel', {}).get('lifecycle') or any('validation' in step for step in contract['steps']):
+        from .coverage import verification_is_current
+        checks = {step['id']: [verification_is_current(step, state), state['steps'].get(step['id'], {}).get('evidence', [])]
+                  for step in contract['steps']}
+        return digest([content, checks])
+    return content
 
 
 def parse_vote(text):
     """Only the last non-blank line votes: a verdict followed by second thoughts is not a vote."""
+    from .provenance import bounded_label
     lines = [line for line in text.splitlines() if line.strip()]
     match = VERDICT_LINE.fullmatch(lines[-1]) if lines else None
     if not match:
         return {'verdict': 'inconclusive', 'gap': None}
     verdict, gap = match.groups()
-    return {'verdict': verdict.lower(), 'gap': (gap or '').strip()[:500] or None}
+    return {'verdict': verdict.lower(), 'gap': bounded_label((gap or '').strip(), 500) or None}
 
 
 def first_json_object(text, attempts=20):
@@ -88,7 +109,8 @@ def first_json_object(text, attempts=20):
     return None
 
 
-def parse_review(text):
+def parse_review(text, lifecycle=False):
+    from .provenance import bounded_label
     value = first_json_object(text)
     if not value or not isinstance(value.get('findings'), list) or value.get('overall_correctness') not in (
             'patch is correct', 'patch is incorrect'):
@@ -100,9 +122,14 @@ def parse_review(text):
         if not isinstance(item, dict):
             return {'status': 'inconclusive', 'findings': []}
         priority, confidence = item.get('priority'), item.get('confidence_score')
-        findings.append({'title': str(item.get('title', ''))[:200], 'location': str(item.get('location', ''))[:200],
+        findings.append({'title': bounded_label(item.get('title'), 200), 'location': bounded_label(item.get('location'), 200),
                          'priority': priority if type(priority) is int and 0 <= priority <= 3 else None,
                          'confidence': confidence if type(confidence) in (int, float) and 0 <= confidence <= 1 else None})
+        if lifecycle:
+            from .findings import identify
+            findings[-1] = identify(findings[-1], item)
+    if lifecycle and len({item['id'] for item in findings}) != len(findings):
+        raise ValueError('duplicate finding identity in one review')
     return {'status': 'parsed', 'findings': findings, 'correct': value['overall_correctness'] == 'patch is correct'}
 
 
@@ -122,21 +149,48 @@ def read_reply(args):
     return data.decode('utf-8', 'replace')
 
 
-def record(contract, state, args):
-    from .publication import digest, now
-    if not settings(contract):
-        raise ValueError(args.command + ' requires an acceptance_panel in the contract')
+def require_current(contract, state):
+    from .coverage import stale_steps
     open_steps = [step['id'] for step in contract['steps'] if state['steps'].get(step['id'], {}).get('status') != 'completed']
     if open_steps:
         raise ValueError('the panel judges finished work; complete these steps first: ' + ', '.join(open_steps))
+    if contract['acceptance_panel'].get('lifecycle') or any('validation' in step for step in contract['steps']):
+        if stale_steps(contract, state):
+            raise ValueError('the panel requires current verification evidence')
+
+
+def record(contract, state, args):
+    from .publication import digest, now
+    from .provenance import attach
+    if not settings(contract):
+        raise ValueError(args.command + ' requires an acceptance_panel in the contract')
+    require_current(contract, state)
     reply = read_reply(args)
-    parsed = parse_vote(reply) if args.command == 'skeptic-record' else parse_review(reply)
+    lifecycle = contract['acceptance_panel'].get('lifecycle', False)
+    parsed = parse_vote(reply) if args.command == 'skeptic-record' else parse_review(reply, lifecycle)
+    if lifecycle:
+        from .findings import check_references
+        for finding in parsed.get('findings', []):
+            try:
+                check_references(contract, state, finding['evidence_refs'])
+            except ValueError:
+                # Reject the citation, retain the blocker and invalidate any previous pass.
+                finding['evidence_refs'] = []
+                finding['invalid_evidence'] = True
+                parsed['status'] = 'inconclusive'
     entry = dict(parsed, reply_digest=digest(reply), work_digest=work_digest(contract, state), timestamp=now())
+    if lifecycle:
+        entry['content_digest'] = content_digest(contract, state)
+    attach(entry, getattr(args, 'host_metadata', None), entry['work_digest'])
     key = 'votes' if args.command == 'skeptic-record' else 'reviews'
     state.setdefault('acceptance_panel', {'votes': [], 'reviews': []})[key].append(entry)
+    invalidate_pass(contract, state)
+    return entry
+
+
+def invalidate_pass(contract, state):
     if state.get('goal_review', {}).get('verdict') == 'pass' and blocking_panel(contract, state):
         state.setdefault('goal_review_history', []).append(state.pop('goal_review'))
-    return entry
 
 
 def evaluate(contract, state):
@@ -157,18 +211,29 @@ def evaluate(contract, state):
                        + str(counts['inconclusive']) + ')' + ('; gaps: ' + ' | '.join(gaps[:3]) if gaps else ''))
     reviews = [review for review in records['reviews'] if review['work_digest'] == current]
     open_findings = []
+    lifecycle = contract['acceptance_panel'].get('lifecycle', False)
+    if lifecycle:
+        from .findings import project
+        findings = project(records, current)
+        open_findings = [item for item in findings if item['blocking'] and item['disposition'] in ('confirmed', 'stale')]
     if declared['review']:
         if not reviews or reviews[-1]['status'] != 'parsed':
             missing.append('a readable bug review of the current work')
         else:
-            open_findings = [item for item in reviews[-1]['findings'] if blocking(item)]
+            if not lifecycle:
+                open_findings = [item for item in reviews[-1]['findings'] if blocking(item)]
             if reviews[-1].get('correct') is False and not open_findings:
                 missing.append('a review that does not call the work incorrect')
-            if open_findings:
-                missing.append(str(len(open_findings)) + ' open P0/P1 finding(s): '
-                               + ' | '.join(item['title'] for item in open_findings[:3]))
-    return {'mode': declared['mode'], 'votes': counts, 'current_votes': len(votes), 'required_votes': declared['skeptics'],
-            'open_findings': open_findings, 'satisfied': not missing, 'missing': missing}
+        if open_findings:
+            missing.append(str(len(open_findings)) + ' open P0/P1 finding(s): '
+                           + ' | '.join(item['title'] for item in open_findings[:3]))
+    result = {'mode': declared['mode'], 'votes': counts, 'current_votes': len(votes), 'required_votes': declared['skeptics'],
+              'open_findings': open_findings, 'satisfied': not missing, 'missing': missing}
+    if lifecycle:
+        from .publication import digest
+        result.update(findings=findings, work_digest=current,
+                      evidence_digest=digest([current, records]))
+    return result
 
 
 def blocking_panel(contract, state):

@@ -45,6 +45,12 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 - `approve|deny --step ID --digest HASH --rationale TEXT`: record an explicit user decision for the current presented controlled-mode request.
 - `assess --step ID --check INDEX --verdict pass|fail|unverified --rationale TEXT`: record a manual check judgment; indexes start at zero. Unverified leaves checks waiting, not failed.
 - `verify --step ID`: execute checks and save evidence; exit 1 means failure.
+  With schema-3 `validation.fast`, `verify --step ID --fast` runs only the prerequisites and leaves a passing step active.
+  Full verification still requires all checks and manual assessments.
+- `finding-record --finding ID --digest DIGEST --disposition confirmed|false|resolved --evidence-ref check:STEP:INDEX --rationale TEXT`
+  records a decision for a strict panel with `lifecycle`. Read the ID and current evidence digest from `status`.
+- `--provenance FILE` accepts bounded host JSON for schema-3 verification, criterion and goal reviews,
+  skeptic and reviewer records and finding decisions. The shape is in `templates/provenance.json`.
 - `block --step ID --reason TEXT`: park the active step with a nonblank diagnosis.
 - `stop --reason LABEL`: record a non-success stop reason.
 - `resume`: invalidate completion, preserve counters, and allow revalidation.

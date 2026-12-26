@@ -1,0 +1,157 @@
+"""Bounded byte observations for exact validation and the corresponding Git tree."""
+import hashlib
+import os
+from pathlib import Path
+import stat
+
+from .fsio import open_directory_chain
+from .publication import digest
+from .settings import MAX_TREE_DEPTH, MAX_TREE_ENTRIES
+
+MAX_FILE = 16 * 1024 * 1024
+MAX_BYTES = 128 * 1024 * 1024
+
+
+def git_context(workspace):
+    from .git_read import run_git, text
+    root = Path(workspace)
+    if not any(os.path.lexists(parent / '.git') for parent in (root, *root.parents)):
+        return None, None
+    fmt = text(run_git(root, 'rev-parse', '--show-object-format'))
+    if fmt not in ('sha1', 'sha256'):
+        raise ValueError('unsupported Git object format')
+    head = text(run_git(root, 'rev-parse', '--verify', '-q', 'HEAD', ok=(0, 1)))
+    return fmt, head or None
+
+
+def excluded(name, mission):
+    return bool(mission) and (name == mission or name.startswith(mission + '/'))
+
+
+def files_without_git(root, mission):
+    """Walk with directory descriptors so a replaced parent cannot redirect the traversal."""
+    paths = []
+    count = 0
+
+    def visit(fd, prefix, depth):
+        nonlocal count
+        if depth > MAX_TREE_DEPTH:
+            raise ValueError('validation workspace too deep')
+        with os.scandir(fd) as entries:
+            for item in entries:
+                count += 1
+                if count > MAX_TREE_ENTRIES:
+                    raise ValueError('too many validation paths')
+                name = prefix + item.name
+                if excluded(name, mission):
+                    continue
+                if item.is_dir(follow_symlinks=False):
+                    child = open_directory_chain(root, Path(name).parts)
+                    try:
+                        visit(child, name + '/', depth + 1)
+                    finally:
+                        os.close(child)
+                else:
+                    paths.append(name)
+
+    directory = open_directory_chain(root, ())
+    try:
+        visit(directory, '', 0)
+    finally:
+        os.close(directory)
+    return paths
+
+
+def workspace_files(root, mission, fmt):
+    if not fmt:
+        return files_without_git(root, mission)
+    from .git_read import null_separated, run_git
+    listed = run_git(root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.')
+    names = null_separated(listed)
+    if len(names) > MAX_TREE_ENTRIES or len(names) != len(set(names)):
+        raise ValueError('validation needs a bounded, unambiguous Git index')
+    return [name for name in names if not excluded(name, mission)]
+
+
+def file_identity(root, name, fmt, remaining):
+    """Return mode and byte hashes. Git hashes the raw blob, without invoking filters."""
+    from .contract import relative_path
+    relative_path(name)
+    parts = Path(name).parts
+    directory = fd = None
+    try:
+        directory = open_directory_chain(root, parts[:-1])
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode) or before.st_size > min(MAX_FILE, remaining):
+            raise ValueError('validation requires bounded regular files: ' + name)
+        content = hashlib.sha256()
+        blob = hashlib.new(fmt) if fmt else None
+        if blob:
+            blob.update(b'blob ' + str(before.st_size).encode() + b'\0')
+        size = 0
+        while chunk := os.read(fd, 65536):
+            size += len(chunk)
+            if size > before.st_size:
+                raise ValueError('file grew during validation: ' + name)
+            content.update(chunk)
+            if blob:
+                blob.update(chunk)
+        after = os.fstat(fd)
+        if (size != before.st_size or before.st_mtime_ns != after.st_mtime_ns or before.st_ctime_ns != after.st_ctime_ns):
+            raise ValueError('file changed during validation: ' + name)
+        mode = '100755' if before.st_mode & stat.S_IXUSR else '100644'
+        return [mode, blob.hexdigest() if blob else content.hexdigest()], [stat.S_IMODE(before.st_mode), content.hexdigest()], size
+    except FileNotFoundError:
+        return None, None, 0
+    except OSError as error:
+        raise ValueError('unobservable validation path: ' + name) from error
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if directory is not None:
+            os.close(directory)
+
+
+def declared_paths(step):
+    paths = set(step['effects']['writes'] + step['effects']['reads'] + step.get('watch', []))
+    for check in step['verify']:
+        if isinstance(check, list) and check[0] in ('file', 'not_file', 'grep', 'not_grep'):
+            paths.add(check[-1])
+    return paths
+
+
+def measure(workspace, mission, step):
+    fmt, head = git_context(workspace)
+    paths = set(workspace_files(workspace, mission, fmt))
+    declared = declared_paths(step)
+    tree, content = {}, {}
+    remaining = MAX_BYTES
+    for name in sorted(paths | declared):
+        if excluded(name, mission):
+            raise ValueError('validation input inside the mission directory')
+        blob, raw, size = file_identity(workspace, name, fmt, remaining)
+        remaining -= size
+        if name in paths and blob:
+            tree[name] = blob
+        if raw or name in declared:
+            content[name] = raw
+    return {'head': head, 'tree': digest(tree), 'content': digest(content), 'format': fmt,
+            'external_inputs': sorted(name for name in declared - paths if content[name] is not None)}
+
+
+def commit_tree(workspace, commit, prefix):
+    """Hash the exact target subtree, including tracked inputs unrelated to declared writes."""
+    from .git_read import null_separated, run_git
+    args = [prefix.rstrip('/')] if prefix else []
+    rows = null_separated(run_git(workspace, 'ls-tree', '-r', '-z', '--full-tree', commit, '--', *args))
+    if len(rows) > MAX_TREE_ENTRIES:
+        raise ValueError('commit tree exceeds validation limit')
+    tree = {}
+    for row in rows:
+        meta, name = row.split('\t', 1)
+        mode, _, oid = meta.split(' ')
+        if not name.startswith(prefix):
+            raise ValueError('unexpected commit path outside the workspace')
+        tree[name[len(prefix):]] = [mode, oid]
+    return digest(tree)

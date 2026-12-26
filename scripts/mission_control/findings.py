@@ -1,0 +1,103 @@
+"""Derive current finding dispositions from panel reviews and explicit decisions."""
+import re
+
+from .publication import digest
+
+
+def identify(finding, item):
+    """Use a supplied stable key or a title and path with the line number removed."""
+    from .contract import text_list
+    from .provenance import safe_identifier
+    key = item.get('finding_id')
+    if key is not None and not safe_identifier(key):
+        raise ValueError('invalid finding_id')
+    if not key and (not finding['title'].strip() or finding['title'] == '[redacted]'):
+        raise ValueError('finding needs a stable key or a nonblank title')
+    refs = item.get('evidence_refs', [])
+    text_list(refs, 'finding evidence')
+    if len(refs) > 16 or any(len(ref) > 200 for ref in refs):
+        raise ValueError('finding evidence exceeds limits')
+    path = re.sub(r':\d+(?::\d+)?$', '', finding['location'])
+    identity = ['key', key] if key else ['location', path, ' '.join(finding['title'].casefold().split())]
+    priority = finding['priority']
+    return dict(finding, id=digest(identity), severity='P' + str(priority) if priority is not None else 'unknown',
+                evidence_refs=refs)
+
+
+def check_references(contract, state, refs):
+    """Only passed, current automated checks can support an explicit disposition."""
+    from .coverage import verification_is_current
+    from .contract import text_list
+    text_list(refs, 'finding evidence references')
+    steps = {step['id']: step for step in contract['steps']}
+    for ref in refs:
+        parts = ref[6:].rsplit(':', 1)
+        if (not ref.startswith('check:') or len(parts) != 2 or parts[0] not in steps or not parts[1].isascii()
+                or not parts[1].isdigit() or len(parts[1]) > 8):
+            raise ValueError('finding evidence must name a current check:STEP:INDEX')
+        step, index = steps[parts[0]], int(parts[1])
+        if (index >= len(step['verify']) or not isinstance(step['verify'][index], list)
+                or not verification_is_current(step, state)
+                or not any(e.get('check') == index and e.get('code') == 0
+                           for e in state['steps'][step['id']].get('evidence', []))):
+            raise ValueError('finding evidence needs a current passed automated check')
+
+
+def project(panel, current):
+    """Keep the original review and all later decisions, including after a clean review."""
+    from .panel import blocking
+    rows = {}
+    decisions = iter(panel.get('decisions', []))
+    decision = next(decisions, None)
+    for number, review in enumerate(panel.get('reviews', []), 1):
+        for finding in review['findings']:
+            previous = rows.get(finding['id'], {})
+            event = {'disposition': 'confirmed', 'work_digest': review['work_digest'], 'timestamp': review['timestamp'],
+                     'content_digest': review['content_digest'],
+                     'evidence_refs': finding['evidence_refs'], 'review': number, 'severity': finding['severity']}
+            rows[finding['id']] = dict(finding, history=previous.get('history', []) + [event],
+                                       blocking=blocking(finding) or previous.get('blocking', False))
+        while decision and decision['after_review'] == number:
+            row = rows[decision['id']]
+            row['history'].append(decision)
+            decision = next(decisions, None)
+    for row in rows.values():
+        latest = row['history'][-1]
+        row['disposition'] = latest['disposition'] if latest['work_digest'] == current else 'stale'
+        row['evidence_refs'] = latest['evidence_refs']
+    return list(rows.values())
+
+
+def record_decision(contract, state, args):
+    from .panel import content_digest, evaluate, invalidate_pass, require_current
+    from .provenance import attach, bounded_label
+    from .publication import now
+    if not contract.get('acceptance_panel', {}).get('lifecycle'):
+        raise ValueError('finding-record requires acceptance_panel.lifecycle')
+    if state.get('stop_reason') != 'done_verified':
+        raise ValueError('finish before recording a finding disposition')
+    require_current(contract, state)
+    panel = evaluate(contract, state)
+    if args.digest != panel['evidence_digest']:
+        raise ValueError('finding-record needs the current panel evidence digest from status')
+    finding = next((row for row in panel['findings'] if row['id'] == args.finding), None)
+    if not finding:
+        raise ValueError('unknown finding ID')
+    if args.disposition not in ('confirmed', 'false', 'resolved'):
+        raise ValueError('finding disposition must be confirmed, false or resolved')
+    if (not args.rationale or not args.rationale.strip() or bounded_label(args.rationale, 500) != args.rationale
+            or not args.evidence_ref):
+        raise ValueError('finding-record needs bounded rationale and current --evidence-ref')
+    check_references(contract, state, args.evidence_ref)
+    content = content_digest(contract, state)
+    last_confirmation = next(event for event in reversed(finding['history']) if event['disposition'] == 'confirmed')
+    if args.disposition == 'resolved' and last_confirmation['content_digest'] == content:
+        raise ValueError('resolved needs changed work and a current check. Use false for a mistaken finding.')
+    records = state['acceptance_panel']
+    entry = {'id': args.finding, 'disposition': args.disposition, 'evidence_refs': args.evidence_ref,
+             'rationale': args.rationale, 'work_digest': panel['work_digest'], 'content_digest': content,
+             'timestamp': now(), 'after_review': len(records['reviews'])}
+    attach(entry, args.host_metadata, args.digest)
+    records.setdefault('decisions', []).append(entry)
+    invalidate_pass(contract, state)
+    return entry

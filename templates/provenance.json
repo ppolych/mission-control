@@ -1,0 +1,11 @@
+{
+  "provider": null,
+  "model": null,
+  "session_id": null,
+  "usage": {
+    "source": "unknown",
+    "input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null
+  }
+}

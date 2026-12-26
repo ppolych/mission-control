@@ -151,11 +151,14 @@ works but is unreachable or undocumented), never a general complaint about the p
 
 
 def reviewer(contract, state):
+    schema = REVIEW_SCHEMA
+    if contract.get('acceptance_panel', {}).get('lifecycle'):
+        schema = schema.replace('"title":', '"finding_id": "stable-label", "evidence_refs": ["check:STEP:INDEX"], "title":')
     return (header(contract, state, 'bug reviewer') + '\nThe work:\n```\n' + work_text(contract, state) + '\n```\n\n'
             + RUBRIC + '\n\n' + USER_PERSPECTIVE + '\n\n'
             'For each finding, name the requirement it breaks, the affected artifact, the expected and observed behavior, '
             'its impact, and how to verify it, using the fields below.\n\n'
-            'Reply with only this JSON, no prose around it:\n' + REVIEW_SCHEMA + '\n')
+            'Reply with only this JSON, no prose around it:\n' + schema + '\n')
 
 
 def researcher(contract, state, topic):

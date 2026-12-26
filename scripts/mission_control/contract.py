@@ -5,7 +5,7 @@ CONTRACT_FIELDS = {'schema_version', 'mission', 'constraints', 'budget', 'steps'
                    'acceptance', 'allowed_paths', 'revision', 'discipline', 'workspace_isolation'}
 STEP_FIELDS = {'id', 'description', 'depends_on', 'verify', 'verify_timeout', 'risk', 'needs_approval',
                'commands', 'acceptance_refs', 'watch', 'retry', 'effects', 'legacy_passes',
-               'test_first', 'test_first_exempt', 'manual_only'}
+               'test_first', 'test_first_exempt', 'manual_only', 'validation'}
 
 
 def validate_known_fields(contract):
@@ -14,6 +14,8 @@ def validate_known_fields(contract):
         return sorted(key for key in values if key not in allowed and not key.startswith('_'))
     names = unknown(contract, CONTRACT_FIELDS)
     for step in contract['steps']:
+        if 'validation' in step and contract['schema_version'] != 3:
+            raise ValueError('validation requires schema 3')
         names.extend(step['id'] + '.' + key for key in unknown(step, STEP_FIELDS))
     if names:
         raise ValueError('unknown contract fields: ' + ', '.join(names) + '; check spelling or prefix comments with _')
@@ -63,6 +65,9 @@ def validate_advanced(contract):
     if len(ids) != len(set(ids)):raise ValueError('duplicate acceptance ID')
     mapped = set()
     for step in contract['steps']:
+        if 'validation' in step:
+            from .validation_policy import validate_policy
+            validate_policy(step)
         refs = step.get('acceptance_refs', [])
         text_list(refs, 'acceptance_refs')
         if set(refs) - set(ids):raise ValueError('unknown acceptance reference')

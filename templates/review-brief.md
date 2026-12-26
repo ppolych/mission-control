@@ -19,5 +19,7 @@ For a reader who has not seen the implementation discussion. Use it in proportio
 ## Record
 
 - Reviewer and how it was isolated (subagent, new session, or none available):
+- Host metadata if supplied, using the bounded fields in `templates/provenance.json`:
+- Stable finding keys, severity, current check references and disposition:
 - Findings, each citing `path:line`; a finding without a citation does not count:
 - What was not reviewed:

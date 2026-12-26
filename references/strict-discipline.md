@@ -217,6 +217,10 @@ Outside git nothing is observed. Repository configuration such as a clean filter
 2. A completed scope check for every step.
 3. Every declared write passes the artifact table.
 4. The commit passes the range table.
+5. Each optional exact validation receipt is current and its verified workspace tree matches the target commit.
+
+Git reads ignore replacement objects. A pre-commit receipt records the starting HEAD and observed
+content. A later commit can qualify when its raw tree matches that content and all other checks pass.
 
 Otherwise it exits 1 with a reason per item, so later changes or commits are never certified silently.
 No mission exits 1. A corrupt checkpoint, an unknown commit or a missing base object exits 2.

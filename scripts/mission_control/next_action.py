@@ -112,6 +112,11 @@ def _panel_step(contract, state, root):
     if not result or result['satisfied']:
         return None
     needs = '; '.join(result['missing'])
+    if result.get('findings') and result['open_findings'] and result['current_votes'] >= result['required_votes']:
+        finding = result['open_findings'][0]
+        argv = ['finding-record', '--finding', finding['id'], '--digest', result['evidence_digest'],
+                '--disposition', 'DISPOSITION', '--evidence-ref', 'check:STEP:INDEX', '--rationale', 'TEXT']
+        return _report('acceptance_panel', argv, 'Inspect the finding and cite current evidence for the disposition. ' + needs, root)
     if result['current_votes'] < result['required_votes']:
         role, note = 'skeptic', ''
     elif any('review' in text or 'finding' in text for text in result['missing']):

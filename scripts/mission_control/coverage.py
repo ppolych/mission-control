@@ -32,6 +32,10 @@ def verification_artifacts(step, workspace):
 def verification_is_current(step, state):
     entry = state['steps'].get(step['id'], {})
     if entry.get('status') != 'completed':return False
+    if 'validation' in step:
+        from .validation_identity import current as identity_current
+        if not identity_current(step, state, entry):
+            return False
     current = verification_artifacts(step, state['workspace'])
     # Older schema-3 checkpoints with declared files need checks-only revalidation
     # to establish a receipt. No artifact declarations require no extra receipt.
@@ -66,7 +70,15 @@ def coverage_report(contract, state, index=None):
                    and all(verification_is_current(step, state) for step in declared_steps))
         rows.append(dict(criterion, steps=refs, status=review['verdict'] if current else 'unverified',
                          review=review, stale=bool(review and not current)))
-    return {'criteria': rows, 'all_supported': all(row['status'] == 'supported' for row in rows)}
+    report = {'criteria': rows, 'all_supported': all(row['status'] == 'supported' for row in rows)}
+    # A support step can have a mandatory full validation without owning a criterion.
+    exact = [step for step in contract['steps'] if 'validation' in step]
+    if exact:
+        stale = [step['id'] for step in exact if not verification_is_current(step, state)]
+        report['invalid_validation'] = stale
+        if stale:
+            report['all_supported'] = False
+    return report
 
 
 def record_criterion_review(contract, state, args):
@@ -126,4 +138,7 @@ def record_criterion_review(contract, state, args):
     state.setdefault('acceptance_reviews', {})[args.criterion] = {
         'verdict': args.verdict, 'rationale': args.rationale, 'evidence_refs': refs, 'evidence_kinds':kinds,
         'timestamp': now(), 'signature': digest(basis), 'artifacts': basis['artifacts']}
+    if getattr(args, 'host_metadata', None):
+        from .provenance import attach
+        attach(state['acceptance_reviews'][args.criterion], args.host_metadata, digest(basis))
 

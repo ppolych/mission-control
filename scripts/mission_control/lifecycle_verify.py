@@ -14,12 +14,17 @@ def assess_step(contract, state, step, entry, args):
         raise ValueError('step approval missing or stale; resume and request approval again')
     if contract['schema_version'] == 3 or requires_approval(contract, step):
         validate_approval_workspace(state)
-    entry.setdefault('manual', {})[str(args.check)] = {'verdict': args.verdict, 'rationale': args.rationale, 'timestamp': now()}
+    assessment = {'verdict': args.verdict, 'rationale': args.rationale, 'timestamp': now()}
+    if 'validation' in step:
+        from .validation_identity import snapshot
+        from .publication import digest
+        assessment['validation_digest'] = digest(snapshot(step, state))
+    entry.setdefault('manual', {})[str(args.check)] = assessment
 
 
 def verify_step(contract, state, step, entry, args=None, path=None):
     from .approvals import has_approval, requires_approval, validate_approval_workspace
-    from .checks import run_check
+    from .validation_run import run_validation
     from .budgets import no_progress_threshold
     from .coverage import verification_artifacts
     from .discipline import step_outcome
@@ -42,26 +47,17 @@ def verify_step(contract, state, step, entry, args=None, path=None):
     if not workspace.is_absolute() or not workspace.is_dir():
         raise ValueError('pinned workspace unavailable')
     manual = entry.get('manual', {})
+    fast_only = getattr(args, 'fast', False)
     missing = [index for index, check in enumerate(step['verify']) if isinstance(check, dict) and str(index) not in manual]
-    if missing:
+    if missing and not fast_only:
         raise ValueError('missing manual assessments: ' + str(missing) + '; assess then verify the active attempt')
-    if any(value.get('verdict') == 'unverified' for value in manual.values()):
+    if not fast_only and any(value.get('verdict') == 'unverified' for value in manual.values()):
         raise ValueError('manual assessment is unverified; assess the active attempt before verification')
     if schema3 and len(state['journal']) >= MAX_JOURNAL_EVENTS:
         raise ValueError('journal event limit reached; refusing checks before an uncommittable verification')
-    outcome = step_outcome(contract, state, step, entry, args, Path(path).parent.parent if path else None)
-    results = []
+    outcome = None if fast_only else step_outcome(contract, state, step, entry, args, Path(path).parent.parent if path else None)
     counted = counted_test_check(contract, state, step)
-    for index, check in sorted(enumerate(step['verify']), key=lambda pair: isinstance(pair[1], dict)):
-        if isinstance(check, list):
-            result = run_check(check, quiet=True, cwd=workspace, timeout=step.get('verify_timeout'), index=index,
-                               grade=schema3, require_tests=check == counted)
-        else:
-            result = {'code': int(manual.get(str(index), {}).get('verdict') != 'pass'),
-                      'command_exit_status': None, 'signal': None, 'error_type': None}
-        results.append(dict(result, check=index, identity=check, timestamp=now(), cwd=str(workspace), output_policy='discarded'))
-        if result['code']:
-            break
+    results, binding = run_validation(step, state, entry, workspace, counted, schema3, fast_only, getattr(args, 'host_metadata', None))
     failed = any(result['code'] for result in results)
     if failed:
         print_similar_paths(results, state)
@@ -71,6 +67,14 @@ def verify_step(contract, state, step, entry, args=None, path=None):
             raise ValueError('approval inputs changed during verification; inspect and obtain current approval before revalidation')
         receipt = verification_artifacts(step, state['workspace'])
         readable_observations(receipt)
+        if binding:
+            from .validation_identity import receipt as validation_receipt
+            archive_fast(entry)
+            if fast_only:
+                entry['fast_validation'] = {'receipt': validation_receipt(binding, 'fast', results), 'evidence': results}
+                return
+            entry['validation_receipt'] = validation_receipt(binding, 'full', results)
+    archive_fast(entry)
     entry.setdefault('history', []).append({'evidence': entry.get('evidence', []), 'timestamp': now()})
     entry['evidence'] = results
     entry['status'] = 'pending' if failed else 'completed'
@@ -78,6 +82,7 @@ def verify_step(contract, state, step, entry, args=None, path=None):
     if schema3:
         if failed:
             entry.pop('verified_artifacts', None)
+            entry.pop('validation_receipt', None)
         else:
             entry['verified_artifacts'] = receipt
             if entry.get('revalidating') and 'test_first' in step and 'discipline_outcome' in entry:
@@ -100,6 +105,14 @@ def verify_step(contract, state, step, entry, args=None, path=None):
     record_environment_failure(step, entry, results[-1] if failed else None, no_progress_threshold(contract))
     if failed and failures[key] >= no_progress_threshold(contract):
         state['stop_reason'] = 'no_progress'
+
+
+def archive_fast(entry):
+    """Keep the original fast proof and its host observation when a new run supersedes it."""
+    previous = entry.pop('fast_validation', None)
+    if previous:
+        from .publication import now
+        entry.setdefault('history', []).append({'fast_validation': previous, 'timestamp': now()})
 
 
 ENVIRONMENT_SIGNALS = (1, 2, 9, 15)

@@ -1,0 +1,38 @@
+{
+  "id": "fix",
+  "description": "Check the value returned by the implementation",
+  "depends_on": [],
+  "verify": [
+    ["exit0", "python3", "-B", "-m", "unittest", "-v", "test_app"],
+    ["file", "app.py"],
+    ["file", "test_app.py"]
+  ],
+  "validation": {
+    "fast": [1, 2],
+    "reuse": [1, 2],
+    "env": ["BUILD_MODE"],
+    "tools": ["python3"],
+    "census": {
+      "0": {
+        "expected": ["test_app.Examples.test_value"]
+      }
+    }
+  },
+  "test_first": {
+    "command": ["python3", "-B", "-m", "unittest", "-v", "test_app"],
+    "test_paths": ["test_app.py"]
+  },
+  "risk": "low",
+  "needs_approval": false,
+  "commands": [],
+  "acceptance_refs": ["AC-1"],
+  "watch": [],
+  "retry": "inspect",
+  "effects": {
+    "reads": [],
+    "writes": ["app.py", "test_app.py"],
+    "network": "none",
+    "external_actions": [],
+    "reversible": true
+  }
+}

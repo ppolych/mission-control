@@ -28,13 +28,19 @@ def metrics_report(contract, state, root):
         try:duration=max(0,(datetime.datetime.fromisoformat(state['last_update'])-datetime.datetime.fromisoformat(events[0]['timestamp'])).total_seconds())
         except (ValueError,KeyError,TypeError):pass
     identity=events[-1]['hash'] if events else digest(state)
-    return {'mission_id':str(root.resolve()),'exit_id':identity,
+    report = {'mission_id':str(root.resolve()),'exit_id':identity,
             'ended_at':state.get('last_update'),'exit_label':state.get('stop_reason'),
             'attempts_used':state['attempts'],
             'revalidations':sum(e.get('revalidations',0) for e in state['steps'].values()),
             'event_counts':counts,'terminal_transitions':transitions,
             'goal_review_passed':state.get('goal_review',{}).get('verdict')=='pass',
             'duration_seconds':duration,'tokens_used':None,'interventions':None,'source':'checkpoint_and_journal'}
+    if events is not None:
+        from .provenance import observations
+        records = observations(state)
+        if records:
+            report['provenance'] = records
+    return report
 
 
 def completion_summary(contract, state, coverage=None, scope=None):
@@ -54,6 +60,8 @@ def completion_summary(contract, state, coverage=None, scope=None):
 
     regression_evidence, base_proof, test_checks = Counter(), Counter(), Counter()
     limitations = []
+    if coverage:
+        limitations.extend({'step': identifier, 'reason': 'invalid_validation'} for identifier in coverage.get('invalid_validation', []))
     for step in declared:
         identifier = step['id']
         entry = steps.get(identifier, {})

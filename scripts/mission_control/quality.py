@@ -31,7 +31,7 @@ def evidence_audit(contract,state):
     if is_strict(contract):
         from .scope_check import scope_report
         scope = scope_report(contract, state)
-    return {'criteria':rows,'all_sufficient':all(row['sufficient'] for row in rows),
+    return {'criteria':rows,'all_sufficient':report['all_supported'] and all(row['sufficient'] for row in rows),
             'traceability':traceability_report(contract,index),
             'completion_summary':completion_summary(contract, state, coverage=report, scope=scope),
             'advisory_only':True,'warning':'Kinds are reviewer declarations, not automatic semantic proof. No score or approval is granted.'}

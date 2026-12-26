@@ -16,7 +16,7 @@
 - [Agent-usability review at unchanged 0.3.3](#agent-usability-review-at-unchanged-033)
 - [Performance measurement](#performance-measurement)
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
-are appended below; current release is **0.4.2.23**.
+are appended below; current release is **0.4.2.24**.
 Test counts are the number `unittest` reports (`Ran N tests`), which equals
 `unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
 `def test_` is lower, because test classes inherit test methods from shared fixtures.
@@ -378,3 +378,19 @@ archive manifest and extracted-install smoke checks passed.
 `python3 evals/mutation_check.py --jobs 12` caught all 97 mutants. Disposable
 Go 1.26.8 runs confirmed that verification rejects a package-only success when
 TestMain exits before running tests and counts a single JSON test result once.
+
+## Release 0.4.2.24 verification
+
+On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both
+809-test runs, including the symlinked temporary directory. The regular and
+optimized CLI behavioral baselines each passed 6 of 6 probes. Template
+validation, Bash syntax, ShellCheck, the 221-entry manifest and extracted
+installation smoke checks passed. `python3 evals/mutation_check.py --jobs 12`
+caught all 118 mutants. The runner lists three equivalent changes separately.
+
+Two independent reviews led to regressions for Git replacement objects,
+stale receipts and assessments, contradictory test output, unresolved blockers,
+invalid citations and lost provenance. The corrected version passed the full
+run. A disposable Go 1.26.8 suite passed with the expected name and failed
+with a missing name despite the same aggregate. No agent quality or token
+savings were measured.

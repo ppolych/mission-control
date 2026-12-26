@@ -1,0 +1,129 @@
+# Validation evidence
+
+## Contents
+
+- [Scope and identity](#scope-and-identity)
+- [Fast and full checks](#fast-and-full-checks)
+- [Expected tests](#expected-tests)
+- [Finding history](#finding-history)
+- [Host provenance](#host-provenance)
+
+Use the optional schema-3 step field `validation` and the strict panel option
+`lifecycle` when drafting. Existing contracts keep their original checks, receipt
+rules and panel semantics. Use a separate revision to change a frozen contract.
+
+## Scope and identity
+
+`"validation": {}` enables exact receipts. Use the example in
+`templates/validation-step.json` as a step, adapting the command and expected names.
+Every opted-in step observes the whole workspace. In Git this includes tracked and
+nonignored untracked files. Outside Git it includes the regular files under the
+workspace. The selected mission directory is excluded. Declared reads, writes,
+watches and filesystem check paths are observed even if ignored. Use regular files
+and declare relevant ignored inputs explicitly. Use `env` for additional non-secret
+variable names and `tools` for executable names used indirectly by a check.
+
+The controller measures the workspace before verification and after every successful
+check. A changed identity stops the run and enters the normal failure path.
+Manual assessments bind to the identity at assessment time. If it changes before
+full verification, assess the changed work again before running checks.
+`validation_receipt` links the full result to the contract, step, check definitions,
+workspace, file content, modes, Git HEAD and tree, controller release and engine,
+executables and environment. Environment values and executable paths are hashed.
+The default environment includes PATH, locale, Python settings, Go and Rust flags,
+Node options and the verification timeout. Executable fingerprints use bytes and
+mode, without invoking an extra command. Include indirect tools and configuration
+files that affect the outcome. The controller cannot discover every dependency.
+
+The observation is bounded to 50,000 paths, 16 MiB per file, 128 MiB of workspace
+content and 256 MiB per executable. Links, unsupported files and unreadable inputs
+can refuse verification. A change and reversal between observations can escape
+detection. Checks that generate files should keep disposable output outside the
+observed scope. The controller does not sandbox commands or authenticate receipts.
+
+Coverage, finish and goal review recheck the evidence. Use checks-only revalidation
+when a later step changes the workspace. A verification on uncommitted content
+records the starting HEAD. After commit, the new HEAD can match the verified tree.
+`gate --commit SHA` also compares the requested commit subtree with the receipt
+using raw blob identities and Git modes. It checks the existing range, scope,
+declared writes and goal review. Ignored inputs remain external to the commit.
+`gate` without a commit reports mission state only. The gate does not rerun tests.
+
+## Fast and full checks
+
+`validation.fast` lists zero-based automated check indices in prerequisite order.
+Full verification runs them first, then all remaining checks. A failure stops the
+run before the expensive checks and follows the ordinary recovery and budget rules.
+
+```bash
+python3 "$M" verify --step fix --fast
+python3 "$M" verify --step fix
+```
+
+A successful fast run leaves the step active. `validation.reuse` is a subset of
+`fast` containing only `file` and `not_file` checks. A matching fast receipt from
+the same active attempt can satisfy those checks. All other checks run again.
+Changed inputs, tools, environment or HEAD invalidate reuse. A fast result cannot
+support a criterion, finish the mission or certify a commit.
+
+## Expected tests
+
+Use `validation.census` to map a check index to named expectations. A successful
+exit and a plausible total cannot substitute for a required name. The controller
+records executed, passed, failed, skipped, missing and unmet outcomes. Skipped
+tests require an explicit reason in the frozen `skips` map and never count as passes.
+At least one test must pass. Duplicate, incomplete, truncated or contradictory
+results fail closed. Use a supported runner and stable names.
+
+| Command | Expected name |
+| --- | --- |
+| `go test -json ./...` | `example.com/module::TestValue` |
+| `python3 -m unittest -v test_app` | `test_app.Examples.test_value` |
+| `pytest -v` | `test_app.py::test_value` |
+| `cargo test` | `module::tests::value` |
+
+Go uses structured test actions and package termination. The other parsers
+reconcile named results with runner totals. The controller captures a bounded
+512 KiB tail and discards the raw output. Use separate checks for large suites.
+The census proves only the named outcomes the runner exposed. Unsupported
+runners cannot satisfy a named census. For an uncountable test-first command
+without a census, record the reason in `test_first.uncounted_reason`.
+
+## Finding history
+
+Add `"acceptance_panel": {"mode": "enforce", "lifecycle": true}` to a strict
+contract. The reviewer may supply a stable `finding_id` and `evidence_refs`.
+Without a key, the controller derives a stable identity from the title and
+location without line numbers. `status` shows `panel.findings`, their history,
+severity and current disposition. A later clean review cannot erase an open
+blocker. A change in the evidence makes older decisions stale.
+
+After inspecting the current work, use the finding ID and `panel.evidence_digest`
+from `status` and cite a current passed automated check.
+
+```bash
+python3 "$M" finding-record --finding "$ID" --digest "$DIGEST" --disposition resolved --evidence-ref check:fix:0 --rationale "Reproduced the reported case and verified the corrected result"
+```
+
+Use `confirmed` for a finding that still holds, `false` for a mistake and `resolved`
+after a correction. Resolution requires content to have changed since the latest
+confirmation. Reverification alone does not count. A new review or disposition
+changes the decision digest. The controller checks the evidence link. The judgment remains
+a reviewer claim. A new review can reopen a finding. Enforce requires the usual
+majority, a current readable review and no unresolved blocking findings. Observe
+reports the same information without refusing a pass.
+
+## Host provenance
+
+Use `--provenance FILE` with `verify`, `criterion-review`, `goal-review`,
+`review-record`, `skeptic-record` or `finding-record`. The host or adapter supplies
+only the fields shown in `templates/provenance.json` and optionally the matching
+command role. The controller binds the record to the applicable evidence digest.
+Use `reported`, `estimated` or `unknown` for usage. Leave missing counts null.
+The controller does not infer a model or independence. `metrics` exposes supplied
+observations and leaves the mission-wide total null.
+
+Use a separate metadata file outside the observed workspace. The controller
+limits it to 4 KiB, rejects unknown keys and common credential patterns, and never
+copies arbitrary host payloads. Supply only public identifiers and non-secret
+session labels. Do not send credentials, prompts, reasoning or transcripts.
