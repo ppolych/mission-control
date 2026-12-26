@@ -16,7 +16,7 @@
 - [Agent-usability review at unchanged 0.3.3](#agent-usability-review-at-unchanged-033)
 - [Performance measurement](#performance-measurement)
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
-are appended below; current release is **0.4.2.24**.
+are appended below; current release is **0.4.2.25**.
 Test counts are the number `unittest` reports (`Ran N tests`), which equals
 `unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
 `def test_` is lower, because test classes inherit test methods from shared fixtures.
@@ -394,3 +394,7 @@ invalid citations and lost provenance. The corrected version passed the full
 run. A disposable Go 1.26.8 suite passed with the expected name and failed
 with a missing name despite the same aggregate. No agent quality or token
 savings were measured.
+
+## Release 0.4.2.25 verification
+WSL2 Linux 6.18.64.2, Python 3.14.4. `evals/check_all.sh` passed 838 tests in 486.487 s and 838 with symlinked TMPDIR in 428.378 s. Both behavioral baselines passed 6/6. Template validation, Bash syntax, ShellCheck, the 224-entry manifest and extracted-install smoke checks passed. `python3 evals/mutation_check.py --jobs 12` caught 139/139 mutants, with three equivalent changes listed separately.
+The first mutation run caught 138/139. A new regression for incomplete steps without artifacts caught the remaining mutant before the full rerun. Two independent reviews and two further bug hunts covered approval scope and replay, lineage, sync failures, validation drift, output capture and continuation. In a disposable ten-step CLI run, all 31 hints matched the corresponding status commands. Hint stderr totaled 4,445 bytes and status stdout 564,838 bytes. No model usage or agent quality was measured.

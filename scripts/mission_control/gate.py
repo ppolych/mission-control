@@ -1,6 +1,4 @@
 """Say whether a commit is what the recorded evidence covers; never a sandbox or a proof of authorship."""
-import json
-
 from .git_read import GitError, null_separated, repository_prefix, run_git, text
 
 DOES_NOT_CERTIFY = (
@@ -20,30 +18,24 @@ def capture_base(workspace):
     return {'status': 'commit', 'commit': head} if head else {'status': 'empty'}
 
 
-def begin_mission(contract, state, workspace, root):
+def begin_mission(contract, state, workspace, snapshots):
     """Record the starting commit; a revision keeps its parent's base and unresolved observations."""
     from .scope_check import covered
-    from .settings import MAX_STATE_BYTES
-    from .store import read_bounded
-    parent_path = root / 'lineage/parent-progress.json'
-    # A fresh init into a reused root may carry stale lineage from an earlier
-    # mission; only a genuine revision destination (marked by revision metadata)
-    # inherits its parent's base. Otherwise capture the current workspace HEAD.
-    if not parent_path.exists() or not contract.get('revision'):
+    if snapshots is None:
         state['mission_base'] = capture_base(workspace)
         return
-    parent = json.loads(read_bounded(parent_path, MAX_STATE_BYTES)[0].decode('utf-8-sig'))
-    state['mission_base'] = parent.get('mission_base', capture_base(workspace))
+    parent_contract, parent = snapshots
+    if 'mission_base' in parent:
+        state['mission_base'] = parent['mission_base']
+    elif contract.get('discipline') == 'strict':
+        state['mission_base'] = capture_base(workspace)
     lineage = set(parent.get('lineage_writes', []))
-    parent_contract_path = root / 'lineage/parent-contract.json'
-    if parent_contract_path.exists():
-        parent_contract = json.loads(read_bounded(parent_contract_path, MAX_STATE_BYTES)[0].decode('utf-8-sig'))
-        for step in parent_contract.get('steps', []):
-            if parent.get('steps', {}).get(step['id'], {}).get('attempts', 0) > 0:
-                lineage.update(step.get('effects', {}).get('writes', []))
+    for step in parent_contract['steps']:
+        if parent.get('steps', {}).get(step['id'], {}).get('attempts', 0) > 0:
+            lineage.update(step.get('effects', {}).get('writes', []))
     if lineage:
         state['lineage_writes'] = sorted(lineage)
-    writes = declared_writes(contract)
+    writes = declared_writes(contract) if contract.get('discipline') == 'strict' else []
     kept = {name: record for name, record in parent.get('scope_observations', {}).items() if not covered(name, writes)}
     if kept:
         state['scope_observations'] = kept

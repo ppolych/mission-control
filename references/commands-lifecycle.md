@@ -45,6 +45,8 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 - `approve|deny --step ID --digest HASH --rationale TEXT`: record an explicit user decision for the current presented controlled-mode request.
 - `assess --step ID --check INDEX --verdict pass|fail|unverified --rationale TEXT`: record a manual check judgment; indexes start at zero. Unverified leaves checks waiting, not failed.
 - `verify --step ID`: execute checks and save evidence; exit 1 means failure.
+  For exact validation, inspect `coverage` for `validation_issues`. Use the
+  optional `validation.output_digest` indices for process output fingerprints.
   With schema-3 `validation.fast`, `verify --step ID --fast` runs only the prerequisites and leaves a passing step active.
   Full verification still requires all checks and manual assessments.
 - `finding-record --finding ID --digest DIGEST --disposition confirmed|false|resolved --evidence-ref check:STEP:INDEX --rationale TEXT`
@@ -61,6 +63,10 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
   current, the next action names the affected criteria and advises `resume`
   for checks-only revalidation followed by a new review.
 - `goal-review --verdict pass|fail --rationale TEXT`: record the post-finish holistic goal assessment; failure sets `blocked` without invalidating step evidence.
+  At `init`, both bounded parent snapshots must match the frozen lineage digests
+  and pinned workspace. Missing or changed snapshots refuse initialization.
+  Strict history carries through intermediate revisions. A first strict revision
+  from a non-strict parent without a base captures the current HEAD.
 - `migrate --destination NEW_PATH`: convert an unversioned legacy mission into a separate directory; initialize the new mission afterward.
 
 ## Contract format

@@ -79,6 +79,9 @@ class ExactIdentity(GateBase):
         state['controller']['engine_fingerprint'] = '0' * 64
         state['steps']['one']['validation_receipt']['controller'] = state['controller'].copy()
         self.rewrite(state)
+        report = json.loads(self.call('coverage').stdout)
+        self.assertEqual(report['validation_issues']['one'], {'reason': 'changed', 'fields': ['controller']})
+        self.assertIn('controller', json.loads(self.call('status').stdout)['next_action']['note'])
         self.assertEqual(self.call('controller-adopt', '--rationale', 'new version').returncode, 0)
         self.assertFalse(json.loads(self.call('coverage').stdout)['all_supported'])
 

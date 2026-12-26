@@ -58,5 +58,5 @@
     "."
   ],
   "_comment_allowed_paths": "Optional schema-3 workspace-relative artifact prefixes, e.g. [\"out\", \"build\"]. Omit or use [\".\"] for the whole workspace; declarations only, not a shell sandbox.",
-  "_comment_validation": "For exact validation, fast checks and named tests see templates/validation-step.json. Strict acceptance_panel can enable lifecycle. Use --provenance with a separate host metadata file."
+  "_comment_validation": "For exact validation, output digests, fast checks and named tests see templates/validation-step.json. Strict acceptance_panel can enable lifecycle. Use --provenance with a separate host metadata file."
 }

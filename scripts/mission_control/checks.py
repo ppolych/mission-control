@@ -6,7 +6,7 @@ MISSING_TEXT={'file':lambda args:args[0]+' missing','not_file':lambda args:args[
               'grep':lambda args:'pattern not found in '+args[1],'not_grep':lambda args:'pattern found in '+args[1]}
 
 
-def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=False, require_tests=False, census=None):
+def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=False, require_tests=False, census=None, output_digest=False):
     """Return normalized verification status separately from process status.
 
     grade adds what the check proved (validation_tier); require_tests fails a passing
@@ -20,6 +20,8 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
     truncated=False
     kind,*args=check
     result={'code':0,'command_exit_status':None,'signal':None,'error_type':None}
+    if output_digest:
+        result['output_digest'] = None
     limit=float(os.environ.get('VERIFY_TIMEOUT','60')) if timeout is None else float(timeout)
     try:
         if kind in ('file','not_file'):
@@ -35,8 +37,9 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
             elif kind=='exec':cmd=['bash','-o','pipefail','-c',args[0]]
             elif kind=='test':cmd=['test',*args]
             else:cmd=args
-            if census is not None:status,output,truncated=run_captured(cmd,cwd,limit,with_limit=True)
-            elif capture:status,output=run_captured(cmd,cwd,limit)
+            if census is not None or capture or output_digest:
+                status, output, truncated = run_captured(cmd, cwd, limit, with_limit=True,
+                                                        metadata=result if output_digest else None)
             else:status=supervised_process(cmd,cwd,quiet,limit).returncode
             result['command_exit_status']=status
             result['code']=int(status!=0)
@@ -75,30 +78,51 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
     return result
 
 
-def run_captured(cmd,cwd,limit,with_limit=False):
+def run_captured(cmd,cwd,limit,with_limit=False,metadata=None):
     """Run with output drained through a pipe; only the tail, where runners print their summary, is kept in memory."""
     import threading
     from .processes import supervised_process
     from .validation_tier import TAIL_BYTES
-    read_end,write_end=os.pipe()
-    tail=bytearray()
-    truncated=False
+    identity = None
+    if metadata is not None:
+        import hashlib
+        identity = hashlib.sha256()
+    read_end, write_end = os.pipe()
+    tail = bytearray()
+    size = 0
+    complete = False
+
     def drain():
-        nonlocal truncated
-        with os.fdopen(read_end,'rb') as stream:
-            for chunk in iter(lambda:stream.read(65536),b''):
+        nonlocal size, complete
+        with os.fdopen(read_end, 'rb') as stream:
+            for chunk in iter(lambda: stream.read(65536), b''):
+                size += len(chunk)
+                if identity is not None:
+                    identity.update(chunk)
                 tail.extend(chunk)
-                if len(tail)>TAIL_BYTES:truncated=True
                 del tail[:-TAIL_BYTES]
+            complete = True
+
     reader=threading.Thread(target=drain,daemon=True)
     reader.start()
+    started = False
     try:
         status=supervised_process(cmd,cwd,False,limit,output=write_end).returncode
+        started = True
+    except subprocess.TimeoutExpired:
+        started = True
+        raise
     finally:
         os.close(write_end)
         reader.join(timeout=5)
-    output=bytes(tail).decode('utf-8','replace')
-    if with_limit:return status,output,truncated or reader.is_alive()
+        truncated = size > TAIL_BYTES
+        if metadata is not None and started and complete and not reader.is_alive():
+            metadata['output_digest'] = {'sha256': identity.hexdigest(), 'bytes': size, 'truncated': truncated}
+    if reader.is_alive() or not complete:
+        raise OSError('check output could not be read completely')
+    output = bytes(tail).decode('utf-8', 'replace')
+    if with_limit:
+        return status, output, truncated
     return status,output
 
 

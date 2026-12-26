@@ -12,6 +12,7 @@ def digest(value):
 def publish_migration(destination,contract,backups,backup_dir='legacy'):
     """Recover helper-owned staging under a persistent destination lock."""
     import shutil
+    from .fsio import DurabilityUncertain, sync_directory
     from .storage import atomic, persistent_lock
     destination=destination.absolute()
     destination.parent.mkdir(parents=True,exist_ok=True)
@@ -27,10 +28,15 @@ def publish_migration(destination,contract,backups,backup_dir='legacy'):
             shutil.rmtree(stage)
         stage.mkdir(mode=0o700)
         try:
-            atomic(stage/'contract.json',contract)
-            for name,backup in backups.items():atomic(stage/backup_dir/name,backup)
+            try:
+                atomic(stage/'contract.json',contract)
+                for name,backup in backups.items():
+                    atomic(stage/backup_dir/name,backup)
+            except DurabilityUncertain as error:
+                raise OSError('staging failed before destination publication: ' + str(error.__cause__)) from error
             if os.path.lexists(destination):raise ValueError('destination already exists')
             os.rename(stage,destination)
+            sync_directory(parent)
         finally:
             if stage.exists():shutil.rmtree(stage)
 

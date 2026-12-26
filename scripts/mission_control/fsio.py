@@ -18,9 +18,9 @@ def open_directory_chain(root, parts):
     return directory
 
 
-def read_bounded(path, cap):
+def read_bounded(path, cap, *, dir_fd=None):
     """Read a regular file without following it, refusing oversized or changing files."""
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size > cap:
@@ -51,18 +51,21 @@ def sync_file(fd):
             pass
 
 
+class DurabilityUncertain(OSError):
+    """The rename succeeded but the directory could not be synced."""
+
+
 def sync_directory(path):
-    """Make a completed rename durable; some filesystems cannot sync directories."""
+    """Report a post-publication failure separately from a failed replacement."""
     try:
         fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
-    except OSError:
-        return
-    try:
-        os.fsync(fd)
-    except OSError:
-        pass
-    finally:
-        os.close(fd)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError as error:
+        raise DurabilityUncertain('published in ' + str(path) + ' but durability uncertain: ' + str(error)
+                                  + '. Inspect the published state before retrying.') from error
 
 
 def replace_atomically(path, data, mode=None, before_replace=None):

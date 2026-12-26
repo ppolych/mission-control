@@ -29,18 +29,27 @@ def verification_artifacts(step, workspace):
     return artifacts
 
 
-def verification_is_current(step, state):
+def verification_issue(step, state):
     entry = state['steps'].get(step['id'], {})
-    if entry.get('status') != 'completed':return False
+    if entry.get('status') != 'completed':
+        return {'reason': 'incomplete_step', 'fields': []}
     if 'validation' in step:
-        from .validation_identity import current as identity_current
-        if not identity_current(step, state, entry):
-            return False
+        from .validation_identity import issue
+        problem = issue(step, state, entry)
+        if problem:
+            return problem
     current = verification_artifacts(step, state['workspace'])
     # Older schema-3 checkpoints with declared files need checks-only revalidation
     # to establish a receipt. No artifact declarations require no extra receipt.
-    return not current or (entry.get('verified_artifacts') == current
-                           and all(v['status'] != 'unavailable' for v in current.values()))
+    if any(v['status'] == 'unavailable' for v in current.values()):
+        return {'reason': 'unavailable', 'fields': []}
+    if current and entry.get('verified_artifacts') != current:
+        return {'reason': 'stale_artifacts', 'fields': []}
+    return None
+
+
+def verification_is_current(step, state):
+    return verification_issue(step, state) is None
 
 
 def stale_steps(contract, state):
@@ -74,10 +83,15 @@ def coverage_report(contract, state, index=None):
     # A support step can have a mandatory full validation without owning a criterion.
     exact = [step for step in contract['steps'] if 'validation' in step]
     if exact:
-        stale = [step['id'] for step in exact if not verification_is_current(step, state)]
-        report['invalid_validation'] = stale
-        if stale:
+        problems = {}
+        for step in exact:
+            problem = verification_issue(step, state)
+            if problem:
+                problems[step['id']] = problem
+        report['invalid_validation'] = list(problems)
+        if problems:
             report['all_supported'] = False
+            report['validation_issues'] = problems
     return report
 
 

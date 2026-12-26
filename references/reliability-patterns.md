@@ -10,7 +10,7 @@
 - [6. Bounded code-impact candidates for contract drafting](#6-bounded-code-impact-candidates-for-contract-drafting)
 
 Implemented as a standard-library Python package plus agent guidance. Install the complete scripts directory with the root VERSION file.
-The current release is 0.4.2.24; these underlying policies are unchanged.
+The current release is 0.4.2.25; these underlying policies are unchanged.
 Contracts, approvals, recovery reports, mission modes and counters keep their
 existing semantics. No Rust runtime, embedding service, network client or
 background scheduler is introduced.
@@ -48,7 +48,13 @@ python3 "$SKILL/scripts/mission.py" store-publish \
 The digest binds bytes and file mode. A missing file returns base_hash `absent`.
 Both input texts are bounded UTF-8 (optional BOM), regular, no-follow files up to
 64 KiB. `store-publish` locks a persistent sibling inode, checks the base twice,
-stages/fsyncs the proposal and atomically replaces the destination. Existing mode
+stages/fsyncs the proposal and atomically replaces the destination.
+A failed file sync before replacement leaves the old target in place. A failed
+directory sync after publication returns exit 2 with `durability uncertain`.
+The new bytes may already be visible. Inspect the destination and current
+checkpoint before retrying. Revision staging failures precede publication.
+These checks cannot guarantee storage hardware behavior or crash recovery
+of newly created ancestor directories. Existing mode
 is preserved; a new store uses private temporary-file mode. A changed base returns
 2 without replacing it; reread and merge the other edit rather than forcing it.
 

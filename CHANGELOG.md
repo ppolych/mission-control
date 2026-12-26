@@ -2,6 +2,18 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.25
+
+- Bind controlled decisions to individual requests and keep checks-only approvals
+  from authorizing a fresh work attempt.
+- Verify parent snapshots at revision initialization and preserve strict history
+  across intermediate revisions.
+- Report uncertain durability after publication and distinguish staging failures.
+- Explain validation drift, unavailable observations and stale assessments.
+  Fingerprint executable candidates along the search path.
+- Record optional combined output digests, byte counts and tail truncation.
+- Use the transition hint for continuous work and compact handoff after interruption.
+
 ## 0.4.2.24
 
 - Add opt-in validation receipts for workspace content, checks, controller,

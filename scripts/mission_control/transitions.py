@@ -34,7 +34,11 @@ def preflight_init(contract, args, root):
         raise ValueError('workspace must be directory')
     validate_allowed_paths(contract, workspace)
     require_mission_outside_outputs(contract, workspace, root)
-    return workspace
+    lineage = None
+    if contract['schema_version'] == 3 and 'revision' in contract:
+        from .revisions import parent_snapshots
+        lineage = parent_snapshots(contract, root, workspace)
+    return workspace, lineage
 
 
 def init_mission(contract, state, args, root):
@@ -44,7 +48,7 @@ def init_mission(contract, state, args, root):
     from .store import read_bounded
     import json
     import os
-    workspace = preflight_init(contract, args, root)
+    workspace, lineage = preflight_init(contract, args, root)
     destination = root / 'contract.json'
     if os.path.lexists(destination):
         if destination.is_symlink():
@@ -65,9 +69,9 @@ def init_mission(contract, state, args, root):
         identity = installation_identity()
         state['controller'] = {'version': identity['version'], 'engine_fingerprint': identity['engine_fingerprint']}
     from .discipline import is_strict
-    if is_strict(contract):
+    if is_strict(contract) or lineage is not None:
         from .gate import begin_mission
-        begin_mission(contract, state, workspace, root)
+        begin_mission(contract, state, workspace, lineage)
 
 
 def step_transition(contract, state, args, path):

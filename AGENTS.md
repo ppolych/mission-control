@@ -57,7 +57,7 @@ Where the code lives in `scripts/mission_control/`:
 
 ## Project Structure & Module Organization
 
-Mission Control 0.4.2.24 is a Nestor orchestration skill with a Python core and Bash entrypoints.
+Mission Control 0.4.2.25 is a Nestor orchestration skill with a Python core and Bash entrypoints.
 
 - `VERSION` is the canonical release; keep skill metadata consistent. Contract schemas 2 and 3 are separate from the release version.
 - `SKILL.md` is the concise agent entrypoint; workflow details belong in `references/`.
@@ -176,7 +176,7 @@ Use imperative subjects; describe behavior, validation, and limitations. Exclude
 
 ## Operational Helpers
 
-Version is 0.4.2.24. Every committed change gets the next 0.4.2.x, by explicit author instruction. Keep VERSION, skill metadata
+Version is 0.4.2.25. Every committed change gets the next 0.4.2.x, by explicit author instruction. Keep VERSION, skill metadata
 and current documentation consistent. Keep metrics/handoff/search/impact read-only and all helpers dependency-free.
 Store publication and service observations may update only explicitly selected
 auxiliary files under persistent locks; they grant no lifecycle permissions. Search only
@@ -310,6 +310,18 @@ verification and refuses network, external or irreversible effects. Metadata rec
 only to declared writes and file evidence refs; watched inputs stay exact-hash because
 they bind approvals. `done_verified` keeps its timing for compatibility: expose a
 missing review through `goal_review_status` instead of moving the label.
+
+## Request Identity and Evidence Diagnostics
+
+New controlled requests bind an ID and revalidation mode. Repeated reads of the
+same pending request preserve the digest. A checks-only approval cannot start
+new work. Verify both parent snapshots and workspace before revision init.
+Handle failed directory sync after publication as uncertain durability. Inspect
+published state before retrying. Exact validation reports changed dimensions
+or unreadable observations. Optional output digests cover observed combined
+bytes, including discarded prefixes. Use the current transition hint during
+continuous work and compact handoff after interruption. Regressions live in
+tests/test_request_lineage.py, test_observation_boundaries.py and test_prompt_context.py.
 
 ## Independent Review and Counted Tests
 

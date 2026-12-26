@@ -23,7 +23,7 @@ watches and filesystem check paths are observed even if ignored. Use regular fil
 and declare relevant ignored inputs explicitly. Use `env` for additional non-secret
 variable names and `tools` for executable names used indirectly by a check.
 
-The controller measures the workspace before verification and after every successful
+The controller measures the workspace before verification and after each
 check. A changed identity stops the run and enters the normal failure path.
 Manual assessments bind to the identity at assessment time. If it changes before
 full verification, assess the changed work again before running checks.
@@ -32,7 +32,11 @@ workspace, file content, modes, Git HEAD and tree, controller release and engine
 executables and environment. Environment values and executable paths are hashed.
 The default environment includes PATH, locale, Python settings, Go and Rust flags,
 Node options and the verification timeout. Executable fingerprints use bytes and
-mode, without invoking an extra command. Include indirect tools and configuration
+mode, without invoking an extra command. For a program name, the controller
+includes executable candidates along PATH because a missing interpreter can
+cause execution to continue searching. More than 32 candidates refuse validation. Direct absolute script
+interpreters are included when visible in the first 256 bytes. Include indirect
+tools and configuration
 files that affect the outcome. The controller cannot discover every dependency.
 
 The observation is bounded to 50,000 paths, 16 MiB per file, 128 MiB of workspace
@@ -48,6 +52,22 @@ records the starting HEAD. After commit, the new HEAD can match the verified tre
 using raw blob identities and Git modes. It checks the existing range, scope,
 declared writes and goal review. Ignored inputs remain external to the commit.
 `gate` without a commit reports mission state only. The gate does not rerun tests.
+
+When exact validation is invalid, `coverage` lists the affected steps in
+`invalid_validation` and gives reasons in `validation_issues`. A changed
+binding names dimensions such as `content`, `tree`, `toolchain` or `controller`.
+An unreadable observation reports `unavailable`. These diagnostics omit values.
+A check that also failed retains its own exit status and error alongside
+`validation_issue`. Inspect the cause before revalidating. If the controller
+changed, follow the adoption rules before continuing.
+
+Set `validation.output_digest` to an array of distinct zero-based process check
+indices. Each selected result can record SHA-256 and the byte count of the
+combined stdout and stderr stream. `truncated` means the stream exceeded the
+512 KiB in-memory tail. The hash covers all observed bytes, including bytes
+outside that tail. A timeout can leave only partial output. If capture did not
+complete, the digest is null. Raw output is discarded. A digest identifies bytes
+and does not prove a test passed. Use this option only for non-sensitive output.
 
 ## Fast and full checks
 

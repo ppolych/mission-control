@@ -11,12 +11,19 @@ def _report(action, argv, note, root, step=None, requires_user=False):
             'advisory': True, 'retry_authorized': False}
 
 
-def _active_step(contract, state, root):
+def _active_step(contract, state, root, guidance_rows):
     from .guidance import step_guidance
     for step in contract['steps']:
         if state['steps'].get(step['id'], {}).get('status') != 'in_progress':
             continue
         identifier = step['id']
+        guidance = guidance_rows[identifier] if guidance_rows is not None else step_guidance(contract, state, step, True)
+        if guidance['suggested_action'] == 'inspect_approval':
+            return _report('inspect_approval', [], 'Approval is missing or stale. Inspect the work and request a current decision '
+                           'before continuing. Respect recovery and resume rules.', root, identifier, requires_user=True)
+        if guidance['suggested_action'] == 'inspect_validation':
+            return _report('inspect_validation', [], 'Inspect the workspace, tools and controller before reassessing or verifying.',
+                           root, identifier)
         from .test_first import test_first_advice
         advice = test_first_advice(contract, step, state['steps'][identifier], state.get('workspace'))
         if advice == 'red':
@@ -32,7 +39,6 @@ def _active_step(contract, state, root):
             return _report('test_first_note', ['test-first-note', '--step', identifier, '--reason', 'TEXT'],
                            'prove did not confirm the tests: ' + reason + '. Improve the tests and prove again, '
                            'or record why.', root, identifier)
-        guidance = step_guidance(contract, state, step, True)
         pending = guidance['missing_assessments'] + guidance['unverified_assessments']
         if pending:
             argv = ['assess', '--step', identifier, '--check', str(pending[0]), '--verdict', 'VERDICT', '--rationale', 'TEXT']
@@ -53,7 +59,8 @@ def _open_step(contract, state, root):
             digest = state['steps'][identifier]['approval_request']['digest']
             argv = ['approve', '--step', identifier, '--digest', digest, '--rationale', 'TEXT']
             return _report('wait_for_user_decision', argv,
-                           "Show the request and wait. Run approve or deny only with the user's explicit reply.",
+                           "Show the complete current request and wait. If missing, repeat start with the same mode. "
+                           "Run approve or deny only with the user's explicit reply.",
                            root, identifier, requires_user=True)
         if action == 'inspect_then_revalidate':
             return _report('revalidate', ['start', '--step', identifier, '--revalidate'],
@@ -94,7 +101,7 @@ def _stale_after_finish(contract, state, root):
     stale = stale_steps(contract, state)
     if stale:
         return _report('revalidate', ['start', '--step', stale[0], '--revalidate'],
-                       'A change after finish made this step stale: rerun its checks alone; this reopens the mission for a new '
+                       'Inspect coverage for changes, including controller identity, before rerunning this step alone; this reopens the mission for a new '
                        'finish and goal review.', root, stale[0])
     # A criterion can cite a file outside the mapped steps' outputs and watches.
     # Its review can become stale while every verification receipt stays current.
@@ -129,7 +136,7 @@ def _panel_step(contract, state, root):
                    + ' --content THAT_FILE. Panel needs: ' + needs + '.', root)
 
 
-def next_action(contract, state, root=None):
+def next_action(contract, state, root=None, guidance_rows=None):
     from .reports import goal_review_status
     stop = state.get('stop_reason')
     if stop == 'done_verified':
@@ -170,7 +177,7 @@ def next_action(contract, state, root=None):
             note += (' The repeated failure is the environment, not the code: ' + '; '.join(causes) + '. Say what the check '
                      'needs, such as a running service or a longer verify_timeout through revise.')
         return _report('inspect_stop_reason', [], note, root, requires_user=True)
-    found = _active_step(contract, state, root) or _open_step(contract, state, root)
+    found = _active_step(contract, state, root, guidance_rows) or _open_step(contract, state, root)
     if found:
         return found
     if all(state['steps'].get(step['id'], {}).get('status') == 'completed' for step in contract['steps']):
@@ -179,7 +186,7 @@ def next_action(contract, state, root=None):
             stale = stale_steps(contract, state)
             if stale:
                 return _report('revalidate', ['start', '--step', stale[0], '--revalidate'],
-                               'A later step changed its files: rerun its checks, then review its criteria again.', root, stale[0])
+                               'Inspect coverage for the stale evidence, rerun the checks, then review the criteria again.', root, stale[0])
         return _review_step(contract, state, root) or _report('finish', ['finish'], 'Finish checks current coverage.', root)
     return _report('ask_user', [], 'No step can run: inspect denials, budgets and dependencies, then report them.',
                    root, requires_user=True)

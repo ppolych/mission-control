@@ -1,6 +1,6 @@
 # Mission Control
 
-Current release: **0.4.2.24**. See `VERSION` (`python3 scripts/mission.py --version`). Release history is in [the changelog](CHANGELOG.md).
+Current release: **0.4.2.25**. See `VERSION` (`python3 scripts/mission.py --version`). Release history is in [the changelog](CHANGELOG.md).
 
 Author: Panos Polychronis — [ppolych@netcompany.com](mailto:ppolych@netcompany.com)
 
@@ -31,6 +31,10 @@ python3 "$SKILL/scripts/mission.py" validate --contract contract.json
 python3 "$SKILL/scripts/mission.py" init --contract contract.json --workspace "$PWD"
 python3 "$SKILL/scripts/mission.py" start --step example-001
 ```
+
+Use the latest `next (advisory)` on stderr during continuous work. After an
+interruption, restore the selected mission with `handoff --compact`. Inspect
+the full request, recovery report or evidence when the decision requires it.
 
 Perform the requested work, inspect the actual artifact and record the template's manual criterion:
 
@@ -96,7 +100,9 @@ After an explicit refusal, run `deny` with the same arguments instead (returns 1
 Details: [evidence and recovery](references/evidence-recovery.md).
 
 Optional schema-3 validation binds checks to observed content and tools, runs fast
-prerequisites first and reconciles expected test names. Strict panels can track
+prerequisites first and reconciles expected test names. `coverage` explains
+stale validation. Optional `output_digest` records process output fingerprints
+and byte counts. Strict panels can track
 findings through explicit decisions. Hosts can supply bounded provenance.
 See the [validation guide](references/validation-evidence.md) and
 [example step](templates/validation-step.json).

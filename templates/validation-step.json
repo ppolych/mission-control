@@ -12,6 +12,7 @@
     "reuse": [1, 2],
     "env": ["BUILD_MODE"],
     "tools": ["python3"],
+    "output_digest": [0],
     "census": {
       "0": {
         "expected": ["test_app.Examples.test_value"]

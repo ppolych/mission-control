@@ -26,7 +26,8 @@ def run_validation(step, state, entry, workspace, counted, schema3, fast_only, p
         elif isinstance(check, list):
             spec = (policy or {}).get('census', {}).get(str(index))
             result = run_check(check, quiet=True, cwd=workspace, timeout=step.get('verify_timeout'), index=index,
-                               grade=schema3, require_tests=check == counted, census=spec)
+                               grade=schema3, require_tests=check == counted, census=spec,
+                               output_digest=index in (policy or {}).get('output_digest', []))
         else:
             result = {'code': int(entry['manual'][str(index)]['verdict'] != 'pass'),
                       'command_exit_status': None, 'signal': None, 'error_type': None}
@@ -34,9 +35,14 @@ def run_validation(step, state, entry, workspace, counted, schema3, fast_only, p
             result = dict(result, check=index, identity=check, timestamp=now(), cwd=str(workspace), output_policy='discarded')
         if binding:
             result['tier'] = 'fast' if index in policy.get('fast', []) else 'full'
-            if not result['code'] and changed(binding, step, state):
-                result.update(code=1, error_type='validation_identity_changed')
-                print('FAIL: validation identity changed during check ' + str(index))
+            problem = changed(binding, step, state)
+            if problem:
+                reason = problem['reason']
+                result['validation_issue'] = problem
+                if not result['code']:
+                    result.update(code=1, error_type='validation_identity_' + reason)
+                detail = ' (' + ', '.join(problem['fields']) + ')' if problem['fields'] else ''
+                print('FAIL: validation identity ' + reason + ' during check ' + str(index) + detail)
         results.append(result)
         if result['code']:
             break
@@ -47,8 +53,10 @@ def run_validation(step, state, entry, workspace, counted, schema3, fast_only, p
 
 
 def changed(binding, step, state):
-    from .validation_identity import snapshot
+    from .validation_identity import ControllerChanged, difference, snapshot
     try:
-        return snapshot(step, state) != binding
+        return difference(binding, snapshot(step, state))
+    except ControllerChanged:
+        return {'reason': 'changed', 'fields': ['controller']}
     except (OSError, ValueError, RuntimeError):
-        return True
+        return {'reason': 'unavailable', 'fields': []}

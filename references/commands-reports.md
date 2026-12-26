@@ -55,11 +55,19 @@ Prefix resolution is reused only within one allowed-path validation call. Each l
 
 ## Next action
 
-`status`, `handoff`, `handoff --compact` and `diagnose` report `next_action`, derived from the checkpoint alone without reading workspace files. Successful transitions print the same command as `next (advisory): ...` on stderr, as does `start` when it refuses or waits; stdout is unchanged.
+`status`, `handoff`, `handoff --compact` and `diagnose` report `next_action`, derived from the checkpoint and relevant current observations. Successful transitions print the same command as `next (advisory): ...` on stderr, as does `start` when it refuses or waits; stdout is unchanged.
+
+In a continuous session use the latest transition result and hint. After an
+interruption or a missing hint, inspect `handoff --compact` for the pinned
+mission. Inspect `status` for detailed findings, `coverage` for stale evidence
+and `recovery` for uncertain work. A compact handoff gives only the count
+of pending approvals. Retrieve the full request before asking for a decision.
+Repeat `start` with the original mode, including `--revalidate` when applicable,
+to refresh an outstanding request against the current watched inputs.
 
 | Field | Meaning |
 | --- | --- |
-| `action` | `start`, `revalidate`, `assess`, `verify`, `inspect_recovery`, `wait_for_user_decision`, `criterion_review`, `finish`, `goal_review`, `report_outcome`, `inspect_stop_reason` or `ask_user` |
+| `action` | `start`, `revalidate`, `assess`, `verify`, `inspect_recovery`, `inspect_approval`, `inspect_validation`, `wait_for_user_decision`, `criterion_review`, `finish`, `goal_review`, `report_outcome`, `inspect_stop_reason` or `ask_user` |
 | `step` | Step concerned, or null |
 | `argv` | Arguments after `mission.py`, empty when no command applies. Uppercase words are placeholders |
 | `note` | What to do before running it |

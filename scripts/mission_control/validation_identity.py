@@ -13,13 +13,23 @@ PROGRAMS = {'exec': 'bash', 'test': 'test', 'grep': 'grep', 'not_grep': 'grep'}
 MAX_TOOL_BYTES = 256 * 1024 * 1024
 
 
+class ControllerChanged(ValueError):
+    """The installed version or engine differs from the acknowledged controller."""
+
+
 def executable(root, name):
-    """Fingerprint the selected executable without running a version probe."""
-    import shutil
-    search = os.pathsep.join(str(Path(root) / item) for item in os.get_exec_path())
-    path = shutil.which(name, path=search) if '/' not in name else str(Path(root) / name)
-    if not path or not os.access(path, os.X_OK):
-        return None
+    """Popen can continue searching PATH after a missing script interpreter."""
+    paths = [Path(root) / name] if '/' in name else [Path(root) / item / name for item in os.get_exec_path()]
+    candidates = list(dict.fromkeys(path for path in paths if os.access(path, os.X_OK) and not path.is_dir()))
+    if len(candidates) > 32:
+        raise ValueError('too many executable candidates for validation: ' + name)
+    identities = [executable_identity(path) for path in candidates]
+    if len(identities) == 1:
+        return identities[0]
+    return identities or None
+
+
+def executable_identity(path, *, include_interpreter=True):
     target = Path(path).resolve(strict=True)
     fd = os.open(target, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
     with os.fdopen(fd, 'rb') as stream:
@@ -28,7 +38,12 @@ def executable(root, name):
             raise ValueError('validation executable is not a bounded regular file')
         identity = hashlib.sha256()
         size = 0
+        interpreter = None
         while chunk := stream.read(65536):
+            if not size and include_interpreter and chunk.startswith(b'#!'):
+                words = chunk[2:256].split(b'\n', 1)[0].split()
+                if words and words[0].startswith(b'/') and b'\0' not in words[0]:
+                    interpreter = Path(os.fsdecode(words[0]))
             size += len(chunk)
             if size > before.st_size:
                 raise ValueError('validation executable grew during observation')
@@ -36,7 +51,11 @@ def executable(root, name):
         after = os.fstat(fd)
         if (size != before.st_size or before.st_mtime_ns != after.st_mtime_ns or before.st_ctime_ns != after.st_ctime_ns):
             raise ValueError('validation executable changed during observation')
-    return [str(target), identity.hexdigest(), stat.S_IMODE(before.st_mode)]
+    result = [str(target), identity.hexdigest(), stat.S_IMODE(before.st_mode)]
+    if interpreter is not None:
+        available = os.access(interpreter, os.X_OK) and not interpreter.is_dir()
+        result.append(executable_identity(interpreter, include_interpreter=False) if available else None)
+    return result
 
 
 def toolchain(root, step):
@@ -65,7 +84,7 @@ def snapshot(step, state):
     from .fsio import read_bounded
     version = read_bounded(Path(__file__).resolve().parents[2] / 'VERSION', 128)[0].decode('utf-8').strip()
     if controller != state.get('controller') or version != controller['version']:
-        raise ValueError('controller identity changed; adopt the installed controller before revalidation')
+        raise ControllerChanged('controller identity changed; adopt the installed controller before revalidation')
     env = set(DEFAULT_ENV) | set(step['validation'].get('env', []))
     environment = digest([sys.version, sys.platform, os.uname().machine, {name: os.environ.get(name) for name in sorted(env)}])
     return dict(measure(root, state.get('validation_mission'), step), workspace=root, controller=controller,
@@ -77,26 +96,36 @@ def receipt(binding, tier, evidence):
     return dict(binding, tier=tier, evidence=digest(evidence))
 
 
-def current(step, state, entry):
-    """Before a commit the HEAD may be the base. Afterwards only the same content can qualify."""
+def difference(expected, actual):
+    """Report only fixed identity dimensions, never their values."""
+    fields = sorted(name for name, value in actual.items() if expected.get(name) != value)
+    return {'reason': 'changed', 'fields': fields} if fields else None
+
+
+def issue(step, state, entry):
+    """Allow a post-commit HEAD change only when the committed tree matches."""
     recorded = entry.get('validation_receipt')
-    if not recorded or recorded.get('tier') != 'full':
-        return False
+    if not isinstance(recorded, dict) or recorded.get('tier') != 'full':
+        return {'reason': 'missing_full_receipt', 'fields': []}
     evidence = entry.get('evidence', [])
     if (len(evidence) != len(step['verify']) or any(e.get('code') != 0 for e in evidence)
             or {e.get('check') for e in evidence} != set(range(len(step['verify'])))):
-        return False
+        return {'reason': 'incomplete_evidence', 'fields': []}
     try:
         binding = snapshot(step, state)
-        if recorded.get('head') != binding['head']:
+        if recorded.get('head') != binding['head'] and binding['head']:
             from .git_read import repository_prefix
             from .workspace_identity import commit_tree
-            if not binding['head'] or commit_tree(state['workspace'], binding['head'], repository_prefix(state['workspace'])) != binding['tree']:
-                return False
-            binding['head'] = recorded.get('head')
-        return recorded == receipt(binding, 'full', evidence)
+            if commit_tree(state['workspace'], binding['head'], repository_prefix(state['workspace'])) == binding['tree']:
+                binding['head'] = recorded.get('head')
+        expected = receipt(binding, 'full', evidence)
+        if recorded == expected:
+            return None
+        return difference(recorded, expected) or {'reason': 'invalid_receipt', 'fields': []}
+    except ControllerChanged:
+        return {'reason': 'changed', 'fields': ['controller']}
     except (OSError, ValueError, RuntimeError):
-        return False
+        return {'reason': 'unavailable', 'fields': []}
 
 
 def reusable(step, entry, binding, index):

@@ -44,6 +44,7 @@ def validate_approval_state(state, contract):
     ids = {step['id'] for step in contract['steps']}
     def valid_record(record):
         return (isinstance(record, dict) and valid_digest(record.get('digest'))
+                and valid_request_id(record)
                 and all(isinstance(record.get(key), str) and record[key].strip()
                         for key in ('timestamp', 'rationale')))
     for identifier, record in approved.items():
@@ -67,23 +68,35 @@ def validate_approval_state(state, contract):
                     or not Path(request['workspace']).is_absolute()
                     or (contract['schema_version'] == 3 and step.get('watch') and
                         (not isinstance(request.get('inputs'), dict) or set(request['inputs']) != set(step['watch'])))
-                    or request.get('digest') != approval_digest(contract, step, request['workspace'], request.get('inputs'))):
+                    or not valid_request_id(request)
+                    or request.get('digest') != approval_digest(contract, step, request['workspace'], request.get('inputs'), request)):
                 raise ValueError('invalid pending approval request')
 
 
-def approval_digest(contract, step, workspace, inputs=None):
+def valid_request_id(record):
+    # Older checkpoints predate per-request identities.
+    if 'revalidate' in record and type(record['revalidate']) is not bool:
+        return False
+    return 'request_id' not in record or (valid_digest(record['request_id']) and 'revalidate' in record)
+
+
+def approval_digest(contract, step, workspace, inputs=None, request=None):
     from .observations import watched_inputs
     # Bind the entire frozen contract (including mode, constraints, commands,
     # risks and verify criteria) AND the pinned workspace, not just a step ID.
     payload = {'contract': contract, 'step_id': step['id'], 'workspace': workspace}
+    if request and 'request_id' in request:
+        payload.update(request_id=request['request_id'], revalidate=request['revalidate'])
     if contract['schema_version'] == 3 and step.get('watch'):
         payload['inputs'] = watched_inputs(contract, step, workspace) if inputs is None else inputs
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
-def has_approval(contract, step, state):
+def has_approval(contract, step, state, *, revalidate=False):
     record = state.get('approved_steps', {}).get(step['id'], {})
-    return record.get('digest') == approval_digest(contract, step, state.get('workspace'))
+    if record.get('revalidate') and not revalidate:
+        return False
+    return record.get('digest') == approval_digest(contract, step, state.get('workspace'), request=record)
 
 
 def validate_approval_workspace(state):
@@ -100,14 +113,20 @@ def validate_approval_workspace(state):
 
 
 def request_approval(contract, step, state, revalidate):
+    from secrets import token_hex
     from .observations import readable_observations, watched_inputs
     inputs = watched_inputs(contract, step, state['workspace'])
     readable_observations(inputs)
-    request = {'status': 'awaiting_approval', 'step': step,
-               'workspace': state['workspace'], 'revalidate': revalidate,
-               'digest': approval_digest(contract, step, state['workspace'], inputs)}
-    if inputs:request['inputs'] = inputs
     entry = state['steps'].setdefault(step['id'], {})
+    pending = entry.get('approval_request', {})
+    if (entry.get('status') == 'awaiting_approval' and pending['revalidate'] == revalidate
+            and pending['workspace'] == state['workspace'] and pending.get('inputs', {}) == inputs):
+        return pending
+    request = {'status': 'awaiting_approval', 'step': step, 'request_id': token_hex(32),
+               'workspace': state['workspace'], 'revalidate': revalidate}
+    request['digest'] = approval_digest(contract, step, state['workspace'], inputs, request)
+    if inputs:
+        request['inputs'] = inputs
     entry.setdefault('attempts', 0)
     entry['status'] = 'awaiting_approval'
     entry['approval_request'] = request
@@ -119,7 +138,7 @@ def record_decision(contract, step, state, verdict, supplied_digest, rationale, 
     entry = state['steps'].get(step['id'], {})
     request = entry.get('approval_request', {})
     expected = approval_digest(contract, step, state.get('workspace'),
-                               request.get('inputs') if verdict == 'deny' else None)
+                               request.get('inputs') if verdict == 'deny' else None, request)
     if (not requires_approval(contract, step) or entry.get('status') != 'awaiting_approval'
             or request.get('digest') != expected or supplied_digest != expected
             or request.get('step') != step or request.get('workspace') != state.get('workspace')):
@@ -129,7 +148,11 @@ def record_decision(contract, step, state, verdict, supplied_digest, rationale, 
     if verdict == 'approve':
         validate_approval_workspace(state)
     record = {'digest': expected, 'timestamp': timestamp, 'rationale': rationale}
-    if request.get('inputs'):record['inputs'] = request['inputs']
+    record['revalidate'] = request['revalidate']
+    if 'request_id' in request:
+        record['request_id'] = request['request_id']
+    if request.get('inputs'):
+        record['inputs'] = request['inputs']
     entry.pop('approval_request', None)
     if verdict == 'approve':
         state.setdefault('approved_steps', {})[step['id']] = record

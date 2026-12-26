@@ -2,14 +2,14 @@
 name: mission-control
 description: Orchestrate goals with durable mission state, evidence-based verification, bounded recovery, and explicit outcomes. Use for substantial multi-step, controlled, autonomous, or multi-session work, and whenever the user asks for this skill by name, however small or urgent. Otherwise exclude simple edits and quick questions.
 metadata:
-  version: "0.4.2.24"
+  version: "0.4.2.25"
   author: "Panos Polychronis"
   email: "ppolych@netcompany.com"
 ---
 
 # Mission Control
 
-Version 0.4.2.24. Requires Python 3.11+, Bash, and Unix locking on Linux, WSL2,
+Version 0.4.2.25. Requires Python 3.11+, Bash, and Unix locking on Linux, WSL2,
 or macOS. For WSL paths and setup, read [WSL guidance](references/wsl.md).
 Preserve the user's scope, existing authorization, and host permissions.
 
@@ -61,10 +61,9 @@ Exit codes: 0 success; 1 refusal, check failure or exhausted work; 2 invalid inp
 or transition; 3 waiting for a controlled-step decision. Failed checks report their
 index and exit status, not their output; rerun the check yourself to diagnose it.
 
-After each transition the controller prints `next (advisory): COMMAND` on stderr, and
-`status`, `handoff` and `diagnose` report `next_action`; uppercase words are
-placeholders. It is guidance from recorded state: it grants no permission and never
-replaces inspecting the actual work or a user's decision.
+Use the latest hint in a continuous session (`next (advisory)` on stderr).
+Read `handoff --compact` after interruption or a missing hint. Inspect detailed
+evidence for decisions. Hints grant no permission. Uppercase words are placeholders.
 
 ## Paths
 
@@ -110,7 +109,7 @@ run `python3 "$M" gate --commit SHA`, and push only on exit 0.
 
 ## Larger missions
 
-For anything beyond one small change, read the [mission guide](references/mission-guide.md) first. Inspect the workspace, then self-answer [the draft template](templates/draft-contract.md) and present a COMPLETE contract from [the template](templates/contract.json), read again just before drafting; ask only for genuinely consequential gaps. Run `validate`, then `init`. Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate destination. Existing schema-2 missions stay compatible. A strict mission stops before a push: after `finish` and a passing `goal-review` commit, run `gate --commit SHA` and push only if it exits 0; never remove a needed file to make `gate` pass — report what it refused instead.
+For larger work, read the [mission guide](references/mission-guide.md) first. Inspect the workspace, then self-answer [the draft template](templates/draft-contract.md) and present a COMPLETE contract from [the template](templates/contract.json), read again just before drafting; ask only about consequential gaps. Run `validate`, then `init`. Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate destination. Existing schema-2 missions stay compatible. A strict mission stops before a push: after `finish` and a passing `goal-review` commit, run `gate --commit SHA` and push only if it exits 0; never remove a needed file to make `gate` pass — report what it refused instead.
 
 ## Rules while running
 
@@ -131,14 +130,14 @@ approval; an empty, dismissed, cancelled or ambiguous reply is not approval. If 
 cannot tell whether the user is present, ask and wait. After approval, rerun `start`;
 approval does not itself start work. Full procedure: [agent workflow](references/agentic-workflow.md).
 
-Approvals bind to the contract and workspace digest. Denied steps stay blocked without automatic retry, including after resume.
+Approvals bind to the request, contract and workspace. Denied steps stay blocked without automatic retry, including after resume.
 `resume` from `human_abort` requires `--rationale` and the user's explicit request.
 
 Checks must be safe to rerun; manual judgments cannot override them. Each has a 60-second limit (`VERIFY_TIMEOUT`, or step
 `verify_timeout`), and two timeouts stop the mission as `no_progress`. Respect budgets and never reset counters. Never replay
 uncertain side effects: use `recovery`, inspect files and external outcomes, then `recover`. `partial` or `unknown` stays blocked,
 and `not_applied` must not be recorded for work that happened; for reversible local work that failed verification, use `applied_incorrect`. Only supported, current criteria allow schema-3 `finish`.
-When `finish` names a stale step, a later step changed its files: run `start --step ID --revalidate` on that step,
+When `finish` names a stale step, inspect `coverage` and run `start --step ID --revalidate` on that step,
 assess its manual checks again, `verify`, and review its criteria again. Never narrow `writes`, start a new mission or
 copy earlier verdicts to get around it. After `finish`, the same command reopens the mission for that step alone;
 never `resume` for this, since it reopens every step. Mission setup is not a step; new work after `finish` needs a

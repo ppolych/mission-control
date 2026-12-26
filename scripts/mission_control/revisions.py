@@ -48,6 +48,39 @@ def publish_revision(root, contract, state, args):
     print(json.dumps({'destination': str(Path(args.destination).absolute()), 'revision': proposed['revision']}, indent=2))
 
 
+def parent_snapshots(contract, root, workspace):
+    """Use only the two frozen snapshots named by this revision."""
+    from .fsio import open_directory_chain, read_bounded
+    from .publication import digest
+    from .settings import MAX_STATE_BYTES
+    import os
+
+    revision = contract['revision']
+    snapshots = []
+    try:
+        directory = open_directory_chain(root, ('lineage',))
+        try:
+            for filename, key in (('parent-contract.json', 'parent_contract_hash'),
+                                  ('parent-progress.json', 'parent_checkpoint_hash')):
+                data = read_bounded(filename, MAX_STATE_BYTES, dir_fd=directory)[0]
+                value = json.loads(data.decode('utf-8-sig'))
+                if not isinstance(value, dict) or digest(value) != revision[key]:
+                    raise ValueError('snapshot digest mismatch: ' + filename)
+                snapshots.append(value)
+        finally:
+            os.close(directory)
+    except (OSError, ValueError, RecursionError) as error:
+        raise ValueError('invalid revision lineage: ' + str(error)) from error
+    parent_contract, parent = snapshots
+    if parent.get('contract_hash') != revision['parent_contract_hash']:
+        raise ValueError('revision lineage checkpoint belongs to a different contract')
+    if parent_contract.get('discipline') == 'strict' and not parent.get('mission_base'):
+        raise ValueError('invalid revision lineage: strict parent lacks a mission base')
+    if parent.get('workspace') != str(workspace):
+        raise ValueError('revision workspace must match the pinned parent workspace')
+    return parent_contract, parent
+
+
 def validate_advanced_state(state, contract):
     from .approvals import valid_digest
     from .contract import text_list

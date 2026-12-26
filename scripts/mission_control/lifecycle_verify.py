@@ -10,7 +10,7 @@ def assess_step(contract, state, step, entry, args):
         raise ValueError('assessment needs active step, check index, verdict and rationale')
     if args.check < 0 or args.check >= len(step['verify']) or not isinstance(step['verify'][args.check], dict):
         raise ValueError('not a manual check')
-    if requires_approval(contract, step) and not has_approval(contract, step, state):
+    if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=entry.get('revalidating', False)):
         raise ValueError('step approval missing or stale; resume and request approval again')
     if contract['schema_version'] == 3 or requires_approval(contract, step):
         validate_approval_workspace(state)
@@ -37,7 +37,7 @@ def verify_step(contract, state, step, entry, args=None, path=None):
             from .lifecycle_start import recovery_needed
             raise ValueError(recovery_needed(step))
         raise ValueError('start step first: start --step ' + step['id'])
-    if requires_approval(contract, step) and not has_approval(contract, step, state):
+    if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=entry.get('revalidating', False)):
         raise ValueError('step approval missing or stale; resume and request approval again')
     if schema3 or requires_approval(contract, step):
         validate_approval_workspace(state)
@@ -63,7 +63,7 @@ def verify_step(contract, state, step, entry, args=None, path=None):
         print_similar_paths(results, state)
     if schema3 and not failed:
         validate_approval_workspace(state)
-        if requires_approval(contract, step) and not has_approval(contract, step, state):
+        if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=entry.get('revalidating', False)):
             raise ValueError('approval inputs changed during verification; inspect and obtain current approval before revalidation')
         receipt = verification_artifacts(step, state['workspace'])
         readable_observations(receipt)

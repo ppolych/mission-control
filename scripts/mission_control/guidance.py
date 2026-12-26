@@ -30,7 +30,7 @@ def step_guidance(contract, state, step, active_step_present=None):
     elif status == 'awaiting_approval':
         action = 'wait_for_approval'
     elif status == 'in_progress':
-        action = 'assess' if missing or unresolved else 'verify'
+        action = active_action(contract, state, step, entry, missing, unresolved)
     elif status == 'completed':
         action = 'inspect_goal_coverage'
     elif dependencies:
@@ -46,6 +46,21 @@ def step_guidance(contract, state, step, active_step_present=None):
         action = 'inspect_budget'
     else:
         action = 'inspect_then_start'
-    return {'missing_assessments': missing, 'unverified_assessments': sorted(unresolved),
+    return {'missing_assessments': missing, 'unverified_assessments': sorted(set(unresolved)),
             'blocked_dependencies': dependencies, 'suggested_action': action,
             'retry_authorized': False}
+
+def active_action(contract, state, step, entry, missing, unresolved):
+    from .approvals import has_approval, requires_approval
+    if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=entry.get('revalidating', False)):
+        return 'inspect_approval'
+    if 'validation' in step and entry.get('manual'):
+        from .publication import digest
+        from .validation_identity import snapshot
+        try:
+            binding = digest(snapshot(step, state))
+        except (OSError, ValueError, RuntimeError):
+            return 'inspect_validation'
+        unresolved.extend(int(index) for index, assessment in entry['manual'].items()
+                          if index.isdecimal() and assessment.get('validation_digest') != binding)
+    return 'assess' if missing or unresolved else 'verify'

@@ -65,7 +65,7 @@ def start_step(contract, state, step, entry, args, path):
         return 1
     if schema3 or requires_approval(contract, step):
         validate_approval_workspace(state)
-    if requires_approval(contract, step) and not has_approval(contract, step, state):
+    if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=args.revalidate):
         request = request_approval(contract, step, state, args.revalidate)
         state['last_update'] = now()
         commit_state(path, state, contract, args)

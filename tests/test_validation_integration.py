@@ -36,11 +36,29 @@ class Integration(V3Fixture):
         (self.root / 'ready').write_text('changed')
         checkpoint = self.mission / 'state/progress.json'
         before = checkpoint.read_bytes()
+        for command in (('status',), ('handoff', '--compact')):
+            report = json.loads(self.call(*command).stdout)
+            self.assertEqual(report['next_action']['action'], 'assess')
         refused = self.call('verify', '--step', 'one')
         self.assertEqual(refused.returncode, 2)
         self.assertEqual(checkpoint.read_bytes(), before)
         self.assertEqual(self.call(*assessment).returncode, 0)
         self.assertEqual(self.call('verify', '--step', 'one').returncode, 0)
+
+    def test_stale_approval_takes_priority_over_stale_assessment(self):
+        self.data['mode'] = 'controlled'
+        self.step.update(risk='high', watch=['ready'])
+        self.init()
+        self.assertEqual(self.decide('approve').returncode, 0)
+        self.assertEqual(self.call('start', '--step', 'one').returncode, 0)
+        self.assertEqual(self.call('assess', '--step', 'one', '--check', '2', '--verdict', 'pass',
+                                   '--rationale', 'Reviewed').returncode, 0)
+        (self.root / 'ready').write_text('new')
+        for command in (('status',), ('handoff', '--compact')):
+            hint = json.loads(self.call(*command).stdout)['next_action']
+            self.assertEqual(hint['action'], 'inspect_approval')
+            self.assertTrue(hint['requires_user'])
+            self.assertEqual(hint['argv'], [])
 
     def test_watch_drift_after_fast_cannot_use_an_old_approval(self):
         self.data['mode'] = 'controlled'

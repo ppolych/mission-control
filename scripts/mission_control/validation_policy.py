@@ -3,7 +3,7 @@ import re
 
 from .contract import text_list
 
-POLICY_KEYS = {'fast', 'reuse', 'census', 'env', 'tools'}
+POLICY_KEYS = {'fast', 'reuse', 'census', 'env', 'tools', 'output_digest'}
 SECRET_NAME = re.compile(r'pass|secret|token|key|auth|cookie|credential|private', re.I)
 
 
@@ -19,8 +19,12 @@ def validate_policy(step):
     from .census import validate_census
     policy = step['validation']
     if not isinstance(policy, dict) or set(policy) - POLICY_KEYS:
-        raise ValueError('validation accepts fast, reuse, census, env and tools')
+        raise ValueError('validation accepts fast, reuse, census, env, tools and output_digest')
     fast, reuse = indices(step, 'fast'), indices(step, 'reuse')
+    for index in indices(step, 'output_digest'):
+        check = step['verify'][index]
+        if not isinstance(check, list) or check[0] in ('file', 'not_file'):
+            raise ValueError('validation.output_digest requires process checks')
     for index in fast:
         check = step['verify'][index]
         if not isinstance(check, list):

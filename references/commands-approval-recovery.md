@@ -48,7 +48,11 @@ criteria are disclosed separately in the step's existing `verify` array.
    first. If the controlled step lacks matching approval, it stores
    `steps[ID].status: awaiting_approval`, emits a JSON request and returns **3**.
    The request contains the full step, pinned workspace, revalidation flag and
-   digest. It runs nothing and spends no execution attempt or mission iteration.
+   digest. New requests also carry a unique `request_id`. The digest binds that
+   identity and the revalidation flag. Repeating the same pending request keeps
+   its digest. Changed inputs or a new request after resume require a new decision.
+   Older pending requests and decisions retain their original digest format.
+   Waiting spends no execution attempt or mission iteration.
 2. Show the exact description/scope, work argv, verification argv/manual criteria,
    workspace and digest to the user. Wait for an explicit decision. Silence,
    elapsed time, a previous mission-level authorization, or the digest itself
@@ -94,7 +98,9 @@ exhausting unrelated budgets. Explicit stops, no-progress and iteration limits
 retain their existing precedence. Resume preserves approvals and denials but
 discards an unapproved waiting request, which must be presented again on start.
 
-On revalidation, approval still applies to the step's identity, but only the
+A current work approval also covers checks-only revalidation. A new approval
+issued for revalidation alone cannot authorize a later work attempt. On
+revalidation, only the
 existing safe acceptance checks may run: do not repeat the declared work commands
 or external effects. If more commands become necessary during work, stop and
 present a new mission revision before executing them. The helper cannot enforce

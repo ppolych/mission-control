@@ -32,6 +32,14 @@ class Census(V3Fixture):
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         return self.state()['steps']['one']['evidence'][0]['census']
 
+    def test_truncated_digest_capture_cannot_certify_a_complete_census(self):
+        self.step['validation']['output_digest'] = [0]
+        census = self.run_suite("print('x' * 600000)\n" + TESTS, 1)
+        self.assertFalse(census['satisfied'])
+        self.assertFalse(census['complete'])
+        result = self.state()['steps']['one']['evidence'][0]
+        self.assertTrue(result['output_digest']['truncated'])
+
     def test_missing_required_test_despite_same_count(self):
         census = self.run_suite(TESTS.replace('test_two', 'test_other'), 1)
         self.assertEqual(census['missing'], [SECOND])
