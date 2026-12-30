@@ -38,6 +38,7 @@ a new CLI command, approval gate, or part of the frozen JSON schema.
 ## 5. Which checks can safely rerun?
 
 - Exact argv checks, manual rubrics, and evidence locations per step:
+- Cited files that must remain present through review and final evaluation:
 - Watched input paths, declared read/write effects, network/external effects:
 - Inspect/safe retry policy and evidence needed to reconcile interrupted effects:
 - Why checks are safe to repeat without external side effects:

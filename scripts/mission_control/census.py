@@ -48,16 +48,17 @@ def validate_census(check, spec):
 
 def go_events(output):
     """Use terminal JSON actions for individual tests, never package summaries or Output strings."""
+    from .publication import unique_fields
     outcomes, running, packages, closed = [], set(), set(), set()
     for line in output.splitlines():
         try:
-            event = json.loads(line)
+            event = json.loads(line, object_pairs_hook=unique_fields)
         except (ValueError, RecursionError):
             return outcomes, False
         if not isinstance(event, dict) or not isinstance(event.get('Package'), str):
             return outcomes, False
         package, action = event['Package'], event.get('Action')
-        if not package or package in closed:
+        if not package or package in closed or action == 'build-fail':
             return outcomes, False
         packages.add(package)
         if 'Test' not in event:

@@ -131,6 +131,11 @@ def handoff_report(contract, state, root):
             steps[step['id']]['discipline_outcome']=entry['discipline_outcome']
         if 'scope_check' in entry:
             steps[step['id']]['scope_check']=entry['scope_check']
+    coverage = None
+    if contract.get('schema_version') == 3:
+        from .coverage import coverage_report
+        complete = all(row['status'] == 'completed' for row in steps.values())
+        coverage = coverage_report(contract, state, include_stale=complete or state.get('stop_reason') == 'done_verified')
     report={'installation': installation_identity(), 'mission_directory': str(root.resolve()),
             'goal':contract['mission'],'constraints':contract.get('constraints',[]),
             'workspace':state.get('workspace'),'contract_hash':state['contract_hash'],
@@ -140,7 +145,7 @@ def handoff_report(contract, state, root):
             'journal_head':(state.get('journal') or [{}])[-1].get('hash'),
             'active_steps':[key for key,value in steps.items() if value['status']=='in_progress'],
             'steps':steps,'stop_reason':state.get('stop_reason'),'goal_review_status':goal_review_status(state),
-            'next_action':next_action(contract, state, root, guidance_rows=steps),
+            'next_action':next_action(contract, state, root, guidance_rows=steps, coverage=coverage),
             'pending_approvals':{key:entry['approval_request'] for key,entry in state['steps'].items() if entry.get('status')=='awaiting_approval'},
             'approved_digests':{key:record['digest'] for key,record in state.get('approved_steps',{}).items()},
             'evidence_refs':{key:[{'check':e.get('check'),'code':e.get('code')} for e in entry.get('evidence',[])] for key,entry in state['steps'].items()},
@@ -149,6 +154,6 @@ def handoff_report(contract, state, root):
     if is_strict(contract):
         from .scope_check import scope_report
         report['scope']=scope_report(contract, state)
-    report['completion_summary'] = completion_summary(contract, state, scope=report.get('scope'))
+    report['completion_summary'] = completion_summary(contract, state, coverage=coverage, scope=report.get('scope'))
     return report
 

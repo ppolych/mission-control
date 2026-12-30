@@ -125,6 +125,19 @@ class RunnerOutput(unittest.TestCase):
         self.assertFalse(reconcile(command, output.rsplit('\n', 1)[0], expected)['satisfied'])
         self.assertFalse(reconcile(command, output, {'expected': ['m::TestTwo']})['satisfied'])
 
+    def test_go_conflicting_json_fields_and_failed_build_cannot_certify(self):
+        from mission_control.census import reconcile
+        command = ['exit0', 'go', 'test', '-json', '.']
+        required = {'expected': ['m::TestOne']}
+        prefix = '{"Action":"run","Package":"m","Test":"TestOne"}\n'
+        suffix = '\n{"Action":"pass","Package":"m"}'
+        for line in ('{"Action":"fail","Action":"pass","Package":"m","Test":"TestOne"}',
+                     '{"Action":"build-fail","Package":"m"}\n{"Action":"pass","Package":"m","Test":"TestOne"}'):
+            with self.subTest(line=line):
+                result = reconcile(command, prefix + line + suffix, required)
+                self.assertFalse(result['complete'])
+                self.assertFalse(result['satisfied'])
+
     def test_truncation_or_forged_aggregate_never_satisfies_census(self):
         from mission_control.census import reconcile
         command = ['exit0', 'python3', '-m', 'unittest', '-v']

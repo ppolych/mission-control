@@ -16,7 +16,7 @@
 - [Agent-usability review at unchanged 0.3.3](#agent-usability-review-at-unchanged-033)
 - [Performance measurement](#performance-measurement)
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
-are appended below; current release is **0.4.2.25**.
+are appended below; current release is **0.4.2.26**.
 Test counts are the number `unittest` reports (`Ran N tests`), which equals
 `unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
 `def test_` is lower, because test classes inherit test methods from shared fixtures.
@@ -345,7 +345,6 @@ Date: 2026-12-21, Linux 6.18.64.2-microsoft-standard-WSL2, Python 3.14.4. This r
 The §9.3 experimental targets (for example, a percentage reduction in loaded context) were not re-measured against a live agent run; the baseline above is the measurement point, and no autonomy or token-consumption claim is made from these documentation changes. No Nestor session has run on 0.4.2.20.
 
 ## Release 0.4.2.21 verification
-
 On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both
 743-test runs, including the symlinked temporary directory. The regular and
 optimized CLI behavioral baseline, template validation, Bash syntax, ShellCheck,
@@ -358,7 +357,6 @@ No comparative Nestor sessions were executed. Real quality, completion, and
 orchestration comparisons are pending.
 
 ## Release 0.4.2.22 verification
-
 On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both
 749-test runs, including the symlinked temporary directory. The regular and
 optimized CLI behavioral baseline, template validation, Bash syntax, ShellCheck,
@@ -369,7 +367,6 @@ from a changed cited file through checks-only revalidation without an extra
 execution attempt.
 
 ## Release 0.4.2.23 verification
-
 On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both
 755-test runs, including the symlinked temporary directory. The regular and
 optimized CLI behavioral baseline, template validation, Bash syntax, ShellCheck,
@@ -380,7 +377,6 @@ Go 1.26.8 runs confirmed that verification rejects a package-only success when
 TestMain exits before running tests and counts a single JSON test result once.
 
 ## Release 0.4.2.24 verification
-
 On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both
 809-test runs, including the symlinked temporary directory. The regular and
 optimized CLI behavioral baselines each passed 6 of 6 probes. Template
@@ -398,3 +394,7 @@ savings were measured.
 ## Release 0.4.2.25 verification
 WSL2 Linux 6.18.64.2, Python 3.14.4. `evals/check_all.sh` passed 838 tests in 486.487 s and 838 with symlinked TMPDIR in 428.378 s. Both behavioral baselines passed 6/6. Template validation, Bash syntax, ShellCheck, the 224-entry manifest and extracted-install smoke checks passed. `python3 evals/mutation_check.py --jobs 12` caught 139/139 mutants, with three equivalent changes listed separately.
 The first mutation run caught 138/139. A new regression for incomplete steps without artifacts caught the remaining mutant before the full rerun. Two independent reviews and two further bug hunts covered approval scope and replay, lineage, sync failures, validation drift, output capture and continuation. In a disposable ten-step CLI run, all 31 hints matched the corresponding status commands. Hint stderr totaled 4,445 bytes and status stdout 564,838 bytes. No model usage or agent quality was measured.
+
+## Release 0.4.2.26 verification
+WSL2 Linux 6.18.64.2, Python 3.14.4. `evals/check_all.sh` passed 847 tests in 484.232 s and 847 with symlinked TMPDIR in 444.334 s. Both behavioral baselines passed 6/6 without regressions. Template validation, Bash syntax, ShellCheck, the 225-entry manifest and extracted-install smoke checks passed. `python3 evals/mutation_check.py --jobs 12` caught 149/149 mutants, with three equivalent changes listed separately.
+Using `evals/benchmark.py` timing on three completed exact-validation steps with 1 MiB files and python3, nine-run medians in ms before, after report consolidation and after executable alias deduplication were 469.9, 209.2, 192.8 for coverage, 657.8, 201.5, 190.4 for status and 1067.4, 206.6, 182.2 for compact handoff. On the regular 100-event fixture without exact validation, 15 alternating runs gave 52.2 and 46.9 ms for compact handoff. These are local CLI measurements. No real agent runs or macOS runs were performed.

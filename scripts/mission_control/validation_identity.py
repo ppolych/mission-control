@@ -17,16 +17,21 @@ class ControllerChanged(ValueError):
     """The installed version or engine differs from the acknowledged controller."""
 
 
-def executable(root, name):
+def executable(root, name, identities):
     """Popen can continue searching PATH after a missing script interpreter."""
     paths = [Path(root) / name] if '/' in name else [Path(root) / item / name for item in os.get_exec_path()]
     candidates = list(dict.fromkeys(path for path in paths if os.access(path, os.X_OK) and not path.is_dir()))
     if len(candidates) > 32:
         raise ValueError('too many executable candidates for validation: ' + name)
-    identities = [executable_identity(path) for path in candidates]
-    if len(identities) == 1:
-        return identities[0]
-    return identities or None
+    results = []
+    for path in candidates:
+        target = path.resolve(strict=True)
+        if target not in identities:
+            identities[target] = executable_identity(target)
+        results.append(identities[target])
+    if len(results) == 1:
+        return results[0]
+    return results or None
 
 
 def executable_identity(path, *, include_interpreter=True):
@@ -67,7 +72,9 @@ def toolchain(root, step):
                 names.add(check[1])
             elif check[0] in PROGRAMS:
                 names.add(PROGRAMS[check[0]])
-    tools = {name: executable(root, name) for name in sorted(names)}
+    # Preserve every search candidate and its order, but read each resolved executable once per binding.
+    identities = {}
+    tools = {name: executable(root, name, identities) for name in sorted(names)}
     for name in step['validation'].get('tools', []):
         if tools[name] is None:
             raise ValueError('declared validation tool unavailable: ' + name)

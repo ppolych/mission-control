@@ -1,6 +1,6 @@
 # Mission Control
 
-Current release: **0.4.2.25**. See `VERSION` (`python3 scripts/mission.py --version`). Release history is in [the changelog](CHANGELOG.md).
+Current release: **0.4.2.26**. See `VERSION` (`python3 scripts/mission.py --version`). Release history is in [the changelog](CHANGELOG.md).
 
 Author: Panos Polychronis — [ppolych@netcompany.com](mailto:ppolych@netcompany.com)
 
@@ -98,6 +98,10 @@ After an explicit refusal, run `deny` with the same arguments instead (returns 1
 - `discipline: strict` makes the controller refuse more, but it is not a sandbox. Git observations and the optional pre-push `gate` hook can be bypassed, and they do not show who made a change. See [strict discipline](references/strict-discipline.md).
 
 Details: [evidence and recovery](references/evidence-recovery.md).
+
+Each coverage report checks a shared step once. Handoff uses that result for
+both continuation advice and completion counts. A missing cited file or a
+stale output prevents a supported review.
 
 Optional schema-3 validation binds checks to observed content and tools, runs fast
 prerequisites first and reconciles expected test names. `coverage` explains

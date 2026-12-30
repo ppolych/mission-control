@@ -71,45 +71,35 @@ def _open_step(contract, state, root):
     return None
 
 
-def _current_verdicts(contract, state):
-    """What finish will see: a review made stale by a revalidation or a changed evidence file no longer counts."""
-    from .coverage import coverage_report
-    try:
-        return {row['id']: row['status'] for row in coverage_report(contract, state)['criteria']}
-    except (ValueError, OSError):
-        return {key: value.get('verdict') for key, value in state.get('acceptance_reviews', {}).items()}
-
-
-def _review_step(contract, state, root):
+def _completion_action(contract, state, root, coverage):
+    """Use a single read-only coverage projection for the next command and its explanation."""
     if contract['schema_version'] != 3:
         return None
-    verdicts = _current_verdicts(contract, state)
-    for item in contract.get('acceptance', []):
-        if verdicts.get(item['id']) != 'supported':
-            argv = ['criterion-review', '--criterion', item['id'], '--verdict', 'VERDICT', '--rationale', 'TEXT',
-                    '--evidence-ref', 'check:STEP:INDEX']
-            for kind in item.get('evidence_kinds', []):
-                argv += ['--evidence-kind', kind]
-            return _report('criterion_review', argv, 'Inspect `coverage`, then record what the evidence shows.', root)
-    return None
-
-
-def _stale_after_finish(contract, state, root):
-    if contract['schema_version'] != 3:
-        return None
-    from .coverage import coverage_report, stale_steps
-    stale = stale_steps(contract, state)
+    if coverage is None:
+        from .coverage import coverage_report
+        try:
+            coverage = coverage_report(contract, state, include_stale=True)
+        except (ValueError, OSError):
+            return _report('inspect_validation', [], 'Inspect unavailable acceptance evidence before continuing.', root)
+    stale = coverage['stale_steps']
     if stale:
-        return _report('revalidate', ['start', '--step', stale[0], '--revalidate'],
-                       'Inspect coverage for changes, including controller identity, before rerunning this step alone; this reopens the mission for a new '
-                       'finish and goal review.', root, stale[0])
-    # A criterion can cite a file outside the mapped steps' outputs and watches.
-    # Its review can become stale while every verification receipt stays current.
-    unsupported = [row['id'] for row in coverage_report(contract, state)['criteria'] if row['status'] != 'supported']
+        finished = state.get('stop_reason') == 'done_verified'
+        note = ('Inspect coverage for changes, including controller identity, before rerunning this step alone; '
+                'this reopens the mission for a new finish and goal review.' if finished else
+                'Inspect coverage for the stale evidence, rerun the checks, then review the criteria again.')
+        return _report('revalidate', ['start', '--step', stale[0], '--revalidate'], note, root, stale[0])
+    unsupported = [row for row in coverage['criteria'] if row['status'] != 'supported']
     if unsupported:
-        return _report('resume', ['resume'],
-                       'Acceptance evidence needs a new review for: ' + ', '.join(unsupported)
-                       + '. Inspect the evidence, then resume for checks-only revalidation and a new goal review.', root)
+        if state.get('stop_reason') == 'done_verified':
+            return _report('resume', ['resume'], 'Acceptance evidence needs a new review for: '
+                           + ', '.join(row['id'] for row in unsupported)
+                           + '. Inspect the evidence, then resume for checks-only revalidation and a new goal review.', root)
+        item = unsupported[0]
+        argv = ['criterion-review', '--criterion', item['id'], '--verdict', 'VERDICT', '--rationale', 'TEXT',
+                '--evidence-ref', 'check:STEP:INDEX']
+        for kind in item.get('evidence_kinds', []):
+            argv += ['--evidence-kind', kind]
+        return _report('criterion_review', argv, 'Inspect `coverage`, then record what the evidence shows.', root)
     return None
 
 
@@ -136,11 +126,11 @@ def _panel_step(contract, state, root):
                    + ' --content THAT_FILE. Panel needs: ' + needs + '.', root)
 
 
-def next_action(contract, state, root=None, guidance_rows=None):
+def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
     from .reports import goal_review_status
     stop = state.get('stop_reason')
     if stop == 'done_verified':
-        stale = _stale_after_finish(contract, state, root)
+        stale = _completion_action(contract, state, root, coverage)
         if stale:
             return stale
         if goal_review_status(state) == 'missing' or contract.get('acceptance_panel', {}).get('mode') == 'enforce':
@@ -181,13 +171,7 @@ def next_action(contract, state, root=None, guidance_rows=None):
     if found:
         return found
     if all(state['steps'].get(step['id'], {}).get('status') == 'completed' for step in contract['steps']):
-        if contract['schema_version'] == 3:
-            from .coverage import stale_steps
-            stale = stale_steps(contract, state)
-            if stale:
-                return _report('revalidate', ['start', '--step', stale[0], '--revalidate'],
-                               'Inspect coverage for the stale evidence, rerun the checks, then review the criteria again.', root, stale[0])
-        return _review_step(contract, state, root) or _report('finish', ['finish'], 'Finish checks current coverage.', root)
+        return _completion_action(contract, state, root, coverage) or _report('finish', ['finish'], 'Finish checks current coverage.', root)
     return _report('ask_user', [], 'No step can run: inspect denials, budgets and dependencies, then report them.',
                    root, requires_user=True)
 

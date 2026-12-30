@@ -9,6 +9,13 @@ def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
 
 
+def unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError('duplicate JSON fields')
+    return result
+
+
 def publish_migration(destination,contract,backups,backup_dir='legacy'):
     """Recover helper-owned staging under a persistent destination lock."""
     import shutil

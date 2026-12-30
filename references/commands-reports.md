@@ -75,6 +75,10 @@ to refresh an outstanding request against the current watched inputs.
 | `advisory`, `retry_authorized` | Always true and false: the hint grants nothing |
 
 Steps are taken in contract order, so a waiting approval can be named while an independent step is also ready. A `finish` hint does not prove coverage is current: `finish` checks that itself.
+When current coverage cannot be read, continuation advice calls for inspection.
+Handoff derives its advice and summary from one coverage report. Each report
+checks a mapped receipt once, even when several criteria depend on the step.
+Subsequent commands and lifecycle gates observe the evidence afresh.
 
 ## Structural traceability in evidence-audit
 

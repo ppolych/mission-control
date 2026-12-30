@@ -36,8 +36,9 @@ mode, without invoking an extra command. For a program name, the controller
 includes executable candidates along PATH because a missing interpreter can
 cause execution to continue searching. More than 32 candidates refuse validation. Direct absolute script
 interpreters are included when visible in the first 256 bytes. Include indirect
-tools and configuration
-files that affect the outcome. The controller cannot discover every dependency.
+tools and configuration files that affect the outcome. Within one observation,
+aliases resolving to the same executable share a fingerprint. The search order
+is retained, and the next observation reads executable bytes again. The controller cannot discover every dependency.
 
 The observation is bounded to 50,000 paths, 16 MiB per file, 128 MiB of workspace
 content and 256 MiB per executable. Links, unsupported files and unreadable inputs
@@ -102,7 +103,8 @@ results fail closed. Use a supported runner and stable names.
 | `pytest -v` | `test_app.py::test_value` |
 | `cargo test` | `module::tests::value` |
 
-Go uses structured test actions and package termination. The other parsers
+Go uses structured test actions and package termination. Duplicate JSON keys
+and failed builds invalidate the census. The other parsers
 reconcile named results with runner totals. The controller captures a bounded
 512 KiB tail and discards the raw output. Use separate checks for large suites.
 The census proves only the named outcomes the runner exposed. Unsupported
@@ -141,7 +143,9 @@ only the fields shown in `templates/provenance.json` and optionally the matching
 command role. The controller binds the record to the applicable evidence digest.
 Use `reported`, `estimated` or `unknown` for usage. Leave missing counts null.
 The controller does not infer a model or independence. `metrics` exposes supplied
-observations and leaves the mission-wide total null.
+observations and leaves the mission-wide total null. Two separate review events
+with identical host claims remain separate. The checkpoint copy of a journaled
+criterion review is counted only once.
 
 Use a separate metadata file outside the observed workspace. The controller
 limits it to 4 KiB, rejects unknown keys and common credential patterns, and never

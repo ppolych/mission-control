@@ -52,7 +52,9 @@ criteria are disclosed separately in the step's existing `verify` array.
    identity and the revalidation flag. Repeating the same pending request keeps
    its digest. Changed inputs or a new request after resume require a new decision.
    Older pending requests and decisions retain their original digest format.
-   Waiting spends no execution attempt or mission iteration.
+   Waiting spends no execution attempt or mission iteration. The controller
+   rejects a pending request with altered JSON types, a mismatched pinned
+   workspace or inputs outside the declared watch set.
 2. Show the exact description/scope, work argv, verification argv/manual criteria,
    workspace and digest to the user. Wait for an explicit decision. Silence,
    elapsed time, a previous mission-level authorization, or the digest itself

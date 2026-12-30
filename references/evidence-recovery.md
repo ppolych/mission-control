@@ -56,6 +56,9 @@ every requirement currently supported; otherwise it returns 2 without changes.
 Reviews bind to the mapped steps' current evidence and observed declared outputs,
 watched inputs and explicit file references. Resume/reverification or changed
 artifacts invalidate that binding. Re-review after inspecting the new evidence.
+A cited file must still be present in the signed observation. The controller
+rechecks mapped receipts after collecting the review basis. A previously saved
+review bound to an absent cited file remains unverified.
 Successful verification also stores `verified_artifacts` receipts for
 declared outputs and watched inputs. Supported review requires those receipts to
 match current observations: rerecording the judgment cannot re-bless old checks

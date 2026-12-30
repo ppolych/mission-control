@@ -26,15 +26,9 @@ def safe_identifier(value):
     return isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:/@+\-]{0,95}', value) and not SECRET.search(value)
 
 
-def unique_fields(pairs):
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError('duplicate host metadata fields')
-    return result
-
-
 def read_metadata(path, command):
     from .fsio import read_bounded
+    from .publication import unique_fields
     raw, _ = read_bounded(Path(path), 4096)
     try:
         value = json.loads(raw.decode('utf-8-sig'), object_pairs_hook=unique_fields)
@@ -72,8 +66,15 @@ def attach_verification(results, metadata, binding, state):
 
 def observations(state):
     """Report each supplied observation once. Partial usage is never a mission total."""
-    records = list(state.get('acceptance_reviews', {}).values())
-    records.extend(state.get('journal', []))
+    # The journal owns each criterion review. Its latest copy in the checkpoint
+    # is a projection, while separate events may carry identical host claims.
+    records = []
+    recorded = set()
+    for event in state.get('journal', []):
+        if 'provenance' in event:
+            records.append(event)
+            recorded.add(event.get('criterion'))
+    records.extend(review for name, review in state.get('acceptance_reviews', {}).items() if name not in recorded)
     records.extend(state.get('goal_review_history', []))
     if state.get('goal_review'):
         records.append(state['goal_review'])
@@ -85,4 +86,4 @@ def observations(state):
         for previous in entry.get('history', []):
             records.extend(previous.get('evidence', []))
             records.extend(previous.get('fast_validation', {}).get('evidence', []))
-    return list({digest(record['provenance']): record['provenance'] for record in records if 'provenance' in record}.values())
+    return [record['provenance'] for record in records if 'provenance' in record]

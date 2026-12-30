@@ -57,7 +57,7 @@ Where the code lives in `scripts/mission_control/`:
 
 ## Project Structure & Module Organization
 
-Mission Control 0.4.2.25 is a Nestor orchestration skill with a Python core and Bash entrypoints.
+Mission Control 0.4.2.26 is a Nestor orchestration skill with a Python core and Bash entrypoints.
 
 - `VERSION` is the canonical release; keep skill metadata consistent. Contract schemas 2 and 3 are separate from the release version.
 - `SKILL.md` is the concise agent entrypoint; workflow details belong in `references/`.
@@ -176,7 +176,7 @@ Use imperative subjects; describe behavior, validation, and limitations. Exclude
 
 ## Operational Helpers
 
-Version is 0.4.2.25. Every committed change gets the next 0.4.2.x, by explicit author instruction. Keep VERSION, skill metadata
+Version is 0.4.2.26. Every committed change gets the next 0.4.2.x, by explicit author instruction. Keep VERSION, skill metadata
 and current documentation consistent. Keep metrics/handoff/search/impact read-only and all helpers dependency-free.
 Store publication and service observations may update only explicitly selected
 auxiliary files under persistent locks; they grant no lifecycle permissions. Search only
@@ -310,6 +310,16 @@ verification and refuses network, external or irreversible effects. Metadata rec
 only to declared writes and file evidence refs; watched inputs stay exact-hash because
 they bind approvals. `done_verified` keeps its timing for compatibility: expose a
 missing review through `goal_review_status` instead of moving the label.
+
+## Report and Review Freshness
+
+A coverage report checks each required step receipt once. Handoff uses the
+same report for its advice and summary. Recheck evidence on every new command
+and at lifecycle boundaries. Resolve executable aliases within one toolchain
+observation only. Cited files must be present in the review basis. Keep distinct
+host observations separate and reject ambiguous Go events. Regressions live in
+tests/test_report_freshness.py, test_provenance.py, test_request_lineage.py and
+test_validation_census.py.
 
 ## Request Identity and Evidence Diagnostics
 

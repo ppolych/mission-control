@@ -76,6 +76,25 @@ class ApprovalReplay(V3Fixture):
         self.assertFalse(self.gate()['revalidate'])
         self.assertEqual(self.state()['attempts'], 1)
 
+    def test_pending_request_must_match_types_workspace_and_watches(self):
+        from mission_control.approvals import validate_approval_state
+        self.data['mode'] = 'controlled'
+        self.data['steps'][0]['risk'] = 'high'
+        self.init()
+        self.gate()
+        for change in ('types', 'workspace', 'inputs'):
+            with self.subTest(change=change):
+                state = self.state()
+                pending = state['steps']['one']['approval_request']
+                if change == 'types':
+                    pending['step']['needs_approval'] = 0
+                elif change == 'workspace':
+                    state['workspace'] = str(self.root / 'other')
+                else:
+                    pending['inputs'] = {'extra': {'status': 'present'}}
+                with self.assertRaisesRegex(ValueError, 'invalid pending'):
+                    validate_approval_state(state, self.data)
+
     def test_pending_decision_binds_the_revalidation_flag(self):
         self.data['mode'] = 'controlled'
         self.data['steps'][0]['risk'] = 'high'

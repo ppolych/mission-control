@@ -2,6 +2,17 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## 0.4.2.26
+
+- Check each required step receipt once per coverage report and derive handoff
+  advice and completion counts from the same observation.
+- Fingerprint executable aliases once per toolchain observation while preserving
+  the search order and fresh checks at every verification boundary.
+- Reject missing cited files and changed outputs at review. Require inspection
+  when continuation advice cannot read evidence.
+- Validate pending request types, workspace and watch declarations.
+- Preserve distinct host observations and reject ambiguous or failed Go events.
+
 ## 0.4.2.25
 
 - Bind controlled decisions to individual requests and keep checks-only approvals

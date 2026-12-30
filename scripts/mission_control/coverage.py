@@ -65,29 +65,52 @@ def revalidation_hint(contract, state):
             + ' --revalidate, assess any manual check again, verify, then criterion-review')
 
 
-def coverage_report(contract, state, index=None):
-    if contract['schema_version'] != 3:raise ValueError('acceptance coverage requires schema 3')
+def cited_files_present(basis, refs):
+    return all(basis['artifacts'][ref[5:]]['status'] == 'present' for ref in refs if ref.startswith('file:'))
+
+
+def coverage_report(contract, state, index=None, *, include_stale=False):
+    """Project one set of receipt checks into all criteria and the optional continuation advice."""
     from .contract_index import requirement_steps
-    if index is None:index = requirement_steps(contract)
+    from .publication import digest
+    if contract['schema_version'] != 3:
+        raise ValueError('acceptance coverage requires schema 3')
+    if index is None:
+        index = requirement_steps(contract)
     rows = []
+    needed = set()
     for criterion in contract['acceptance']:
         declared_steps = index[criterion['id']]
         refs = [step['id'] for step in declared_steps]
         review = state.get('acceptance_reviews', {}).get(criterion['id'])
-        current = (review and not (set(criterion.get('evidence_kinds',[]))-set(review.get('evidence_kinds',[])))
-                   and review['signature'] == coverage_signature(contract, state, criterion['id'], review['evidence_refs'], declared_steps)
-                   and all(verification_is_current(step, state) for step in declared_steps))
+        current = review and not (set(criterion.get('evidence_kinds', [])) - set(review.get('evidence_kinds', [])))
+        if current:
+            evidence = review['evidence_refs']
+            basis = coverage_basis(contract, state, criterion['id'], evidence, declared_steps)
+            current = cited_files_present(basis, evidence) and review['signature'] == digest(basis)
+            if current:
+                needed.update(refs)
         rows.append(dict(criterion, steps=refs, status=review['verdict'] if current else 'unverified',
-                         review=review, stale=bool(review and not current)))
-    report = {'criteria': rows, 'all_supported': all(row['status'] == 'supported' for row in rows)}
-    # A support step can have a mandatory full validation without owning a criterion.
-    exact = [step for step in contract['steps'] if 'validation' in step]
-    if exact:
-        problems = {}
-        for step in exact:
+                         stale=bool(review and not current), review=review))
+    issues = {}
+    exact = []
+    for step in contract['steps']:
+        name = step['id']
+        if 'validation' in step:
+            exact.append(name)
+        if include_stale or name in needed or 'validation' in step:
             problem = verification_issue(step, state)
             if problem:
-                problems[step['id']] = problem
+                issues[name] = problem
+    for row in rows:
+        if row['review'] and any(name in issues for name in row['steps']):
+            row.update(status='unverified', stale=True)
+    report = {'criteria': rows, 'all_supported': all(row['status'] == 'supported' for row in rows)}
+    if include_stale:
+        report['stale_steps'] = [name for name in issues if state['steps'].get(name, {}).get('status') == 'completed']
+    # Unmapped support steps can also require full validation.
+    if exact:
+        problems = {name: issues[name] for name in exact if name in issues}
         report['invalid_validation'] = list(problems)
         if problems:
             report['all_supported'] = False
@@ -124,8 +147,6 @@ def record_criterion_review(contract, state, args):
         if not refs:
             raise ValueError('supported needs --evidence-ref check:STEP:INDEX or file:PATH, for example --evidence-ref '
                              + example + ' for the first check of a mapped step (references/mission-guide.md)')
-        if any(not verification_is_current(step, state) for step in contract['steps'] if step['id'] in mapped):
-            raise ValueError('verification artifact evidence is missing or stale; ' + revalidation_hint(contract, state))
     if 'source' in kinds and not any(ref.startswith('source:') for ref in refs):
         raise ValueError('source evidence needs --evidence-ref source:URL naming the official page, specification or '
                          'upstream file the fact comes from')
@@ -148,7 +169,12 @@ def record_criterion_review(contract, state, args):
         else:raise ValueError('evidence refs must be file:RELATIVE_PATH, check:STEP:INDEX or source:URL, for example file:README.md or '
                               + example)
     basis = coverage_basis(contract, state, args.criterion, refs)
-    if args.verdict == 'supported':readable_observations(basis['artifacts'])
+    if not cited_files_present(basis, refs):
+        raise ValueError('evidence file disappeared or became unreadable before review')
+    if args.verdict == 'supported':
+        readable_observations(basis['artifacts'])
+        if any(not verification_is_current(step, state) for step in contract['steps'] if step['id'] in mapped):
+            raise ValueError('verification artifact evidence is missing or stale; ' + revalidation_hint(contract, state))
     state.setdefault('acceptance_reviews', {})[args.criterion] = {
         'verdict': args.verdict, 'rationale': args.rationale, 'evidence_refs': refs, 'evidence_kinds':kinds,
         'timestamp': now(), 'signature': digest(basis), 'artifacts': basis['artifacts']}

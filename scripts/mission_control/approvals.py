@@ -60,14 +60,16 @@ def validate_approval_state(state, contract):
                 raise ValueError('denied steps must stay blocked with a denial record and no approval')
         if entry.get('status') == 'awaiting_approval':
             request = entry.get('approval_request')
+            watches = step.get('watch', []) if contract['schema_version'] == 3 else []
             if (not requires_approval(contract, step) or not isinstance(request, dict)
                     or request.get('status') != 'awaiting_approval'
-                    or request.get('step') != step
+                    or json.dumps(request.get('step'), sort_keys=True) != json.dumps(step, sort_keys=True)
                     or type(request.get('revalidate')) is not bool
                     or not isinstance(request.get('workspace'), str)
                     or not Path(request['workspace']).is_absolute()
-                    or (contract['schema_version'] == 3 and step.get('watch') and
-                        (not isinstance(request.get('inputs'), dict) or set(request['inputs']) != set(step['watch'])))
+                    or request['workspace'] != state.get('workspace')
+                    or (not watches and 'inputs' in request)
+                    or (watches and (not isinstance(request.get('inputs'), dict) or set(request['inputs']) != set(watches)))
                     or not valid_request_id(request)
                     or request.get('digest') != approval_digest(contract, step, request['workspace'], request.get('inputs'), request)):
                 raise ValueError('invalid pending approval request')

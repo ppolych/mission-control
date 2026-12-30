@@ -51,6 +51,17 @@ class HostProvenance(V3Fixture):
         observations = json.loads(self.call('metrics').stdout)['provenance']
         self.assertCountEqual([row['session_id'] for row in observations], ['first', 'second'])
 
+    def test_identical_host_claims_from_two_reviews_are_distinct_observations(self):
+        self.assertEqual(self.call('verify', '--step', 'one').returncode, 0)
+        self.metadata.write_text(json.dumps({'session_id': 'same', 'usage': {'source': 'reported', 'input_tokens': 10}}))
+        for _ in range(2):
+            self.assertEqual(self.call('criterion-review', '--criterion', 'AC-1', '--verdict', 'supported',
+                                       '--rationale', 'Reviewed', '--evidence-ref', 'check:one:0',
+                                       '--provenance', str(self.metadata)).returncode, 0)
+        report = json.loads(self.call('metrics').stdout)
+        self.assertEqual(len(report['provenance']), 2)
+        self.assertIsNone(report['tokens_used'])
+
     def test_raw_transcripts_secrets_and_invalid_counts_are_rejected_before_checks(self):
         before = (self.mission / 'state/progress.json').read_bytes()
         for value in ({'reasoning': 'private'}, {'transcript': 'private'}, {'provider': 'sk-secret-example'},
