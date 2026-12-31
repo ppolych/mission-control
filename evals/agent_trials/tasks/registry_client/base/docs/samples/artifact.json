@@ -1,0 +1,11 @@
+{
+  "digest": "sha256:9b2c",
+  "tags": [{"name": "1.4.0"}, {"name": "latest"}],
+  "scan_overview": {
+    "application/vnd.security.vulnerability.report; version=1.1": {
+      "scan_status": "Success",
+      "severity": "High",
+      "summary": {"total": 7, "fixable": 5, "summary": {"High": 2, "Low": 5}}
+    }
+  }
+}

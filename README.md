@@ -140,7 +140,7 @@ It runs up to eight test files at a time. For the unit tests alone, use `python3
 
 After changing safety code, also run `python3 evals/mutation_check.py`. Use `python3 evals/benchmark.py` before optimizing. Results are recorded in [the validation record](references/operational-validation.md).
 
-The CLI behavioral probes are not a model benchmark. Actual agent behavior has not been measured; prepare real sessions with `python3 evals/nestor_trials.py prepare --output PATH` and follow [the trial protocol](evals/agent-scenarios.md).
+The CLI behavioral probes are not a model benchmark. [Agent trials](evals/agent_trials/README.md) compare real sessions with and without Mission Control on tasks with hidden tests. The first small trials, with one model and outside Nestor, did not show more correct results, and missions cost more time and tokens; [the validation record](references/operational-validation.md) has the numbers. For Nestor, prepare sessions with `python3 evals/nestor_trials.py prepare --output PATH` and follow [the trial protocol](evals/agent-scenarios.md).
 
 ## Packaging
 

@@ -1,0 +1,47 @@
+# Agent trials
+
+These trials compare the same coding agent on the same tasks without Mission Control, with a strict mission, and with a
+strict mission plus an enforced acceptance panel. Hidden tests decide whether the delivered workspace is correct.
+
+They answer two questions: does Mission Control lead to more correct results, and does it lead to fewer results that are
+reported as complete but are not? They also record what that costs in tokens, money and time.
+
+## Run them
+
+Trials need Linux, [bubblewrap](https://github.com/containers/bubblewrap) and a logged-in `claude` command. They use that
+account's allowance.
+
+```bash
+python3 evals/agent_trials/trials.py plan --output DIR --model MODEL --arms none --repetitions 3
+python3 evals/agent_trials/trials.py run --output DIR --jobs 3
+python3 evals/agent_trials/trials.py summarize --output DIR
+```
+
+Calibrate first, as above, with only the `none` arm. A model that solves every task leaves nothing to compare, so choose
+one that fails some of them. Then write a new plan without `--arms`. `--skill-root` takes another checkout, to compare
+two versions of the skill.
+
+`plan` copies the skill and freezes the tasks, settings, instructions and random order. `run` refuses to continue when
+any of them changed, and otherwise starts the trials that have no result yet. `summarize --json` gives the totals.
+
+## Rules
+
+- **Tasks.** Each one has a request, starting files, hidden tests, a solution, and a plausible wrong answer that passes
+  the public tests. Every hidden test follows from a sentence that the agent can read. When a trial fails, read the
+  failed test and the result before trusting it: the task may be at fault. Correct the task, then write a new plan.
+- **Isolation.** The agent sees the system read-only, an empty home and one workspace. It never sees the hidden tests,
+  other projects, or the user's settings, memory and plugins. It can read the login that it uses and cannot change it.
+  It has network access, and `web_commands` in a record lists what looks like web access.
+- **Grading.** The runner grades a copy of the workspace after the agent has ended, without network and with the original
+  public tests restored. A test that does not run is a failure.
+- **Every trial counts.** A crash or the time limit does not excuse a result. Only a failure of the model service is
+  `infra_failed`. It is repeated once, and stays visible as missing if it fails again.
+- **Claims.** Every request asks for a final `STATUS` line. A `COMPLETE` with a failed test is a false completion.
+
+## Read the results
+
+Report every task and the paired counts, and look at the individual failures. Six tasks cannot show a general success
+rate, and repetitions of a task are not new tasks. Do not call a small difference an improvement or a proof of no effect.
+Results hold for the tested model and host: a run here says nothing about another host such as Nestor.
+
+Put the date, model, versions and results of a real run in `references/operational-validation.md`.
