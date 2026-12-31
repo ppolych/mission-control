@@ -22,12 +22,15 @@ def covered(name, declared):
 
 
 def path_digest(workspace, name):
+    import os
     from .observations import observe_artifact
     from .publication import digest
+    path = name.rstrip('/')
     try:
-        return digest(observe_artifact(workspace, name.rstrip('/')))
-    except ValueError:
-        return digest({'status': 'unavailable', 'reason': 'unsupported_path'})
+        # The target is the content git keeps for a link; it is read, never followed.
+        return digest({'status': 'link', 'target': os.readlink(os.path.join(workspace, path))})
+    except OSError:
+        return digest(observe_artifact(workspace, path, listed=True))
 
 
 def mission_relative(root, workspace):
@@ -79,10 +82,12 @@ def compare(start, end, declared, workspace, root):
     moved = start['head'] != end['head']
     extra = []
     if moved:
-        if not start['head'] or not end['head']:
-            return {'status': 'unavailable', 'reason': 'HEAD appeared or vanished during the step', 'observed': []}
+        if not end['head']:
+            return {'status': 'unavailable', 'reason': 'HEAD vanished during the step', 'observed': []}
         try:
-            extra = committed_paths(workspace, start['head'], end['head'], start['prefix'])
+            # The first commit of a repository is compared with the empty tree.
+            before = start['head'] or text(run_git(workspace, 'hash-object', '-t', 'tree', '--stdin'))
+            extra = committed_paths(workspace, before, end['head'], start['prefix'])
         except GitError as error:
             return {'status': 'unavailable', 'reason': str(error), 'observed': []}
     mission = mission_relative(root, workspace)
@@ -92,6 +97,8 @@ def compare(start, end, declared, workspace, root):
             continue
         in_commit = name in extra
         if start['paths'].get(name) == end['paths'].get(name) and not in_commit:
+            continue
+        if not start['head'] and in_commit and start['paths'].get(name) == path_digest(workspace, name):
             continue
         doubts = (['already_dirty_before_step'] if name in start['paths'] else []) + (['head_moved_during_step'] if moved else [])
         observed.append({'path': name, 'digest': end['paths'].get(name) or path_digest(workspace, name),

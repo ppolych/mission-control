@@ -29,7 +29,7 @@ class CommitEntries(StrictFixture):
         for name in names:
             self.write(name)
         commit = self.commit()
-        git_read._FILTERS.clear()
+        git_read._SETTINGS.clear()
         entries, calls = self.git_calls(lambda: gate.commit_entries(self.root, commit, names))
         self.assertEqual(len(calls), 1)
         for name in names:

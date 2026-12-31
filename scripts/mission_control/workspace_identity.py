@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import stat
 
-from .fsio import open_directory_chain
+from .fsio import below_a_file, open_directory_chain
 from .publication import digest
 from .settings import MAX_TREE_DEPTH, MAX_TREE_ENTRIES
 
@@ -75,8 +75,6 @@ def workspace_files(root, mission, fmt):
 
 def file_identity(root, name, fmt, remaining):
     """Return mode and byte hashes. Git hashes the raw blob, without invoking filters."""
-    from .contract import relative_path
-    relative_path(name)
     parts = Path(name).parts
     directory = fd = None
     try:
@@ -105,6 +103,8 @@ def file_identity(root, name, fmt, remaining):
     except FileNotFoundError:
         return None, None, 0
     except OSError as error:
+        if isinstance(error, NotADirectoryError) and below_a_file(root, parts):
+            return None, None, 0
         raise ValueError('unobservable validation path: ' + name) from error
     finally:
         if fd is not None:
@@ -133,6 +133,7 @@ class Observation:
         self._listing = None
         self._files = {}
         self._committed = None
+        self._modes = None
 
     def listing(self):
         if self._listing is None:
@@ -148,6 +149,16 @@ class Observation:
             raise ValueError('validation requires bounded regular files: ' + name)
         return self._files[name]
 
+    def mode(self, name, seen):
+        """The mode git would commit: its index decides when core.fileMode is false."""
+        from .git_read import ignores_file_mode, null_separated, run_git
+        if not self.listing()[0] or not ignores_file_mode(self.workspace):
+            return seen
+        if self._modes is None:
+            rows = null_separated(run_git(self.workspace, 'ls-files', '-s', '-z', '--', '.'))
+            self._modes = {name: meta.split(' ')[0] for meta, _, name in (row.partition('\t') for row in rows)}
+        return self._modes.get(name, '100644')
+
     def committed_tree(self, head):
         if self._committed is None:
             from .git_read import repository_prefix
@@ -156,9 +167,12 @@ class Observation:
 
 
 def measure(observed, step):
+    from .contract import relative_path
     fmt, head, paths = observed.listing()
     mission = observed.mission
     declared = declared_paths(step)
+    for name in declared:
+        relative_path(name)
     tree, content = {}, {}
     remaining = MAX_BYTES
     for name in sorted(paths | declared):
@@ -167,7 +181,7 @@ def measure(observed, step):
         blob, raw, size = observed.file(name, fmt, remaining)
         remaining -= size
         if name in paths and blob:
-            tree[name] = blob
+            tree[name] = [observed.mode(name, blob[0]), blob[1]]
         if raw or name in declared:
             content[name] = raw
     return {'head': head, 'tree': digest(tree), 'content': digest(content), 'format': fmt,

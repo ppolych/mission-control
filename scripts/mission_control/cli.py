@@ -33,7 +33,9 @@ def run_report(contract, state, args, root):
         report = diagnose_report(contract, state)
         report['mission_directory'] = str(root.resolve())
         report['goal_review_status'] = goal_review_status(state)
-        report['next_action'] = next_action(contract, state, root, guidance_rows={row['step']: row for row in report['steps']})
+        from .next_action import with_controller
+        found = next_action(contract, state, root, guidance_rows={row['step']: row for row in report['steps']})
+        report['next_action'] = with_controller(found, state, report['installation'], root)
     elif command == 'metrics':
         from .reports import metrics_report
         print(json.dumps(metrics_report(contract, state, root)))

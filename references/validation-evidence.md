@@ -117,6 +117,8 @@ Go uses structured test actions and package termination. Duplicate JSON keys
 and failed builds invalidate the census. The other parsers
 reconcile named results with runner totals. The controller captures a bounded
 512 KiB tail and discards the raw output. Use separate checks for large suites.
+Only expected names are limited to simple characters. A unittest that prints or
+logs splits its result line, which `-b` prevents.
 The census proves only the named outcomes the runner exposed. Unsupported
 runners cannot satisfy a named census. For an uncountable test-first command
 without a census, record the reason in `test_first.uncounted_reason`.

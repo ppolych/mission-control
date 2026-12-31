@@ -107,6 +107,10 @@ def reject_misplaced_flags(args):
         raise ValueError('finding-record requires --finding')
     if args.fast and (args.command != 'verify' or args.already_satisfied):
         raise ValueError('--fast is only for verify without --already-satisfied')
+    if args.context != 'default' and args.command != 'start':
+        raise ValueError('--context is only for start; it labels the whole attempt')
+    if args.command == 'stop' and args.rationale:
+        raise ValueError('stop records only --reason LABEL; put the explanation in resume --rationale or a decision log')
     if args.role and args.command != 'brief':
         raise ValueError('--role is only for brief')
     if args.compact and args.command not in ('handoff', 'coverage'):

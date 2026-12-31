@@ -106,7 +106,7 @@ def cargo_events(output):
     outcomes, group, complete, captured = [], None, True, False
     for line in output.splitlines():
         start = re.fullmatch(r'running (\d+) tests?', line)
-        row = re.fullmatch(r'test (\S+) \.\.\. (ok|FAILED|ignored)(?:, .*)?', line)
+        row = re.fullmatch(r'test (.+?)(?: - should panic)? \.\.\. (ok|FAILED|ignored)(?:, .*)?', line)
         summary = re.fullmatch(r'test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored'
                                r'(?:; \d+ measured)?(?:; \d+ filtered out)?(?:; finished in [\d.]+s)?', line)
         if captured and not summary:
@@ -137,7 +137,7 @@ def cargo_events(output):
 
 def pytest_events(output):
     from .validation_tier import summary_line_counts
-    rows = re.findall(r'^(\S+::\S+) (PASSED|FAILED|ERROR|SKIPPED)\b', output, re.M)
+    rows = re.findall(r'^(\S+::[^\s\[]+(?:\[[^\n]*?\])?) (PASSED|FAILED|ERROR|SKIPPED)\b', output, re.M)
     outcomes = [(name, {'PASSED': 'pass', 'FAILED': 'fail', 'ERROR': 'fail', 'SKIPPED': 'skip'}[result])
                 for name, result in rows]
     summaries = [summary for line in output.splitlines() if (summary := summary_line_counts(line)) is not None]
@@ -157,7 +157,7 @@ def reconcile(check, output, spec, truncated=False):
     expected, skips = set(spec['expected']), spec.get('skips', {})
     results = dict(outcomes)
     complete = bool(complete and not truncated and len(results) == len(outcomes) <= MAX_TESTS
-                    and all(valid_name(name) for name in results))
+                    and all(len(name) <= MAX_NAME for name in results))
     passed, failed, skipped = (sum(result == status for _, result in outcomes) for status in ('pass', 'fail', 'skip'))
     missing = sorted(expected - results.keys())
     allowed = {name: skips[name] for name in skips if results.get(name) == 'skip'}

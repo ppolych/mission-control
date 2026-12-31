@@ -37,7 +37,7 @@ class Hints(unittest.TestCase):
     def test_a_wrong_hint_falls_back_to_the_whole_suite(self):
         self.write('test_catch.py', HEAD + '    def test_bad(self): self.fail()\n')
         outcome, runs = self.judge('test_pass.py')
-        self.assertEqual((outcome[0], runs), ('caught', ['test_pass.py', 'test*.py']))
+        self.assertEqual((outcome[0], runs), ('caught', ['test_pass.py', 'test*.py', 'test_catch.py']))
 
     def test_a_missing_or_empty_hinted_file_never_counts_as_caught(self):
         self.write('test_empty.py', '')
@@ -49,6 +49,12 @@ class Hints(unittest.TestCase):
         self.write('test_broken.py', 'raise RuntimeError\n')
         outcome, _ = self.judge(None)
         self.assertEqual(mutation_check.catching_file(outcome[1]), 'test_broken.py')
+
+    def test_a_failure_caused_by_another_test_file_is_not_a_catch(self):
+        self.write('test_a.py', 'import sys\nsys.polluted = True\n' + HEAD + '    def test_ok(self): pass\n')
+        self.write('test_z.py', 'import sys\n' + HEAD + '    def test_order(self): self.assertFalse(hasattr(sys, "polluted"))\n')
+        outcome, runs = self.judge(None)
+        self.assertEqual((outcome[0], runs), ('survived', ['test*.py', 'test_z.py']))
 
     def test_recorded_hints_name_known_mutants_and_existing_files(self):
         hints = mutation_check.read_hints()

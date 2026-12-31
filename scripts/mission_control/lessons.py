@@ -1,10 +1,12 @@
 import os
 from pathlib import Path
+import re
 import stat
 from .fsio import open_directory_chain
 from .settings import MAX_LESSON_FILES, MAX_SMALL_FILE_BYTES, MAX_WALK_DIRECTORIES
 
 MAX_MATCHES = 1050
+MAX_OFFSET = 1000
 
 
 def lesson_text(root, relative):
@@ -35,7 +37,7 @@ def lessons_search(root, queries, limit, offset, diverse=False):
     from .ranking import diversify
     if not queries or any(not q.strip() for q in queries):
         raise ValueError('nonblank --query required')
-    if not 1 <= limit <= 50 or not 0 <= offset <= 1000:
+    if not 1 <= limit <= 50 or not 0 <= offset <= MAX_OFFSET:
         raise ValueError('limit must be 1..50 and offset 0..1000')
     if root.is_symlink() or not root.is_dir():
         raise ValueError('lessons root must be an existing nonsymlink directory')
@@ -65,7 +67,7 @@ def lessons_search(root, queries, limit, offset, diverse=False):
             if text is None:
                 skipped.append(str(relative))
                 continue
-            for line_number, line in enumerate(text.splitlines(), 1):
+            for line_number, line in enumerate(re.split(r'\r\n|\r|\n', text), 1):
                 if all(q.casefold() in line.casefold() for q in queries):
                     matches.append({'path': str(relative), 'line': line_number, 'text': line[:500]})
                     if len(matches) > MAX_MATCHES:
@@ -80,7 +82,8 @@ def lessons_search(root, queries, limit, offset, diverse=False):
         matches = diversify(matches, queries)
     page = matches[offset:offset + limit]
     next_offset = offset + len(page) if offset + len(page) < len(matches) else None
+    more = next_offset is not None
     return {'root': str(root.resolve()), 'queries': queries, 'matches': page,
-            'next_offset': next_offset, 'truncated': truncated or bool(skipped) or next_offset is not None,
+            'next_offset': next_offset if more and next_offset <= MAX_OFFSET else None, 'truncated': truncated or bool(skipped) or more,
             'skipped_files': skipped, 'files_examined': min(scanned, MAX_LESSON_FILES),
             'warning': 'Historical context only; verify current sources before reuse.'}

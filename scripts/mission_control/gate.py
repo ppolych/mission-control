@@ -95,18 +95,20 @@ def tree_entry(entries, full_path):
 
 def blob_result(workspace, entry, receipt):
     import hashlib
+    from .git_read import ignores_file_mode
     from .settings import MAX_OBSERVED_BYTES
     mode, identity, size = entry
     if size > MAX_OBSERVED_BYTES:
         return 'unverified_oversized'
     content = run_git(workspace, 'cat-file', 'blob', identity).stdout
     executable = mode == '100755'
-    same = hashlib.sha256(content).hexdigest() == receipt['sha256'] and executable == bool(receipt['mode'] & 0o100)
+    same_mode = executable == bool(receipt['mode'] & 0o100) or ignores_file_mode(workspace)
+    same = hashlib.sha256(content).hexdigest() == receipt['sha256'] and same_mode
     return 'content_match' if same else 'content_mismatch'
 
 
 def absent_result(workspace, name):
-    ignored = run_git(workspace, 'check-ignore', '-q', '--', name, ok=(0, 1), literal=False).returncode == 0
+    ignored = run_git(workspace, 'check-ignore', '-q', '--', './' + name, ok=(0, 1), literal=False).returncode == 0
     return 'ignored_not_in_commit' if ignored else 'not_in_commit'
 
 

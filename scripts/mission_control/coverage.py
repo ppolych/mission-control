@@ -114,7 +114,11 @@ def coverage_report(contract, state, index=None, *, include_stale=False):
             if problem:
                 issues[name] = problem
     for row in rows:
-        if row['review'] and any(name in issues for name in row['steps']):
+        problems = [issues[name] for name in row['steps'] if name in issues]
+        # Unmet or unverified is a valid verdict on a step that is not finished.
+        if row['status'] != 'supported' and all(problem['reason'] == 'incomplete_step' for problem in problems):
+            continue
+        if row['review'] and problems:
             row.update(status='unverified', stale=True)
     report = {'criteria': rows, 'all_supported': all(row['status'] == 'supported' for row in rows)}
     if include_stale:

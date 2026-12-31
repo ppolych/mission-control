@@ -95,14 +95,23 @@ def inside(name):
     return not (normal.startswith('/') or normal == '..' or normal.startswith('../')), normal
 
 
+def parents(name):
+    while name := posixpath.dirname(name):
+        yield name
+
+
 def copy_repository(top, destination, skip, budget):
     from .git_read import null_separated, run_git
     names = sorted(set(null_separated(run_git(top, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'))))
     real_parents = RealParents(top)
+    replaced = {parent for name in names for parent in parents(name)}
     for name in names:
         if skip and (name == skip or name.startswith(skip + '/')):
             continue
         if any(part in DERIVED for part in name.split('/')):
+            continue
+        # A tracked file that is a directory now is copied through the files listed in it.
+        if name in replaced and not (top / name).is_symlink() and (top / name).is_dir():
             continue
         if real_parents(name):
             copy_entry(top / name, destination / name, budget)

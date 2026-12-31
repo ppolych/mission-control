@@ -3,14 +3,17 @@ import json
 import os
 from pathlib import Path
 import stat
-from .fsio import open_directory_chain
+from .fsio import below_a_file, open_directory_chain
 from .settings import MAX_OBSERVED_BYTES, MAX_TREE_DEPTH, MAX_TREE_ENTRIES
 
+DERIVED = ('__pycache__',)
 
-def observe_file(workspace, name):
-    """Bounded, nonblocking, no-follow hash observation; never persist bytes."""
-    from .contract import relative_path
-    relative_path(name)
+
+def observe_file(workspace, name, listed=False):
+    """Bounded, nonblocking, no-follow hash observation; never persist bytes. Git may list names no contract can."""
+    if not listed:
+        from .contract import relative_path
+        relative_path(name)
     directory = None
     fd = None
     try:
@@ -36,6 +39,8 @@ def observe_file(workspace, name):
         return {'status': 'present', 'sha256': hasher.hexdigest(), 'mode': stat.S_IMODE(after.st_mode)}
     except FileNotFoundError:
         return {'status': 'absent'}
+    except NotADirectoryError as error:
+        return {'status': 'absent'} if below_a_file(workspace, parts) else {'status': 'unavailable', 'reason': type(error).__name__}
     except OSError as error:
         return {'status': 'unavailable', 'reason': type(error).__name__}
     finally:
@@ -56,6 +61,9 @@ def observe_tree(directory, parent, name):
         items = []
         with os.scandir(fd) as entries:
             for item in entries:
+                if item.name in DERIVED:
+                    # Running the tests writes bytecode; that is not a change to the work.
+                    continue
                 # Apply the limit while reading, so a huge directory is never loaded whole.
                 count += 1
                 if count > MAX_TREE_ENTRIES:
@@ -64,8 +72,10 @@ def observe_tree(directory, parent, name):
         for item in sorted(items, key=lambda entry: entry.name):
             info = item.stat(follow_symlinks=False)
             path = prefix + item.name
-            hasher.update(json.dumps([path, info.st_mode, info.st_size, info.st_mtime_ns]).encode())
-            if stat.S_ISDIR(info.st_mode):
+            directory_entry = stat.S_ISDIR(info.st_mode)
+            # A directory's own size and time also change when only bytecode is written; its entries are listed below.
+            hasher.update(json.dumps([path, info.st_mode, *([] if directory_entry else [info.st_size, info.st_mtime_ns])]).encode())
+            if directory_entry:
                 child = os.open(item.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
                 try:
                     walk(child, path + '/', depth + 1)
@@ -80,9 +90,9 @@ def observe_tree(directory, parent, name):
             'manifest': hasher.hexdigest(), 'mode': stat.S_IMODE(parent.st_mode)}
 
 
-def observe_artifact(workspace, name):
+def observe_artifact(workspace, name, listed=False):
     """Observe a declared output: exact hash when possible, else weaker metadata."""
-    value = observe_file(workspace, name)
+    value = observe_file(workspace, name, listed)
     if value.get('reason') not in ('not_regular_or_oversized', 'oversized'):
         return value
     parts = Path(name).parts
@@ -100,6 +110,8 @@ def observe_artifact(workspace, name):
         return {'status': 'unavailable', 'reason': str(error)}
     except FileNotFoundError:
         return {'status': 'absent'}
+    except NotADirectoryError as error:
+        return {'status': 'absent'} if below_a_file(workspace, parts) else {'status': 'unavailable', 'reason': type(error).__name__}
     except OSError as error:
         return {'status': 'unavailable', 'reason': type(error).__name__}
     finally:

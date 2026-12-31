@@ -143,7 +143,7 @@ def read_reply(args):
     from pathlib import Path
     from .store import read_bounded
     if not args.content:
-        raise ValueError(args.command + ' requires --content FILE holding the subagent\'s whole reply, saved verbatim under .mission/replies/')
+        raise ValueError(args.command + ' requires --content FILE holding the subagent\'s whole reply, saved verbatim under replies/ in the mission directory')
     data, _ = read_bounded(Path(args.content), MAX_REPLY_BYTES)
     return data.decode('utf-8', 'replace')
 
@@ -253,7 +253,7 @@ def require_for_pass(contract, state):
         return
     text = ('acceptance panel needs ' + '; '.join(result['missing']) + '. Get them with brief --role skeptic and '
             'brief --role reviewer, give each brief to an explore subagent, then skeptic-record or review-record '
-            '--content FILE with its whole reply saved under .mission/replies/ (references/subagents.md)')
+            '--content FILE with its whole reply saved under replies/ in the mission directory (references/subagents.md)')
     if result['mode'] == 'enforce':
         raise ValueError(text)
     print('acceptance panel (observe, not enforced): ' + text)

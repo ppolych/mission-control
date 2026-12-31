@@ -11,6 +11,7 @@ def impact_report(root,symbol):
             'files_examined':0,'truncated':False,
             'warning':'Syntactic/lexical candidates, not resolved bindings or proof of behavior. Confirm using the project LSP and tests.'}
     directories=0
+    limit_reached=False
     for directory,dirs,files in os.walk(root,followlinks=False):
         directories+=1
         if directories>MAX_WALK_DIRECTORIES:result['truncated']=True;break
@@ -19,7 +20,7 @@ def impact_report(root,symbol):
             path=Path(directory)/name
             if path.suffix not in ('.py','.rs','.js','.ts','.tsx','.go','.java','.cs'):continue
             if result['files_examined']>=MAX_IMPACT_FILES:
-                result['truncated']=True
+                result['truncated']=limit_reached=True
                 break
             result['files_examined']+=1
             relative=path.relative_to(root)
@@ -41,7 +42,7 @@ def impact_report(root,symbol):
                                                           or (isinstance(node.func,ast.Attribute) and node.func.attr==symbol)):
                             kind='calls'
                         if kind:hits.append((kind,node.lineno))
-            for number,line in enumerate(text.splitlines(),1):
+            for number,line in enumerate(re.split(r'\r\n|\r|\n',text),1):
                 if re.search(r'(?<!\w)'+re.escape(symbol)+r'(?!\w)',line):hits.append(('references',number))
             for kind,number in sorted(set(hits),key=lambda h:(h[1],h[0])):
                 record={'path':str(relative),'line':number,'analysis':'python_ast' if kind!='references' else 'lexical'}
@@ -49,6 +50,6 @@ def impact_report(root,symbol):
                 else:result['truncated']=True
                 if ('test' in name.lower() or 'tests' in relative.parts) and record not in result['tests'] and len(result['tests'])<MAX_IMPACT_RECORDS:
                     result['tests'].append(record)
-        if result['truncated']:break
+        if limit_reached:break
     return result
 

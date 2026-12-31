@@ -41,7 +41,7 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 - `revision-diff --contract FILE`: compare the proposed contract with the stored parent without mutation.
 - `revise --contract FILE --destination NEW_PATH --reason TEXT`: publish a separate linked schema-3 revision; parent state and approvals stay unchanged.
 - `history`: print schema-3 committed transition events; legacy schema 2 yields an empty list.
-- `start --step ID [--context TEXT] [--revalidate]`: begin an attempt with dependencies complete; controlled gates return 3 before reserving an attempt. In schema 3, `--revalidate` also reopens one completed step whose receipt is stale, for checks only; other steps stay completed, and a current step refuses it. On a `done_verified` mission it reopens the mission for that step alone, archiving the goal review; `finish` and `goal-review` are then needed again.
+- `start --step ID [--context TEXT] [--revalidate]`: begin an attempt with dependencies complete, where `--context` labels the whole attempt; controlled gates return 3 before reserving an attempt. In schema 3, `--revalidate` also reopens one completed step whose receipt is stale, for checks only; other steps stay completed, and a current step refuses it. On a `done_verified` mission it reopens the mission for that step alone, archiving the goal review; `finish` and `goal-review` are then needed again.
 - `approve|deny --step ID --digest HASH --rationale TEXT`: record an explicit user decision for the current presented controlled-mode request.
 - `assess --step ID --check INDEX --verdict pass|fail|unverified --rationale TEXT`: record a manual check judgment; indexes start at zero. Unverified leaves checks waiting, not failed.
 - `verify --step ID`: execute checks and save evidence; exit 1 means failure.
@@ -54,7 +54,7 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 - `--provenance FILE` accepts bounded host JSON for schema-3 verification, criterion and goal reviews,
   skeptic and reviewer records and finding decisions. The shape is in `templates/provenance.json`.
 - `block --step ID --reason TEXT`: park the active step with a nonblank diagnosis.
-- `stop --reason LABEL`: record a non-success stop reason.
+- `stop --reason LABEL`: record a non-success stop reason. It takes no `--rationale`; `resume` records one.
 - `resume`: invalidate completion, preserve counters, and allow revalidation.
   After a failed schema-3 checks-only run, use `recovery` and `recover` for `retry: inspect` before restarting.
   For `retry: safe`, restart with `--revalidate` to repeat the checks without spending an attempt.

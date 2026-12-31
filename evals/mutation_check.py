@@ -28,7 +28,7 @@ MUTANTS = (
      "return list({digest(record['provenance']): record['provenance'] for record in records if 'provenance' in record}.values())"),
     ('ignore_go_build_failure', 'census.py', "or action == 'build-fail'", ''),
     ('ignore_duplicate_go_fields', 'census.py', 'json.loads(line, object_pairs_hook=unique_fields)', 'json.loads(line)'),
-    ('skip_receipt_on_criteria', 'coverage.py', "if row['review'] and any(name in issues for name in row['steps']):", 'if False:'),
+    ('skip_receipt_on_criteria', 'coverage.py', "        if row['review'] and problems:", '        if False:'),
     ('unreadable_evidence_allows_finish', 'next_action.py',
      "return _report('inspect_validation', [], 'Inspect unavailable acceptance evidence before continuing.', root)", 'return None'),
     ('missing_process_claims_output', 'checks.py', 'and started and complete', 'and complete'),
@@ -134,6 +134,14 @@ MUTANTS = (
     ('revision_drops_open_attempt_changes', 'gate.py', "        inherit_observations(parent_contract, parent, contract['revision']['parent_mission'], state, root)", '        pass'),
     ('completed_step_attempted_again', 'lifecycle_verify.py', "        entry.pop('attempt_interrupted', None)", '        pass'),
     ('unreadable_citation_accepted', 'panel.py', "                if finding.get('invalid_evidence'):", '                if False:'),
+    ('relative_diff_hides_paths', 'git_read.py', "               '-c', 'diff.relative=false',\n", ''),
+    ('any_mode_change_certified', 'gate.py', ' or ignores_file_mode(workspace)', ' or True'),
+    ('bytecode_counts_as_work', 'observations.py', "DERIVED = ('__pycache__',)", 'DERIVED = ()'),
+    ('suite_line_counts_as_tests', 'validation_tier.py', "r'\\s*Tests:?\\s'", "r'\\s*Tests?:?\\s'"),
+    ('link_target_ignored', 'scope_check.py', "'target': os.readlink(os.path.join(workspace, path))", "'target': bool(os.readlink(os.path.join(workspace, path)))"),
+    ('linked_parent_is_absent', 'fsio.py', '            return stat.S_ISREG(mode)', '            return True'),
+    ('first_commit_paths_unseen', 'scope_check.py', "start['paths'].get(name) == path_digest(workspace, name)", 'True'),
+    ('changed_note_still_closed', 'next_action.py', "if current_status(record, name, state.get('workspace')) == 'open')", "if record.get('status') == 'open')"),
     ('dedicated_never_refuses', 'scope_check.py', "if names and contract.get('workspace_isolation') == 'dedicated':", 'if False:'),
     ('note_outlives_content', 'scope_check.py', "return record['status'] if path_digest(workspace, name) == record['digest'] else 'open'", "return record['status']"),
     ('unknown_closes_observation', 'scope_check.py', "'unknown': 'open'}", "'unknown': 'stated_not_mine'}"),
@@ -236,11 +244,16 @@ def run_suite(copy, pattern='test*.py'):
 
 
 def judge(copy, hint):
-    """Try the hinted file first; unless a test there fails by name, the whole suite decides."""
+    """Try the hinted file first; unless a test there fails by name, the whole suite decides.
+
+    The whole suite shares one process, so its first failure must repeat with that file alone to count."""
     for pattern in ([hint] if hint and (copy / 'tests' / hint).is_file() else []) + ['test*.py']:
         result = run_suite(copy, pattern)
         caught = [line for line in result.stderr.splitlines() if line.startswith(('FAIL:', 'ERROR:'))]
         if result.returncode and caught:
+            alone = pattern == 'test*.py' and catching_file(caught[0])
+            if alone and not run_suite(copy, alone).returncode:
+                return 'survived', 'only failed after other tests: ' + caught[0]
             return 'caught', caught[0]
     return ('caught', 'nonzero exit') if result.returncode else ('survived', '')
 

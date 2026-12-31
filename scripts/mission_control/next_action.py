@@ -2,10 +2,17 @@
 
 DEFAULT_MISSION = '.mission'
 MAX_NAMED_REVIEWS = 8
+READ_ONLY = ('recovery', 'brief', 'coverage', 'gate')
 
 
 def _report(action, argv, note, root, step=None, requires_user=False):
-    command = list(argv)
+    command = []
+    for word in argv:
+        # argparse reads a value such as -one as a flag unless it is joined to its option.
+        if command and command[-1] in ('--step', '--criterion') and word.startswith('-'):
+            command[-1] += '=' + word
+        else:
+            command.append(word)
     if command and root is not None and str(root) != DEFAULT_MISSION:
         command += ['--mission', str(root)]
     return {'action': action, 'step': step, 'argv': command, 'note': note, 'requires_user': requires_user,
@@ -79,6 +86,8 @@ def _review_advice(contract, items, root, following):
     mapped = [step['id'] for step in contract['steps'] if first['id'] in step.get('acceptance_refs', [])]
     argv = ['criterion-review', '--criterion', first['id'], '--verdict', 'VERDICT', '--rationale', 'TEXT',
             '--evidence-ref', 'check:' + (mapped[0] if len(mapped) == 1 else 'STEP') + ':INDEX']
+    if 'source' in first.get('evidence_kinds', []):
+        argv += ['--evidence-ref', 'source:URL']
     for kind in first.get('evidence_kinds', []):
         argv += ['--evidence-kind', kind]
     others = [item['id'] for item in items[1:]]
@@ -156,7 +165,8 @@ def _panel_step(contract, state, root):
         role, note = 'skeptic', 'Fix what the refuting votes name first; any change makes the old votes stale. '
     command = 'skeptic-record' if role == 'skeptic' else 'review-record'
     return _report('acceptance_panel', ['brief', '--role', role],
-                   note + 'Give the brief to an explore subagent, save its whole reply verbatim under .mission/replies/, then ' + command
+                   note + 'Give the brief to an explore subagent, save its whole reply verbatim under '
+                   + str(root or DEFAULT_MISSION) + '/replies/, then ' + command
                    + ' --content THAT_FILE. Panel needs: ' + needs + '.', root)
 
 
@@ -174,7 +184,9 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
         if goal_review_status(state) == 'missing':
             return _report('goal_review', ['goal-review', '--verdict', 'VERDICT', '--rationale', 'TEXT'],
                            'Compare the combined outcome with the original goal.', root)
-        open_paths = sorted(name for name, record in state.get('scope_observations', {}).items() if record.get('status') == 'open')
+        from .scope_check import current_status
+        open_paths = sorted(name for name, record in state.get('scope_observations', {}).items()
+                            if current_status(record, name, state.get('workspace')) == 'open')
         if open_paths:
             argv = ['scope-note', '--path', open_paths[0], '--disposition', 'mine|not_mine|unknown', '--rationale', 'TEXT']
             return _report('scope_note', argv, 'Inspect the observed change, then record a statement; it is not proof.', root)
@@ -201,6 +213,8 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
             note += (' The repeated failure is the environment, not the code: ' + '; '.join(causes) + '. Say what the check '
                      'needs, such as a running service or a longer verify_timeout through revise.')
         return _report('inspect_stop_reason', [], note, root, requires_user=True)
+    if 'workspace' not in state:
+        return _report('resume', ['resume', '--workspace', 'PATH'], 'This checkpoint pins no workspace. Name the directory the mission works in.', root)
     found = _active_step(contract, state, root, guidance_rows) or _open_step(contract, state, root)
     if found and found['action'] == 'start':
         # Review a finished step while its evidence is at hand, before the next one begins.
@@ -213,6 +227,17 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
         return _completion_action(contract, state, root, coverage) or _report('finish', ['finish'], 'Finish checks current coverage.', root)
     return _report('ask_user', [], 'No step can run: inspect denials, budgets and dependencies, then report them.',
                    root, requires_user=True)
+
+
+def with_controller(report, state, installation, root):
+    """After a skill upgrade every mutating command is refused until the change is acknowledged, so say that first."""
+    recorded = state.get('controller')
+    if (not recorded or recorded['engine_fingerprint'] == installation['engine_fingerprint']
+            or not report['argv'] or report['argv'][0] in READ_ONLY):
+        return report
+    return _report('controller_adopt', ['controller-adopt', '--rationale', 'TEXT'],
+                   'The controller changed since this mission began (' + recorded['version'] + ' to ' + installation['version']
+                   + '). Adopt it only if the user upgraded the skill on purpose; then: ' + report['action'] + '.', root, requires_user=True)
 
 
 def print_hint(contract, state, root):

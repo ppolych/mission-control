@@ -18,6 +18,20 @@ def open_directory_chain(root, parts):
     return directory
 
 
+def below_a_file(root, parts):
+    """True when a parent of the path is a regular file, so the path is absent; a linked parent is not."""
+    current = str(root)
+    for part in parts[:-1]:
+        current = os.path.join(current, part)
+        try:
+            mode = os.lstat(current).st_mode
+        except OSError:
+            return False
+        if not stat.S_ISDIR(mode):
+            return stat.S_ISREG(mode)
+    return False
+
+
 def read_bounded(path, cap, *, dir_fd=None):
     """Read a regular file without following it, refusing oversized or changing files."""
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)

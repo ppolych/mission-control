@@ -59,6 +59,8 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
         if result['code']==0 and not result['census']['satisfied']:
             result.update(code=1,error_type='test_census_mismatch')
             explanation='test census incomplete or unmet: '+str(result['census']['unmet'])
+            if not result['census']['complete'] and '-m' in cmd and 'unittest' in cmd:
+                explanation+='; a test that prints or logs splits its result line, which unittest -b prevents'
     if grade:
         result['grade']=validation_tier.grade(check,output,require_tests=require_tests)
         if require_tests and result['code']==0:

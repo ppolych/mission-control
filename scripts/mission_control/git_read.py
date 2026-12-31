@@ -11,6 +11,8 @@ class GitError(ValueError):
 def run_git(workspace, *args, ok=(0,), literal=True):
     # core.fsmonitor can name a command to run from repository configuration.
     command = ['git', '-C', str(workspace), *(['--literal-pathspecs'] if literal else []), '-c', 'core.fsmonitor=false',
+               # A relative diff would name paths from the workspace and leave out the rest of the repository.
+               '-c', 'diff.relative=false',
                '-c', 'status.submoduleSummary=false', *args]
     result = _run(command, filter_overrides(workspace))
     if result.returncode not in ok:
@@ -37,26 +39,39 @@ def _run(command, overrides=()):
         raise GitError('git could not run: ' + type(error).__name__) from error
 
 
-_FILTERS = {}
+_SETTINGS = {}
 
 
 def filter_overrides(workspace):
+    return _settings(workspace)[0]
+
+
+def ignores_file_mode(workspace):
+    """core.fileMode=false: the file system shows no usable executable bit, so git keeps the one in its index."""
+    return _settings(workspace)[1]
+
+
+def _settings(workspace):
     """Empty every filter driver the configuration names, so comparing work-tree files never runs a clean filter.
 
     git diff against the work tree and git status run filter.<driver>.clean on a file whose stat changed. Reading
     the configuration runs nothing; the result is kept for this process only, one command."""
     key = str(workspace)
-    if key not in _FILTERS:
-        listed = _run(['git', '-C', key, 'config', '-z', '--get-regexp', r'^filter\.'])
+    if key not in _SETTINGS:
+        listed = _run(['git', '-C', key, 'config', '-z', '--get-regexp', r'^(filter\.|core\.filemode$)'])
         names = set()
+        ignores_mode = False
         for item in listed.stdout.split(b'\0') if listed.returncode == 0 else ():
-            name = os.fsdecode(item.split(b'\n', 1)[0])
-            if name.count('.') >= 2:
+            name, _, value = os.fsdecode(item).partition('\n')
+            if name == 'core.filemode':
+                ignores_mode = value.lower() in ('false', 'no', 'off', '0')
+            elif name.count('.') >= 2:
                 names.add(name[len('filter.'):name.rindex('.')])
-        _FILTERS[key] = tuple((option, value) for name in sorted(names)
-                              for option, value in (('filter.' + name + '.clean', ''), ('filter.' + name + '.process', ''),
-                                                    ('filter.' + name + '.required', 'false')))
-    return _FILTERS[key]
+        overrides = tuple((option, value) for name in sorted(names)
+                          for option, value in (('filter.' + name + '.clean', ''), ('filter.' + name + '.process', ''),
+                                                ('filter.' + name + '.required', 'false')))
+        _SETTINGS[key] = overrides, ignores_mode
+    return _SETTINGS[key]
 
 
 def text(result):
@@ -69,4 +84,4 @@ def null_separated(result):
 
 def repository_prefix(workspace):
     """Path of the workspace inside its repository, ending in / unless it is the top."""
-    return text(run_git(workspace, 'rev-parse', '--show-prefix'))
+    return os.fsdecode(run_git(workspace, 'rev-parse', '--show-prefix').stdout).removesuffix('\n')

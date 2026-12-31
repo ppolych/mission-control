@@ -198,7 +198,7 @@ def summary_line_counts(output):
         timed = re.search(r' in [\d.]+m?s\b', line)
         if timed and re.search(r'\d+ (?:deselected|skipped)', line) and not re.search(r'\d+ (?:passed|failed)', line):
             return 0, 0, number_before(line, 'skipped'), 'tests'
-        if re.search(r'\d+ (?:passed|failed|xfailed|xpassed)', line) and (re.search(r' in [\d.]+m?s\b', line) or re.match(r'\s*Tests?:?\s', line)):
+        if re.search(r'\d+ (?:passed|failed|xfailed|xpassed)', line) and (re.search(r' in [\d.]+m?s\b', line) or re.match(r'\s*Tests:?\s', line)):
             failed = number_before(line, 'failed') + number_before(line, 'errors?')
             passed = number_before(line, 'passed') + number_before(line, 'xfailed') + number_before(line, 'xpassed')
             return passed, failed, number_before(line, 'skipped'), 'tests'

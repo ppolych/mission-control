@@ -8,12 +8,12 @@ if sys.version_info < (3, 11):
     sys.exit(2)
 
 # Python searches this directory before the standard library. Only the package itself is found here, and on a
-# Windows drive under WSL each of those searches is slow, so it stays on the path just for that one import.
+# Windows drive under WSL each of those searches is slow, so a command keeps it on the path just for that one import.
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
-sys.path[:] = [entry for entry in sys.path if entry != SCRIPTS]
 sys.path.insert(0, SCRIPTS)
 import mission_control  # noqa: E402,F401
-sys.path.remove(SCRIPTS)
+if __name__ == '__main__':
+    sys.path[:] = [entry for entry in sys.path if entry != SCRIPTS]
 from mission_control.cli import main  # noqa: E402
 from mission_control.loader import install  # noqa: E402
 

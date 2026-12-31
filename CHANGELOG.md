@@ -29,6 +29,26 @@ Test results for each release are in [the validation record](references/operatio
   its budget.
 - Schema 2: record a failed check whatever `effects` holds, and stop advising
   the schema-3 `recovery` command.
+- Judge the whole repository when git is set to `diff.relative=true`. `gate`
+  could certify a commit that also changed files outside the workspace.
+- Leave `__pycache__` out of declared directories, so running the tests no
+  longer counts as an implementation. After an upgrade, a step that declares a
+  directory needs its checks run once more.
+- Notice a retargeted link and a changed file with a backslash in its name in
+  the scope check, and support a repository's first commit during a step.
+- Read `Tests:` lines only, so a Jest run with nothing but `todo` tests no
+  longer counts; accept cargo `should_panic` and doc tests and unusual names of
+  other tests in a census; search the end of a long `red` output too.
+- Certify with `core.fileMode=false`, and verify a directory that became a file.
+- Name a changed controller, a missing workspace, a source reference and the
+  selected mission's replies directory in the next hint.
+- Refuse `--context` outside `start` and `--rationale` with `stop`, which were
+  dropped without a word.
+- Keep a fresh `unmet` verdict on unfinished work from showing as stale, list
+  ignored declared files in `brief`, continue an `impact` scan past an unreadable
+  file, and return no `lessons-search` offset that would be refused.
+- Count a mutant as caught by the whole suite only if the failing test file also
+  fails alone; a failure left by an earlier test proves nothing.
 - Offer reviews only for steps whose evidence is still current, and keep the goal
   and constraints in `handoff --compact`.
 
@@ -354,24 +374,7 @@ Add optional `discipline: strict` in schema 3, enabled in the template. Contract
 
 ## 0.4.0
 
-Changes since 0.3.3:
-
-- Require Python 3.11. Refuse older versions with a clear message.
-- Refuse unknown contract and step fields in new drafts.
-- Add the `applied_incorrect` recovery resolution, based on the latest attempt only.
-- Give larger declared outputs and directories metadata receipts instead of leaving steps stuck.
-- Add step `verify_timeout`, and report the check index, exit status or timeout.
-- Keep reports read-only and usable during `verify`. Only `init` creates a mission directory.
-- Report `goal_review_status`, and require a rationale to resume `human_abort`.
-- Report files skipped by `impact` and `lessons-search`. Serialize repeat records.
-- Map unexpected exceptions to exit 2. Validate stored evidence and observation records.
-- Refuse a mission root inside a declared output, and bound the stored contract read.
-- Commit refusals only when state changes, and archive evidence at `start`.
-- Sync directories after renames, and load modules only when needed.
-- Make the shell wrappers executable. Split the command reference by topic.
-- Add random lifecycle tests, a mutation check, a benchmark and `evals/check_all.sh`.
-
-- Document the installed Nestor skill loader and the absence of a supported pre-tool hook; no speculative adapter is enabled.
+Requires Python 3.11 and refuses unknown fields in new drafts. Added the `applied_incorrect` recovery resolution, metadata receipts for larger outputs and directories, step `verify_timeout` and `goal_review_status`. Reports stay read-only and usable during `verify`, and only `init` creates a mission directory. Refusals commit only when state changes, `start` archives evidence, and unexpected exceptions map to exit 2. Stored evidence is validated, a mission root inside a declared output is refused, and resuming `human_abort` needs a rationale. Added executable wrappers, a split command reference, random lifecycle tests, a mutation check, a benchmark and `evals/check_all.sh`. No supported pre-tool host hook exists, so no adapter is enabled.
 
 ## 0.3.3
 

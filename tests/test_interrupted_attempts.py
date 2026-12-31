@@ -211,6 +211,16 @@ class InterruptedSafe(V3Fixture):
         self.assertEqual(self.call('resume').returncode, 0)
         self.assertEqual(self.call('start', '--step', 'one').returncode, 2)
 
+    def test_work_that_checks_completed_is_not_attempted_again(self):
+        self.assertEqual(self.call('start', '--step', 'one').returncode, 0)
+        (self.root / 'out.txt').write_text('x')
+        self.assertEqual(self.call('resume').returncode, 0)
+        self.assertEqual(self.call('start', '--step', 'one', '--revalidate').returncode, 0)
+        self.assertEqual(self.call('verify', '--step', 'one').returncode, 0)
+        self.assertEqual(self.call('resume').returncode, 0)
+        self.assertEqual(self.call('start', '--step', 'one').returncode, 2)
+        self.assertEqual(self.state()['attempts'], 1)
+
 
 class SchemaTwoAdvice(V3Fixture):
     def setUp(self):

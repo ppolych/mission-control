@@ -119,7 +119,7 @@ def completion_summary(contract, state, coverage=None, scope=None):
 
 def handoff_report(contract, state, root):
     from .guidance import installation_identity, step_guidance
-    from .next_action import next_action
+    from .next_action import next_action, with_controller
     from .recovery import requires_recovery
     active_step_present=any(entry.get('status')=='in_progress' for entry in state['steps'].values())
     steps={}
@@ -141,7 +141,8 @@ def handoff_report(contract, state, root):
         from .coverage import coverage_report
         complete = all(row['status'] == 'completed' for row in steps.values())
         coverage = coverage_report(contract, state, include_stale=complete or state.get('stop_reason') == 'done_verified')
-    report={'installation': installation_identity(), 'mission_directory': str(root.resolve()),
+    installation=installation_identity()
+    report={'installation': installation, 'mission_directory': str(root.resolve()),
             'goal':contract['mission'],'constraints':contract.get('constraints',[]),
             'workspace':state.get('workspace'),'contract_hash':state['contract_hash'],
             'checkpoint':str((root/'state/progress.json').resolve()),
@@ -150,7 +151,7 @@ def handoff_report(contract, state, root):
             'journal_head':(state.get('journal') or [{}])[-1].get('hash'),
             'active_steps':[key for key,value in steps.items() if value['status']=='in_progress'],
             'steps':steps,'stop_reason':state.get('stop_reason'),'goal_review_status':goal_review_status(state),
-            'next_action':next_action(contract, state, root, guidance_rows=steps, coverage=coverage),
+            'next_action':with_controller(next_action(contract, state, root, guidance_rows=steps, coverage=coverage), state, installation, root),
             'pending_approvals':{key:entry['approval_request'] for key,entry in state['steps'].items() if entry.get('status')=='awaiting_approval'},
             'approved_digests':{key:record['digest'] for key,record in state.get('approved_steps',{}).items()},
             'evidence_refs':{key:[{'check':e.get('check'),'code':e.get('code')} for e in entry.get('evidence',[])] for key,entry in state['steps'].items()},

@@ -7,6 +7,7 @@ began plus the declared files git does not track yet, bounded; the brief says wh
 
 ROLES = ('researcher', 'tester', 'skeptic', 'reviewer')
 DIFF_BYTES = 60 * 1024
+MAX_IGNORED = 20
 RUBRIC = """Flag a finding only when all hold: it is a discrete, actionable bug introduced by this work; it would affect
 correctness, security, data or the stated requirements; it does not rest on unstated assumptions; and you can name
 the inputs or conditions that trigger it and the code that is provably affected. Do not flag style, naming,
@@ -108,6 +109,7 @@ def work_text(contract, state):
             parts.append(diff.decode('utf-8', 'replace'))
             size = len(diff)
         untracked = set(null_separated(run_git(workspace, 'ls-files', '-z', '--others', '--exclude-standard', '--', *writes)))
+        ignored = null_separated(run_git(workspace, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', *writes))
     except GitError as error:
         return '(the diff is unavailable: ' + str(error) + '; read the declared files: ' + ', '.join(writes) + ')'
     if base.get('status') != 'commit':
@@ -122,6 +124,10 @@ def work_text(contract, state):
     if size > DIFF_BYTES and parts:
         parts[0] = parts[0][:DIFF_BYTES] + '\n[diff cut at ' + str(DIFF_BYTES) + ' bytes]'
     note = '\nNot included for size; read them yourself: ' + ', '.join(omitted) if omitted else ''
+    ignored = sorted(set(ignored) - untracked)
+    if ignored:
+        note += '\nNot included because git ignores them; read them yourself: ' + ', '.join(ignored[:MAX_IGNORED])
+        note += ' and ' + str(len(ignored) - MAX_IGNORED) + ' more' if len(ignored) > MAX_IGNORED else ''
     if unsafe:
         note += ('\nNot included because they are links or not regular files; do not follow them: ' + ', '.join(unsafe))
     return ('\n'.join(parts) or '(no changes found in the declared files)') + note

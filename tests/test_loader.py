@@ -166,6 +166,14 @@ class SearchPath(unittest.TestCase):
                                     cwd=temporary, capture_output=True, text=True)
             self.assertIn('mission directory does not exist', result.stderr)
 
+    def test_loading_the_entrypoint_as_a_module_keeps_the_search_path(self):
+        code = ('import runpy, sys\nbefore = [entry for entry in sys.path]\nrunpy.run_path(sys.argv[1])\n'
+                'print(all(entry in sys.path for entry in before + [sys.argv[2]]))\n')
+        scripts = str(ROOT / 'scripts')
+        result = subprocess.run([sys.executable, '-c', code, scripts + '/mission.py', scripts], capture_output=True, text=True,
+                                env=dict(os.environ, PYTHONPATH=scripts))
+        self.assertEqual(result.stdout.strip(), 'True', result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

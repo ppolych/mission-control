@@ -46,13 +46,18 @@ def validate_test_first(step):
 
 
 def run_captured(command, workspace, timeout):
-    """Return (status, output); output stays in a temporary file and is never stored."""
+    """Return (status, output), the start and end of a long output; it stays in a temporary file and is never stored."""
     import tempfile
     from .processes import supervised_process
     with tempfile.TemporaryFile() as stream:
         process = supervised_process(command, workspace, False, timeout, output=stream)
         stream.seek(0)
-        return process.returncode, stream.read(MAX_OBSERVED_BYTES).decode('utf-8', 'replace')
+        output = stream.read(MAX_OBSERVED_BYTES)
+        size = stream.seek(0, 2)
+        if size > len(output):
+            stream.seek(max(len(output), size - MAX_OBSERVED_BYTES))
+            output += b'\n' + stream.read(MAX_OBSERVED_BYTES)
+        return process.returncode, output.decode('utf-8', 'replace')
 
 
 def refuse(message):

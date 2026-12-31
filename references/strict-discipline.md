@@ -107,7 +107,8 @@ not invisibly.
 Flow within one step: `start`, write the test, `red`, implement, `verify`.
 
 `red` runs the declared command on the active step and spends no attempt. It records a nonzero exit, unless
-the command timed out, died from a signal or returned 126 or 127. It stores the exit status, the match result
+the command timed out, died from a signal or returned 126 or 127. In a long output, `failure_matches` searches the
+first and last MiB. It stores the exit status, the match result
 and digests of the test files, never the output. `failure_matches` is a heuristic: it shows the output
 resembled what was expected, not that the intended assertion failed. Without it the record says `exit_only`.
 A new function often fails with an import error, so the small-fix template omits it.
@@ -213,6 +214,9 @@ It changes no file, verification or stop reason, and accepts only an observed pa
 | Any | `revise` declaring the path | Removed from observations | Judged as a declared write |
 
 The latest statement applies, and every note stays in history and the journal.
+
+A link is observed by its target, never through it. Bytecode in `__pycache__` is not work and is left out of a
+declared directory.
 
 **Limits.** Ignored files, changes outside the workspace, and a write undone within the step are not seen.
 Outside git nothing is observed. Repository configuration such as a clean filter can still run during
