@@ -79,7 +79,7 @@ def record_decision(contract, state, args):
     require_current(contract, state)
     panel = evaluate(contract, state)
     if args.digest != panel['evidence_digest']:
-        raise ValueError('finding-record needs the current panel evidence digest from status')
+        raise ValueError('finding-record needs the current panel evidence digest from handoff --compact')
     finding = next((row for row in panel['findings'] if row['id'] == args.finding), None)
     if not finding:
         raise ValueError('unknown finding ID')

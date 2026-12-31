@@ -130,8 +130,10 @@ location without line numbers. `status` shows `panel.findings`, their history,
 severity and current disposition. A later clean review cannot erase an open
 blocker. A change in the evidence makes older decisions stale.
 
-After inspecting the current work, use the finding ID and `panel.evidence_digest`
-from `status` and cite a current passed automated check.
+After inspecting the current work, take the finding ID and `evidence_digest` from
+`completion_summary.acceptance_panel` in `handoff --compact`, and cite a current
+passed automated check. `status` has the same digest and the full history, but
+prints the whole checkpoint.
 
 ```bash
 python3 "$M" finding-record --finding "$ID" --digest "$DIGEST" --disposition resolved --evidence-ref check:fix:0 --rationale "Reproduced the reported case and verified the corrected result"

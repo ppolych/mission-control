@@ -2,8 +2,10 @@
 """Break one safety invariant at a time in a scratch copy; the test suite must notice."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -11,6 +13,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = 'scripts/mission_control/'
+# The test file that last caught each mutant. It only decides what runs first, never the outcome.
+HINTS = ROOT / 'evals/mutation_hints.json'
 # name, file, original text, replacement. Each must be caught by at least one test.
 MUTANTS = (
     ('missing_cited_file', 'coverage.py', 'if not cited_files_present(basis, refs):', 'if False:'),
@@ -185,6 +189,7 @@ MUTANTS = (
      "    return _KEPT.setdefault(state['workspace'], Observation(state['workspace'], state.get('validation_mission')))\n\n\n_KEPT = {}"),
     ('stale_list_ignores_receipts', 'coverage.py', "            and not verification_is_current(step, state, observed)]", "            and False]"),
     ('tool_search_shared_between_readings', 'validation_identity.py', 'identities = {} if identities is None else identities', 'identities = globals().setdefault("_TOOLS", {})'),
+    ('compact_hides_open_rows', 'compact_handoff.py', ' and not any(row.get(field) for field in OPEN_FIELDS)', ''),
     ('shared_reading_skips_byte_limit', 'workspace_identity.py', 'if self._files[name][2] > remaining:', 'if False:'),
     ('prove_ignores_control', 'base_proof.py', "if control.get('error') or control['exit_status'] != 0:", 'if False:'),
     ('prove_reverts_tests_too', 'base_proof.py', "                keep_tests_current(top, copy, test_names, budget)", '                pass'),
@@ -208,7 +213,39 @@ def tracked_files():
     return [name for name in names if (ROOT / name).is_file()]
 
 
-def run_mutant(mutant, names):
+def run_suite(copy, pattern='test*.py'):
+    environment = {key: value for key, value in os.environ.items() if key != 'MISSION_RANDOM_SEEDS'}
+    return subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-f', '-p', pattern], cwd=copy,
+                          capture_output=True, text=True, env=environment)
+
+
+def judge(copy, hint):
+    """Try the hinted file first; unless a test there fails by name, the whole suite decides."""
+    for pattern in ([hint] if hint and (copy / 'tests' / hint).is_file() else []) + ['test*.py']:
+        result = run_suite(copy, pattern)
+        caught = [line for line in result.stderr.splitlines() if line.startswith(('FAIL:', 'ERROR:'))]
+        if result.returncode and caught:
+            return 'caught', caught[0]
+    return ('caught', 'nonzero exit') if result.returncode else ('survived', '')
+
+
+def catching_file(detail):
+    """'FAIL: test_a (module.Class.test_a)' names module; a module that cannot load names itself."""
+    match = re.match(r'(?:FAIL|ERROR): (\w+) \((?:unittest\.loader\._FailedTest|(\w+))\.', detail)
+    return (match[2] or match[1]) + '.py' if match else None
+
+
+def read_hints():
+    return json.loads(HINTS.read_text(encoding='utf-8')) if HINTS.is_file() else {}
+
+
+def write_hints(results, known):
+    hints = {name: value for name, value in read_hints().items() if name in known}
+    hints.update({name: catching_file(detail) for name, outcome, detail in results if outcome == 'caught' and catching_file(detail)})
+    HINTS.write_text(json.dumps(hints, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+
+
+def run_mutant(mutant, names, hint=None):
     name, relative, original, replacement = mutant
     with tempfile.TemporaryDirectory() as temporary:
         copy = Path(temporary) / 'repo'
@@ -221,19 +258,15 @@ def run_mutant(mutant, names):
         if text.count(original) != 1:
             return name, 'not_applied', 'expected one match, found ' + str(text.count(original))
         path.write_text(text.replace(original, replacement), encoding='utf-8')
-        environment = {key: value for key, value in os.environ.items() if key != 'MISSION_RANDOM_SEEDS'}
-        result = subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-f'], cwd=copy,
-                                capture_output=True, text=True, env=environment)
-        if result.returncode == 0:
-            return name, 'survived', ''
-        caught = [line for line in result.stderr.splitlines() if line.startswith(('FAIL:', 'ERROR:'))]
-        return name, 'caught', caught[0] if caught else 'nonzero exit'
+        return (name, *judge(copy, hint))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=min(4, os.cpu_count() or 1))
     parser.add_argument('--only', action='append', help='run only this mutant; repeatable')
+    parser.add_argument('--no-hints', action='store_true', help='run the whole suite in order for every mutant')
+    parser.add_argument('--update-hints', action='store_true', help='record which test file caught each mutant')
     args = parser.parse_args()
     known = {mutant[0] for mutant in MUTANTS}
     unknown = sorted(set(args.only or ()) - known)
@@ -241,8 +274,11 @@ def main():
         parser.error('unknown mutant: ' + ', '.join(unknown))
     selected = [mutant for mutant in MUTANTS if not args.only or mutant[0] in args.only]
     names = tracked_files()
+    hints = {} if args.no_hints else read_hints()
     with ThreadPoolExecutor(args.jobs) as pool:
-        results = list(pool.map(lambda mutant: run_mutant(mutant, names), selected))
+        results = list(pool.map(lambda mutant: run_mutant(mutant, names, hints.get(mutant[0])), selected))
+    if args.update_hints:
+        write_hints(results, known)
     for name, outcome, detail in results:
         print(f'{outcome:12} {name}  {detail[:90]}')
     for name, reason in EQUIVALENT.items():

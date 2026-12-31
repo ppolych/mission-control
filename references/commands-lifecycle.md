@@ -50,7 +50,7 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
   With schema-3 `validation.fast`, `verify --step ID --fast` runs only the prerequisites and leaves a passing step active.
   Full verification still requires all checks and manual assessments.
 - `finding-record --finding ID --digest DIGEST --disposition confirmed|false|resolved --evidence-ref check:STEP:INDEX --rationale TEXT`
-  records a decision for a strict panel with `lifecycle`. Read the ID and current evidence digest from `status`.
+  records a decision for a strict panel with `lifecycle`. Read the ID and current evidence digest from `handoff --compact`.
 - `--provenance FILE` accepts bounded host JSON for schema-3 verification, criterion and goal reviews,
   skeptic and reviewer records and finding decisions. The shape is in `templates/provenance.json`.
 - `block --step ID --reason TEXT`: park the active step with a nonblank diagnosis.

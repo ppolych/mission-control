@@ -57,7 +57,7 @@ Where the code lives in `scripts/mission_control/`:
 
 ## Project Structure & Module Organization
 
-Mission Control 0.4.2.26 is a Nestor orchestration skill with a Python core and Bash entrypoints.
+Mission Control 0.4.2.27 is a Nestor orchestration skill with a Python core and Bash entrypoints.
 
 - `VERSION` is the canonical release; keep skill metadata consistent. Contract schemas 2 and 3 are separate from the release version.
 - `SKILL.md` is the concise agent entrypoint; workflow details belong in `references/`.
@@ -179,7 +179,7 @@ Use imperative subjects; describe behavior, validation, and limitations. Exclude
 
 ## Operational Helpers
 
-Version is 0.4.2.26. Every committed change gets the next 0.4.2.x, by explicit author instruction. Keep VERSION, skill metadata
+Version is 0.4.2.27. Every committed change gets the next 0.4.2.x, by explicit author instruction. Keep VERSION, skill metadata
 and current documentation consistent. Keep metrics/handoff/search/impact read-only and all helpers dependency-free.
 Store publication and service observations may update only explicitly selected
 auxiliary files under persistent locks; they grant no lifecycle permissions. Search only
@@ -276,6 +276,8 @@ Collect active-work status once per report and share a call-local requirement
 index between coverage and traceability. Never memoize file observations,
 approvals or receipts across their existing freshness boundaries. Compact handoff
 is read-only, limited to five step rows and advisory; reject --compact elsewhere.
+It omits completed rows unless they still need revalidation, recovery or a decision
+(tests/test_compact_rows.py).
 
 Release publication uses a regular persistent nonblocking lock, handled-error
 rollback and retained recovery files if restoration fails. Never unlink locks.
@@ -305,7 +307,7 @@ refresh. Details: references/controller-activation.md. No host hook is implied.
 
 ## Usability and Recovery Rules
 
-Regressions live in tests/test_review_fixes.py, tests/test_bug_fixes.py, tests/test_stale_revalidation.py, tests/test_refusal_messages.py, tests/test_draft_in_mission.py, tests/test_post_finish.py and tests/test_draft_checks.py. New strict drafts refuse missing check programs and directory watches; a revision carries its parents' started writes to `gate`. A stale step of a done_verified mission reopens alone, archiving the goal review. Draft contracts live in the mission root; the final advisory names unconfirmed red/green. Refusals name what is missing, so an agent need not read the controller. A completed schema-3 step with a stale receipt may be revalidated alone, for checks only; a failed `init --contract` creates nothing, and `init` refuses declared paths inside the mission directory. Random lifecycle invariants live in tests/test_lifecycle_random.py, whose deep-state test keeps sequences from passing vacuously. `evals/mutation_check.py` breaks safety invariants one at a time and every mutant must be caught; run it after changing safety code. Refusals commit only when state changes, and `start` archives previous evidence. `applied_incorrect` depends on `failed_verification`, set by the latest attempt only. Strict field checks run only on new
+Regressions live in tests/test_review_fixes.py, tests/test_bug_fixes.py, tests/test_stale_revalidation.py, tests/test_refusal_messages.py, tests/test_draft_in_mission.py, tests/test_post_finish.py and tests/test_draft_checks.py. New strict drafts refuse missing check programs and directory watches; a revision carries its parents' started writes to `gate`. A stale step of a done_verified mission reopens alone, archiving the goal review. Draft contracts live in the mission root; the final advisory names unconfirmed red/green. Refusals name what is missing, so an agent need not read the controller. A completed schema-3 step with a stale receipt may be revalidated alone, for checks only; a failed `init --contract` creates nothing, and `init` refuses declared paths inside the mission directory. Random lifecycle invariants live in tests/test_lifecycle_random.py, whose deep-state test keeps sequences from passing vacuously. `evals/mutation_check.py` breaks safety invariants one at a time and every mutant must be caught; run it after changing safety code. `evals/mutation_hints.json` names the test file to try first and never decides an outcome; refresh it with `--update-hints` (tests/test_mutation_runner.py). Refusals commit only when state changes, and `start` archives previous evidence. `applied_incorrect` depends on `failed_verification`, set by the latest attempt only. Strict field checks run only on new
 drafts (validate, init --contract, revise, revision-diff), never on frozen contracts.
 Read-only reports take no lock but still refuse a non-regular `.lock` entry. Lock
 contention raises `LockBusy`, an OSError. `applied_incorrect` requires a failed

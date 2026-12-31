@@ -2,7 +2,7 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
-## Unreleased
+## 0.4.2.27
 
 - Run test files in parallel in `check_all.sh`, and fail if a test did not run.
 - Read large checkpoints without copying the earlier parts again.
@@ -13,6 +13,10 @@ Test results for each release are in [the validation record](references/operatio
 - Search `PATH` once per tool name in each reading.
 - Recommend exact validation on the last step only, and `handoff --compact` for
   restoring a mission.
+- Leave finished steps out of the compact handoff and add the panel evidence
+  digest and open findings, so a finding can be decided without `status`.
+- Run the test file that last caught a mutant first in the mutation check. The
+  whole suite still decides when that file does not catch it.
 
 ## 0.4.2.26
 

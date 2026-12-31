@@ -4,7 +4,7 @@ import json
 from test_acceptance_panel import CLEAN, DRAFT, PanelFixture
 
 
-class FindingLifecycle(PanelFixture):
+class FindingFixture(PanelFixture):
     def finished(self, mode='enforce'):
         self.repository()
         draft = self.work / DRAFT
@@ -37,6 +37,8 @@ class FindingLifecycle(PanelFixture):
                          '--disposition', resolution, '--digest', digest or self.panel()['evidence_digest'],
                          '--evidence-ref', ref, '--rationale', 'Checked the cited behavior')
 
+
+class FindingLifecycle(FindingFixture):
     def test_clean_review_cannot_erase_a_blocker_and_line_shift_keeps_identity(self):
         self.finished()
         self.assertEqual(self.reply('review-record', self.finding()).returncode, 0)

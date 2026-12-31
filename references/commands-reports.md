@@ -59,7 +59,7 @@ Prefix resolution is reused only within one allowed-path validation call. Each l
 
 In a continuous session use the latest transition result and hint. After an
 interruption or a missing hint, inspect `handoff --compact` for the pinned
-mission. Inspect `status` for detailed findings, `coverage` for stale evidence
+mission. Inspect `status` for the history of findings, `coverage` for stale evidence
 and `recovery` for uncertain work. A compact handoff gives only the count
 of pending approvals. Retrieve the full request before asking for a decision.
 Repeat `start` with the original mode, including `--revalidate` when applicable,
@@ -105,6 +105,10 @@ attempt consumption or lifecycle transition is introduced.
 `handoff --compact` is an optional read-only projection. It includes installation
 identity, selected root/workspace/contract, stop reason, active step, status counts,
 at most five step rows, next_ready_step, omitted_steps and pending_approval_count.
+Completed steps appear only in `step_counts` and `omitted_steps`, unless one still
+needs revalidation, recovery or a decision. For a panel with `lifecycle`,
+`completion_summary.acceptance_panel` gives the current `evidence_digest` and at
+most five `open_findings`, with `omitted_findings` counting the rest.
 A ready identifier is advisory, not an approval or retry grant. Use plain handoff
 for the complete report. `--compact` on any other subcommand is rejected before
 checkpoint mutation.

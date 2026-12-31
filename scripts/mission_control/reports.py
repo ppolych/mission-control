@@ -94,6 +94,11 @@ def completion_summary(contract, state, coverage=None, scope=None):
         result = evaluate(contract, state)
         panel = {key: result[key] for key in ('mode', 'satisfied', 'current_votes', 'required_votes')}
         panel['blocking_findings'] = len(result['open_findings'])
+        if 'evidence_digest' in result:
+            # What finding-record needs, so an agent need not read the whole checkpoint through status.
+            panel['evidence_digest'] = result['evidence_digest']
+            panel['open_findings'] = [{key: item[key] for key in ('id', 'title', 'severity', 'disposition')}
+                                      for item in result['open_findings']]
     return {
         'exit_label': state.get('stop_reason'),
         'goal_review': goal_review_status(state),

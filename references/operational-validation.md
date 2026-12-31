@@ -16,7 +16,7 @@
 - [Agent-usability review at unchanged 0.3.3](#agent-usability-review-at-unchanged-033)
 - [Performance measurement](#performance-measurement)
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
-are appended below; current release is **0.4.2.26**.
+are appended below; current release is **0.4.2.27**.
 Test counts are the number `unittest` reports (`Ran N tests`), which equals
 `unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
 `def test_` is lower, because test classes inherit test methods from shared fixtures.
@@ -367,29 +367,14 @@ from a changed cited file through checks-only revalidation without an extra
 execution attempt.
 
 ## Release 0.4.2.23 verification
-On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both
-755-test runs, including the symlinked temporary directory. The regular and
-optimized CLI behavioral baseline, template validation, Bash syntax, ShellCheck,
-archive manifest and extracted-install smoke checks passed.
+On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both 755-test runs, including the symlinked temporary directory. The regular and optimized CLI behavioral baseline, template validation, Bash syntax, ShellCheck, archive manifest and extracted-install smoke checks passed.
 
-`python3 evals/mutation_check.py --jobs 12` caught all 97 mutants. Disposable
-Go 1.26.8 runs confirmed that verification rejects a package-only success when
-TestMain exits before running tests and counts a single JSON test result once.
+`python3 evals/mutation_check.py --jobs 12` caught all 97 mutants. Disposable Go 1.26.8 runs confirmed that verification rejects a package-only success when TestMain exits before running tests and counts a single JSON test result once.
 
 ## Release 0.4.2.24 verification
-On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both
-809-test runs, including the symlinked temporary directory. The regular and
-optimized CLI behavioral baselines each passed 6 of 6 probes. Template
-validation, Bash syntax, ShellCheck, the 221-entry manifest and extracted
-installation smoke checks passed. `python3 evals/mutation_check.py --jobs 12`
-caught all 118 mutants. The runner lists three equivalent changes separately.
+On WSL2 Linux 6.18.64.2 and Python 3.14.4, `evals/check_all.sh` passed both 809-test runs, including the symlinked temporary directory. The regular and optimized CLI behavioral baselines each passed 6 of 6 probes. Template validation, Bash syntax, ShellCheck, the 221-entry manifest and extracted installation smoke checks passed. `python3 evals/mutation_check.py --jobs 12` caught all 118 mutants. The runner lists three equivalent changes separately.
 
-Two independent reviews led to regressions for Git replacement objects,
-stale receipts and assessments, contradictory test output, unresolved blockers,
-invalid citations and lost provenance. The corrected version passed the full
-run. A disposable Go 1.26.8 suite passed with the expected name and failed
-with a missing name despite the same aggregate. No agent quality or token
-savings were measured.
+Two independent reviews led to regressions for Git replacement objects, stale receipts and assessments, contradictory test output, unresolved blockers, invalid citations and lost provenance. The corrected version passed the full run. A disposable Go 1.26.8 suite passed with the expected name and failed with a missing name despite the same aggregate. No agent quality or token savings were measured.
 
 ## Release 0.4.2.25 verification
 WSL2 Linux 6.18.64.2, Python 3.14.4. `evals/check_all.sh` passed 838 tests in 486.487 s and 838 with symlinked TMPDIR in 428.378 s. Both behavioral baselines passed 6/6. Template validation, Bash syntax, ShellCheck, the 224-entry manifest and extracted-install smoke checks passed. `python3 evals/mutation_check.py --jobs 12` caught 139/139 mutants, with three equivalent changes listed separately.
@@ -398,3 +383,8 @@ The first mutation run caught 138/139. A new regression for incomplete steps wit
 ## Release 0.4.2.26 verification
 WSL2 Linux 6.18.64.2, Python 3.14.4. `evals/check_all.sh` passed 847 tests in 484.232 s and 847 with symlinked TMPDIR in 444.334 s. Both behavioral baselines passed 6/6 without regressions. Template validation, Bash syntax, ShellCheck, the 225-entry manifest and extracted-install smoke checks passed. `python3 evals/mutation_check.py --jobs 12` caught 149/149 mutants, with three equivalent changes listed separately.
 Using `evals/benchmark.py` timing on three completed exact-validation steps with 1 MiB files and python3, nine-run medians in ms before, after report consolidation and after executable alias deduplication were 469.9, 209.2, 192.8 for coverage, 657.8, 201.5, 190.4 for status and 1067.4, 206.6, 182.2 for compact handoff. On the regular 100-event fixture without exact validation, 15 alternating runs gave 52.2 and 46.9 ms for compact handoff. These are local CLI measurements. No real agent runs or macOS runs were performed.
+
+## Release 0.4.2.27 verification
+WSL2 Linux 6.18.64.2, Python 3.14.4. `evals/check_all.sh` passed 880 tests in 47.426 s and 880 with symlinked TMPDIR in 45.263 s, eight test files at a time and without skips. Both behavioral baselines passed 6/6. Template validation, Bash syntax, ShellCheck, the 233-entry manifest and extracted-install smoke checks passed. `python3 evals/mutation_check.py --jobs 12` caught 156/156 mutants in 59 s with recorded hints, with three equivalent changes listed separately. Each of the seven preceding unreleased commits also passed `evals/check_all.sh` on its own.
+An earlier mutation run let `shared_reading_skips_byte_limit` survive. The byte-limit test now also covers a file another step already read, and it catches that mutant.
+Median CLI times in ms, release 0.4.2.26 then this work before the compact handoff change. Six strict steps with exact validation and a panel over 1,000 files: `skeptic-record` 1891 and 421, `status` 1480 and 339, `handoff --compact` 1524 and 344. A journal of 9,990 events: `status` 289 and 199, `coverage` 202 and 119. `gate --commit` with 20 declared files: 255 and 120, with identical output. Missions with few events and no exact validation did not change measurably. On this WSL machine, 27 of 42 `PATH` directories are Windows ones, and searching them for one tool took 45 ms. These are local CLI measurements. No real agent runs or macOS runs were performed.
