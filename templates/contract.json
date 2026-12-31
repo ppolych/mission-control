@@ -1,50 +1,37 @@
 {
   "schema_version": 3,
   "discipline": "strict",
-  "mission": "Produce the requested artifact",
+  "mission": "Replace with the goal in one line",
   "request": {
     "text": "Replace with the user's whole request, word for word",
     "sources": []
   },
   "constraints": [],
-  "budget": {
-    "max_attempts_per_step": 2,
-    "no_progress_threshold": 2
-  },
+  "budget": {"max_attempts_per_step": 2, "no_progress_threshold": 2},
   "steps": [
     {
       "id": "example-001",
-      "description": "Requested artifact exists and meets acceptance criteria",
+      "description": "Replace with the change, and how the test shows it",
       "depends_on": [],
       "verify": [
-        [
-          "file",
-          "report.txt"
-        ],
-        {
-          "manual": "Given the original goal, constraints and relevant sources, inspect the combined report end to end; assess whether every requested outcome is satisfied and cite content/integration evidence, naming any unsupported gap."
-        }
+        ["exit0", "python3", "-B", "-m", "unittest", "discover", "-s", "tests"]
       ],
       "risk": "low",
       "needs_approval": false,
       "commands": [],
-      "acceptance_refs": [
-        "AC-1"
-      ],
+      "acceptance_refs": ["AC-1"],
       "watch": [],
       "retry": "inspect",
       "effects": {
         "reads": [],
-        "writes": [
-          "report.txt"
-        ],
+        "writes": ["example.py", "tests/test_example.py"],
         "network": "none",
         "external_actions": [],
         "reversible": true
       },
-      "test_first_exempt": {
-        "kind": "docs",
-        "reason": "Replace with test_first for behavior changes; keep a reason when a failing test first is not proportionate."
+      "test_first": {
+        "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests"],
+        "test_paths": ["tests/test_example.py"]
       }
     }
   ],
@@ -52,21 +39,14 @@
   "acceptance": [
     {
       "id": "AC-1",
-      "description": "Given the original request, constraints and relevant sources, when the combined report is reviewed end to end, then every requested outcome is satisfied with supported content.",
-      "quotes": [
-        "Replace with the user's whole request"
-      ],
-      "evidence_kinds": [
-        "content"
-      ]
+      "description": "Replace with what the user will check: given this input, when run, then this result, also on failure",
+      "quotes": ["Replace with the user's whole request"],
+      "evidence_kinds": ["behavior"]
     }
   ],
-  "allowed_paths": [
-    "."
-  ],
+  "allowed_paths": ["."],
   "acceptance_panel": {"mode": "Replace with enforce if the user asked for a panel or an independent review or a mistake would be costly, else none"},
-  "_comment_request": "sources: workspace documents the request relies on. Each criterion quotes the exact words it stands for, from the request or a source. Sentences that ask for nothing, or only for how you work or word the final message, go to \"background\": [\"...\"]. Where words allow two results, state yours: \"readings\": [{\"quote\": \"...\", \"reading\": \"...\"}]. Reviewers judge against the request, not your summary.",
-  "_comment_allowed_paths": "Optional schema-3 workspace-relative artifact prefixes, e.g. [\"out\", \"build\"]. Omit or use [\".\"] for the whole workspace; declarations only, not a shell sandbox.",
-  "_comment_acceptance_panel": "enforce: before init a subagent compares this contract with the request, and after finish others judge the work. observe: the same votes, without refusing. none: only you judge it. Optional: \"skeptics\": 1 to 5, \"review\": true. See references/subagents.md.",
-  "_comment_validation": "For exact validation, output digests, fast checks and named tests see templates/validation-step.json. Strict acceptance_panel can enable lifecycle. Use --provenance with a separate host metadata file."
+  "_comment_request": "sources: documents with rules for this work, not code files. Each criterion quotes the exact words it stands for, from the request or a source. Sentences that ask for nothing, or only for how you work or word the final message, go to request.background: [\"...\"]. Where words allow two results, state yours in request.readings: [{\"quote\": \"...\", \"reading\": \"...\"}]. Reviewers judge against the request, not your summary.",
+  "_comment_steps": "A step without a test: test_first_exempt {\"kind\": \"docs\", \"reason\": \"...\"} instead of test_first. Add {\"manual\": \"question\"} to verify only for what no command can decide: it needs an assess before every verify, and each criterion gets its own review anyway.",
+  "_comment_acceptance_panel": "enforce: before init a subagent compares this contract with the request, and after finish others judge the work. observe: the same votes, without refusing. none: only you judge it. Optional: \"skeptics\": 1 to 5, \"review\": true. See references/subagents.md."
 }

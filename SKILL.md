@@ -15,7 +15,7 @@ Preserve the user's scope, existing authorization, and host permissions.
 
 ## Activate the controller
 
-Loading this skill is not initialization. For an authorized project-changing
+For an authorized project-changing
 mission, select one absolute `.mission/` root and inspect its contract/checkpoint.
 Existing checkpoint: use a successful `handoff --compact` to restore the
 current attempt; do not resume or create a competing mission to refresh context.
@@ -46,13 +46,18 @@ python3 "$SKILL/scripts/mission.py" init --contract .mission/draft-contract.json
 python3 "$SKILL/scripts/mission.py" start --step STEP
 ```
 
-Do the step's work and inspect the actual result, then continue:
+Write the test and show that it fails (not with `test_first_exempt`):
 
 ```bash
-python3 "$SKILL/scripts/mission.py" assess --step STEP --check INDEX --verdict pass --rationale TEXT
+python3 "$SKILL/scripts/mission.py" red --step STEP
+```
+
+Do the work, inspect it, and for a manual check `assess --step STEP --check INDEX --verdict pass --rationale TEXT`. Then:
+
+```bash
 python3 "$SKILL/scripts/mission.py" verify --step STEP
 python3 "$SKILL/scripts/mission.py" criterion-review --criterion AC-1 --verdict supported \
-  --rationale TEXT --evidence-ref check:STEP:INDEX --evidence-kind content
+  --rationale TEXT --evidence-ref check:STEP:INDEX --evidence-kind behavior
 python3 "$SKILL/scripts/mission.py" finish
 python3 "$SKILL/scripts/mission.py" goal-review --verdict pass --rationale TEXT
 ```
@@ -190,4 +195,4 @@ Read only the file a task needs.
 | Design sources and limits | [research](references/research.md) |
 | Recorded test results | [operational validation](references/operational-validation.md) |
 
-Read [Nestor integration](references/nestor-integration.md) when installing or assessing host enforcement. The inspected Nestor build has no configurable pre-tool hook, so no guard is installed. Shell writes remain outside enforcement; a hook alone would not prevent self-approval.
+Read [Nestor integration](references/nestor-integration.md) when installing or assessing host enforcement. Nothing in the host enforces these rules.

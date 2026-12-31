@@ -72,16 +72,18 @@ def record_red(contract, state, step, entry):
     """Return 1 when the command is not red; None when a new red record must be committed."""
     import re
     import subprocess
-    from .approvals import has_approval, requires_approval, validate_approval_workspace
+    from .approvals import require_approval, validate_approval_workspace
     from .discipline import is_strict
     from .observations import artifact_observations, observations, readable_observations
     from .publication import now
     if not is_strict(contract) or 'test_first' not in step:
         raise ValueError('red requires discipline: strict and a step declaring test_first')
-    if entry.get('status') != 'in_progress' or entry.get('revalidating'):
-        raise ValueError('red requires the active step, not checks-only revalidation')
-    if requires_approval(contract, step) and not has_approval(contract, step, state):
-        raise ValueError('step approval missing or stale; resume and request approval again')
+    if entry.get('status') != 'in_progress':
+        raise ValueError('red requires the active step; start it first: start --step ' + step['id'])
+    if entry.get('revalidating'):
+        raise ValueError('red is not for checks-only revalidation; prove --step ' + step['id'] + ' shows that a new or changed test '
+                         'fails without the implementation')
+    require_approval(contract, step, state)
     validate_approval_workspace(state)
     workspace = state['workspace']
     declared = step['test_first']
@@ -105,7 +107,8 @@ def record_red(contract, state, step, entry):
     except OSError as error:
         return refuse('command could not run: ' + type(error).__name__)
     if status == 0:
-        return refuse('command passed; a failing test must come first')
+        return refuse('command passed; a failing test must come first. If the work was finished before this step began, also in a '
+                      'mission this one revises, verify --step ' + step['id'] + ' --already-satisfied --rationale TEXT records that')
     if status < 0 or status in NOT_RUNNABLE_STATUSES:
         return refuse('command could not run to a test result (status ' + str(status) + ')')
     pattern = declared.get('failure_matches')
@@ -182,26 +185,33 @@ def refresh_outcome(step, entry, workspace):
 
 
 def test_first_advice(contract, step, entry, workspace):
-    """The next test-first command for the active step: 'red', 'prove', 'note', or None when the work comes next.
+    """The next test-first command for the active step: 'red', 'prove', 'note', 'satisfied', or None when the work comes next.
 
     red is advised only while the implementation is as the step found it, since red refuses otherwise; prove only
     after the implementation began without a red that confirms it, and only when its files can be observed, since
     prove refuses unreadable tests and an unobservable implementation never yields a current proof; note when a
-    current prove did not confirm the tests and nothing explains why."""
+    current prove did not confirm the tests and nothing explains why; satisfied when a proof shows that the work was
+    there before the step began."""
     from .base_proof import current_result
     from .discipline import is_strict
     from .observations import artifact_observations, observations
     revalidating = entry.get('revalidating', False)
-    if (not workspace or not is_strict(contract) or 'test_first' not in step
-            or revalidating and 'discipline_outcome' in entry):
+    if not workspace or not is_strict(contract) or 'test_first' not in step:
         return None
+    if revalidating and 'discipline_outcome' in entry:
+        # Only a test that changed after its red or its proof can still be shown to fail without the implementation.
+        changed = (entry['discipline_outcome'].get('red_green') in ('confirmed', 'confirmed_against_base')
+                   and red_problem(step, entry, workspace) in ('no red was recorded', 'test files changed after red'))
+        return 'prove' if changed and current_result(step, entry, workspace) is None else None
     implementation = artifact_observations(workspace, implementation_paths(step))
     baseline = entry.get('first_effect_baseline', {})
     started = any(baseline.get(name) != value for name, value in implementation.items())
     notes = entry.get('test_first_notes')
     red = entry.get('red')
     if not red and not started:
-        return None if notes or revalidating else 'red'
+        if notes or revalidating:
+            return None
+        return 'satisfied' if current_result(step, entry, workspace) == 'red_against_base' else 'red'
     if red:
         problem = red_problem(step, entry, workspace)
         if problem is None or implementation == red['implementation']:

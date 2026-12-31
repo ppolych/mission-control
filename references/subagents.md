@@ -74,8 +74,8 @@ everything passes. So keep the user's words in the contract:
 
 - `text` is the user's message, copied and not summarized. Leave out secrets. With several messages, copy each one that
   states a demand on the result. Leave out how to run the mission, such as "use this skill".
-- `sources` are workspace documents that the request relies on. A quote may come from them.
-- `quotes` are the exact words a criterion stands for, whole words and more than a fragment. Drafting refuses a quote that
+- `sources` are workspace documents with rules for this work, not code files. A quote may come from them.
+- `quotes` are the exact words a criterion stands for, whole words, about two of them or more. Drafting refuses a quote that
   is in neither place; line breaks do not matter. Write the criterion so that it says the same as its quotes, also about failures.
 - `background` lists sentences of the request that ask for nothing, or only for how you work or word your final message: a
   criterion for that message could never be met before `finish`. Drafting refuses a sentence that no criterion, reading or

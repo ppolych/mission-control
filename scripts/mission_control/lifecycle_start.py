@@ -16,13 +16,17 @@ def start_step(contract, state, step, entry, args, path):
         validate_approval_workspace(state)
         if requires_recovery(contract, step, entry):
             raise ValueError(recovery_needed(step))
-    active = any(value.get('status') == 'in_progress' for value in state['steps'].values())
-    dependency_open = any(state['steps'].get(name, {}).get('status') != 'completed' for name in step.get('depends_on', []))
-    if entry.get('approval_denied'):
+    def refuse_out_of_order():
+        active = next((name for name, value in state['steps'].items() if value.get('status') == 'in_progress'), None)
+        if active == step['id']:
+            raise ValueError('step ' + active + ' is already active; continue it, then verify')
         if active:
-            raise ValueError('another step active')
-        if dependency_open:
-            raise ValueError('dependency incomplete')
+            raise ValueError('another step active: ' + active + '; verify or block it first')
+        unfinished = [name for name in step.get('depends_on', []) if state['steps'].get(name, {}).get('status') != 'completed']
+        if unfinished:
+            raise ValueError('dependency incomplete: ' + ', '.join(unfinished))
+    if entry.get('approval_denied'):
+        refuse_out_of_order()
         # A repeated refusal changes nothing, so it must not grow the journal.
         if step_budget_exhausted(contract, state):
             state['stop_reason'] = 'blocked'
@@ -45,10 +49,7 @@ def start_step(contract, state, step, entry, args, path):
         raise ValueError('inspect prior work and start --revalidate first')
     if entry.get('status') == 'completed' and not stale:
         raise ValueError('step already completed')
-    if active:
-        raise ValueError('another step active')
-    if dependency_open:
-        raise ValueError('dependency incomplete')
+    refuse_out_of_order()
     if not args.revalidate and state['attempts'] >= mission_attempts(contract):
         state['stop_reason'] = 'max_iterations'
         state['last_update'] = now()

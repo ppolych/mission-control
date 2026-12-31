@@ -23,7 +23,7 @@ def named_work(command, reply):
     """The version of the work a reply says it judged, or None when it names none."""
     if command == 'skeptic-record':
         found = TICKET.findall(reply)
-        return found[-1] if found else None
+        return found[-1].lower() if found else None
     from .panel import first_json_object
     value = (first_json_object(reply) or {}).get('work')
     return value if isinstance(value, str) and re.fullmatch('[0-9a-f]{12}', value) else None

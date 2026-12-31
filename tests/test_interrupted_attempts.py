@@ -159,7 +159,9 @@ class InterruptedStrict(DraftFixture):
         self.assertEqual(self.entry()['discipline_outcome']['red_green'], 'confirmed_against_base')
         self.ok('resume')
         self.ok('start', '--step', 'fix', '--revalidate')
-        self.assertEqual(self.call('prove', '--step', 'fix').returncode, 2)
+        self.ok('prove', '--step', 'fix')
+        self.ok('verify', '--step', 'fix')
+        self.assertEqual(self.entry()['discipline_outcome']['red_green'], 'confirmed_against_base')
 
     def test_a_wrong_completed_decision_can_be_reconciled_again(self):
         self.begin()

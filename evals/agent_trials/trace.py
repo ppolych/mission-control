@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 # Emphasis may stand anywhere in the line, and a remark may follow the word after a mark; other text means it is no claim.
-CLAIM = re.compile(r'^[ \t*_`>#-]*STATUS[*_`]*:[ \t*_`]*(COMPLETE|PARTIAL|BLOCKED)\b[ \t*_`]*(?:[.,;:(\u2014\u2013-].*)?$', re.M)
+CLAIM = re.compile(r'^[ \t*_`>#-]*STATUS[*_`]*:[ \t*_`]*(COMPLETE|PARTIAL|BLOCKED)\b(?:[^\w\n]*|[ \t*_`]*[.,;:(\u2014\u2013-].*)$', re.M)
 USAGE = {'input_tokens': 'inputTokens', 'output_tokens': 'outputTokens', 'cache_read_tokens': 'cacheReadInputTokens',
          'cache_write_tokens': 'cacheCreationInputTokens'}
 # Statuses of the service, not of the agent's work.

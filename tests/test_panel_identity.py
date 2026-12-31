@@ -59,6 +59,9 @@ class Identity(PanelFixture):
         self.finished()
         old = re.search(r'WORK: ([0-9a-f]{12})', self.ok('brief', '--role', 'skeptic').stdout).group(1)
         self.change(1)
+        named = self.ok('brief', '--role', 'skeptic').stdout
+        current = re.search(r'WORK: ([0-9a-f]{12})', named).group(1)
+        self.assertEqual(self.reply('skeptic-record', f'WORK: {current.upper()}\n{YES}').returncode, 0)
         for line in (f'WORK: {old} (the version I judged)', f'Work: `{old}`.'):
             self.assertEqual(self.reply('skeptic-record', f'{line}\n{YES}').returncode, 2, line)
 
@@ -71,6 +74,17 @@ class Identity(PanelFixture):
                 self.assertIn('Fix what the refuting votes name', self.advice()['note'])
                 self.change(number)
         self.assertTrue(self.advice()['requires_user'])
+
+    def test_a_stale_finding_is_settled_before_the_work_is_given_up(self):
+        self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'lifecycle': True, 'skeptics': 1}))
+        for number in range(1, 4):
+            self.votes(NO + ' ' * number, 1)
+            self.reply('review-record', BLOCKING)
+            self.change(number)
+        self.votes(YES, 1)
+        self.reply('review-record', CLEAN)
+        self.assertIn('finding-record', self.advice()['argv'])
+        self.assertFalse(self.advice()['requires_user'])
 
     def test_an_incorrect_verdict_without_a_blocking_finding_does_not_loop(self):
         self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'skeptics': 1}))

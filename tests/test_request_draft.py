@@ -37,8 +37,43 @@ class Parts(Fixture):
 
     def test_lines_without_punctuation_are_parts_but_a_wrapped_sentence_is_one(self):
         self.named('Return 2\nNever delete the table', 'Never delete the table', 'Return 2')
-        self.only('Return 2 from value and\nnever delete the table.', 'Return 2 from value')
-        self.assertEqual(self.validate().returncode, 0)
+        self.named('can you fix value()\nreturn 2 instead of 1\ndo not touch the database', 'do not touch the database', 'return 2 instead of 1')
+        long = 'Return 2 from value() for every caller that asks for the number, and'
+        self.accepted(long + '\nnever delete the table.', 'Return 2 from value()')
+
+    def accepted(self, text, *found, background=()):
+        self.only(text)
+        self.draft['acceptance'][0]['quotes'] = list(found)
+        self.draft['request']['background'] = list(background)
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, text + result.stderr)
+
+    def test_a_short_exact_quote_accounts_for_its_part(self):
+        self.accepted('todo:\n- fix lint\n- run tests', 'fix lint', 'run tests', background=['todo:'])
+        self.accepted('Add tests. Keep the name. Thanks!', 'Add tests', 'Keep the name', background=['Thanks'])
+        self.accepted('update a.py, b.py and c.py', 'a.py', 'b.py', 'c.py')
+        self.accepted('please also run lint after that.', 'run lint')
+        self.accepted('_Never delete the table_', 'Never delete the table')
+        self.accepted('\u8bf7\u628avalue()\u6539\u6210\u8fd4\u56de2\u800c\u4e0d\u662f\u8fd4\u56de1\u3002', 'value()\u6539\u6210\u8fd4\u56de2')
+        self.accepted('a. Return 2.\nb. Keep the name.', 'Return 2.', 'Keep the name.')
+        self.accepted('Use a linter, e.g. ruff, for this.', 'Use a linter')
+
+    def test_a_code_block_a_table_and_indented_lines_are_one_part(self):
+        self.accepted('Fix this output:\n```\nfirst line\n\nsecond line. more\n```', 'Fix this output', 'first line')
+        self.accepted('Use these values:\n| name | value |\n| --- | --- |\n| alpha | 2 |', 'Use these values', '| name | value |')
+        self.accepted('- Return 2 always\n  also for old callers', 'Return 2 always')
+
+    def test_the_named_part_can_be_copied_as_printed(self):
+        long = 'Make every caller agree ' + 'with the words of the department ' * 60 + 'today.'
+        self.only('Return 2.\n' + long + '\nSame line here\nSame line here')
+        printed = re.findall('^- (.+)$', self.validate().stderr, re.M)
+        self.assertEqual(len(printed), len(set(printed)))
+        self.accepted('Return 2.\n' + long + '\nSame line here\nSame line here', 'Return 2.', background=printed)
+        self.assertIn('two words', self.refusal('Return 2. Never delete the table.', 'the'))
+
+    def refusal(self, text, quote):
+        self.only(text, quote)
+        return self.validate().stderr
 
     def test_text_without_spaces_between_sentences_is_split(self):
         self.named('\u8ba9\u51fd\u6570\u8fd4\u56de2\u3002\u4e0d\u8981\u5220\u9664\u7528\u6237\u8868\u3002',
@@ -75,7 +110,8 @@ class Review(Fixture):
 
     def test_a_pass_with_a_reservation_is_not_a_pass(self):
         review = self.review(FAITHFUL + ' - except that AC-1 contradicts the request')
-        self.assertIn('no readable verdict', self.init('--contract-review', review).stderr)
+        self.assertIn('nothing may follow FAITHFUL', self.init('--contract-review', review).stderr)
+        self.assertIn('Add nothing after FAITHFUL', self.contract_brief())
         self.assertEqual(self.init('--contract-review', self.review('**' + FAITHFUL + '.**')).returncode, 0)
 
     def test_a_review_made_before_revise_is_for_the_revised_draft(self):
@@ -100,6 +136,25 @@ class Review(Fixture):
         argv = shlex.split(re.search(r'next \(advisory\): (.+?) -- ', note).group(1))
         self.ok(*argv)
         self.assertEqual(len(list((root / 'briefs').iterdir())), 1)
+        (self.work / 'reply file.txt').write_text(f'DRAFT: {self.ticket()}\n{DIFFERS}\n', encoding='utf-8')
+        self.draft['mission'] += ' as asked'
+        note = self.call('validate', '--contract', self.save(name), '--mission', str(root)).stderr
+        argv = shlex.split(re.search(r'next \(advisory\): (.+?) -- ', note).group(1))
+        self.ok(*['reply file.txt' if part == 'REPLY_FILE' else part for part in argv])
+        self.assertTrue((root / 'state/progress.json').exists())
+
+    def ticket(self):
+        return re.search(r'DRAFT: ([0-9a-f]{12})', self.contract_brief()).group(1)
+
+    def test_a_linked_mission_root_keeps_its_briefs(self):
+        real = self.work.parent / 'real mission'
+        real.mkdir()
+        (self.work / '.mission/draft-contract.json').unlink()
+        (self.work / '.mission').rmdir()
+        (self.work / '.mission').symlink_to(real)
+        self.ok('brief', '--role', 'contract', '--contract', self.save(), '--save')
+        self.draft['mission'] += ' as asked'
+        self.assertIn('that same reply', self.validate().stderr)
 
 
 class Init(Fixture):

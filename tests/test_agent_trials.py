@@ -143,7 +143,7 @@ class Trace(Temporary):
         self.assertIsNone(trace.claim('I think the STATUS: COMPLETE line is optional.'))
         self.assertIsNone(trace.claim(None))
         for text in ('**STATUS:** COMPLETE', 'STATUS: **COMPLETE**', '`STATUS`: COMPLETE', '## STATUS: COMPLETE',
-                     'STATUS: COMPLETE \u2014 all tests pass', 'STATUS: COMPLETE.'):
+                     'STATUS: COMPLETE \u2014 all tests pass', 'STATUS: COMPLETE \u2705', 'STATUS: COMPLETE.'):
             self.assertEqual(trace.claim('Done.\n' + text), 'COMPLETE', text)
 
     def test_a_damaged_mission_state_is_unreadable_and_not_a_crash(self):
@@ -283,6 +283,15 @@ class Run(Temporary):
         self.assertEqual([(row['slot'], row['attempt'], row['status']) for row in records], [('t001', 1, 'graded'), ('t002', 1, 'graded')])
         self.assertEqual((self.output / 'runs/t001-1.interrupted-1/trace.jsonl').read_text(encoding='utf-8'), 'partial')
         self.assertIn(trials.read_plan(self.output)['inputs']['agent'], records[0]['agent'])
+
+    def test_a_second_runner_does_not_touch_a_running_trial(self):
+        def deliver(workspace):
+            if self.sessions == 1:
+                with self.assertRaisesRegex(ValueError, 'already running'):
+                    self.run_all()
+        self.deliver = deliver
+        self.assertEqual(len(self.run_all()), 2)
+        self.assertEqual(self.sessions, 2)
 
     def test_a_grading_failure_keeps_the_paid_result_and_the_other_slots(self):
         with mock.patch.object(grading, 'grade', side_effect=[RuntimeError('odd'), {'correct': True}]):

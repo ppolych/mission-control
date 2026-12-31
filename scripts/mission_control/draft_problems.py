@@ -1,0 +1,56 @@
+"""Name every problem of a draft in one refusal. Each refusal costs the agent a turn that carries its whole context."""
+
+MAX_PROBLEMS = 20
+
+
+def ordinary(contract, workspace):
+    from .contract import validate_allowed_paths, validate_known_fields
+    from .validation import validate
+    validate(contract)
+    validate_known_fields(contract, workspace)
+    validate_allowed_paths(contract, workspace)
+
+
+def separate(contract, workspace):
+    """The same rules in small pieces, so that one failure does not hide the next."""
+    from .contract import require_known_names, validate_advanced, validate_allowed_paths, validate_known_fields
+    from .discipline import validate_discipline, validate_draft_fields
+    from .panel import validate_panel
+    from .request_text import validate_draft
+    from .validation import check_args
+    steps = contract.get('steps') if isinstance(contract, dict) else None
+    for step in steps if isinstance(steps, list) else ():
+        for check in step.get('verify', []) if isinstance(step, dict) else ():
+            if isinstance(check, list):
+                yield lambda check=check: check_args(check)
+        for rule in (validate_discipline, validate_draft_fields):
+            # Rules about one step see only that step.
+            extra = (workspace,) if rule is validate_draft_fields else ()
+            yield lambda rule=rule, extra=extra, step=step: rule(dict(contract, steps=[step]), *extra)
+    yield lambda: validate_advanced(contract)
+    yield lambda: validate_panel(contract)
+    yield lambda: require_known_names(contract)
+    if isinstance(contract, dict) and 'request' in contract:
+        yield lambda: validate_draft(contract, workspace.resolve())
+    yield lambda: validate_known_fields(contract, workspace)
+    yield lambda: validate_allowed_paths(contract, workspace)
+
+
+def require_valid(contract, workspace):
+    """Refuse an invalid draft with all the problems that can be found; the ordinary check alone decides."""
+    try:
+        ordinary(contract, workspace)
+        return
+    except ValueError as error:
+        problems = [str(error)]
+    for rule in separate(contract, workspace):
+        try:
+            rule()
+        except ValueError as error:
+            problems.append(str(error))
+        except Exception:
+            # Something this rule relies on is itself wrong and already named.
+            continue
+    # The request rules report several lines as one problem, and another rule may repeat them.
+    kept = list(dict.fromkeys(problems))
+    raise ValueError('\n'.join(kept[:MAX_PROBLEMS]))

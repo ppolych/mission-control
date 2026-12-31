@@ -25,7 +25,7 @@ two versions of the skill.
 any of them changed, also between two trials, and otherwise starts the trials that have no result yet. An interrupted
 trial starts again, and its old folder stays as `*.interrupted-N`. `summarize --json` gives the totals.
 
-Choose an output directory whose path says nothing about the comparison: the mount table inside the sandbox shows it. The
+Choose an output directory whose path says nothing about the comparison: the mount table and the open files inside the sandbox show it. The
 skill copy leaves out `references/operational-validation.md`, because that file describes these tasks.
 
 ## Rules

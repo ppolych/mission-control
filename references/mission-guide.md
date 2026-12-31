@@ -19,14 +19,14 @@ directory; if it already holds a checkpoint, restore that one instead of draftin
 
 1. Write the draft as `.mission/draft-contract.json`, inside the mission root: hosts such as Nestor refuse file tools
    outside the workspace, and `init` copies it to `contract.json`. A revision draft goes inside the current root too.
-2. Copy the user's request word for word into `request.text`, name the documents it relies on in `request.sources`, and
+2. Copy the user's request word for word into `request.text`, name the documents with its rules, not code files, in `request.sources`, and
    quote the exact words in each criterion's `quotes`: a paraphrase is where a requirement changes its meaning. State your
    reading in `request.readings` where the words allow two results. Sentences that ask for nothing go to `background`.
 3. Write criteria as concrete GIVEN/WHEN/THEN outcomes, with failure cases, and map each to steps. Include one that tests
    whether the combined outcome satisfies the original goal. Keep requirements separate from tactics.
 4. Decide who judges the work in `acceptance_panel`. With `enforce`, one subagent also compares the draft with the
    request before `init`; `validate` prints the command.
-5. Run `validate`, then `init`. Both refuse undecided template text starting with `Replace with`.
+5. Run `validate`, which names all problems it finds at once, then `init`. It refuses undecided template text.
 
 Present the COMPLETE draft with its assumptions. The user reviews or amends it; do not make them co-author it through
 questions, and ask only for consequential missing requirements. Step count never creates a gate, and existing
@@ -38,7 +38,7 @@ separate destination. Existing schema-2 missions stay compatible.
 
 ## Checks and evidence
 
-A check is `{"manual": "..."}` or an exact argv array whose first item is its kind: `["exit0", "PROGRAM", "ARG"]`,
+A check is `{"manual": "..."}`, which needs an `assess` before each `verify`, or an exact argv array whose first item is its kind: `["exit0", "PROGRAM", "ARG"]`,
 `["file", "PATH"]`, `["not_file", "PATH"]`, `["grep", "PATTERN", "FILE"]`, `["not_grep", "PATTERN", "FILE"]` to prove an old
 call or parameter is gone, `["test", "-x", "PATH"]` or `["exec", "BASH TEXT"]`. `grep` checks read one file, never a
 directory. Evidence kinds are `existence`, `content`, `behavior`, `integration`, `manual` and `source`.
@@ -88,7 +88,7 @@ entries, a FIFO or a symlink cannot be observed and needs a contract revision. W
 stale, revalidate that step alone.
 
 Schema 3 may declare mission-level `allowed_paths` (e.g. `["out", "build"]`): every step artifact path must then stay
-inside it. Omitted or `["."]` permits the whole workspace. This validates declarations; it does not create a sandbox.
+inside it, also reads and watched files. Keep `["."]` unless the user limits where you may work. This validates declarations; it does not create a sandbox.
 
 ## Install the controller
 

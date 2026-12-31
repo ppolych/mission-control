@@ -253,7 +253,7 @@ def range_problems(contract, state, workspace, commit, prefix, root):
     if in_mission:
         problems.append({'reason': 'mission_root_in_commit', 'paths': sorted(in_mission),
                          'detail': 'The commit carries files from the mission root, which no receipt covers. Keep the '
-                                   'mission root out of commits, for example in .git/info/exclude, and commit again.'})
+                                   'mission root and its .mission-migration lock out of commits, for example in .git/info/exclude, and commit again.'})
     if outside:
         problems.append({'reason': 'outside_scope', 'paths': sorted(outside), 'ownership': 'unverified',
                          'detail': 'Paths changed since the recorded base are not declared writes; who changed them is unknown. '

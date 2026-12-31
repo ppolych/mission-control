@@ -262,17 +262,16 @@ def describe(run):
 
 def prove(contract, state, step, entry, root):
     """Record a base proof for the active step and return it."""
-    from .approvals import has_approval, requires_approval, validate_approval_workspace
+    from .approvals import require_approval, validate_approval_workspace
     from .discipline import is_strict
     from .publication import now
     if not is_strict(contract) or 'test_first' not in step:
         raise ValueError('prove requires discipline: strict and a step declaring test_first')
     revalidating = entry.get('revalidating', False)
-    if entry.get('status') != 'in_progress' or revalidating and 'discipline_outcome' in entry:
-        raise ValueError('prove requires the active step before verify, not checks-only revalidation; '
-                         'verify records the result as red_green')
-    if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=revalidating):
-        raise ValueError('step approval missing or stale; resume and request approval again')
+    if entry.get('status') != 'in_progress':
+        raise ValueError('prove requires the active step before verify; verify records the result as red_green. Start it first: '
+                         'start --step ' + step['id'] + (' --revalidate' if entry.get('status') == 'completed' else ''))
+    require_approval(contract, step, state, revalidating)
     validate_approval_workspace(state)
     proof = make_proof(contract, state, step, root)
     proof['timestamp'] = now()

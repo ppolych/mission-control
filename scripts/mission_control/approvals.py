@@ -101,6 +101,19 @@ def has_approval(contract, step, state, *, revalidate=False):
     return record.get('digest') == approval_digest(contract, step, state.get('workspace'), request=record)
 
 
+def denied_text(names):
+    return ('The user denied ' + ', '.join(names) + '. Resuming or retrying does not lift that; it needs a contract the user agrees to, '
+            'published with revise.')
+
+
+def require_approval(contract, step, state, revalidate=False):
+    """Refuse gated active work whose approval no longer covers it, and name the way that leaves other steps alone."""
+    if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=revalidate):
+        raise ValueError('step approval missing or stale, because something it covered changed. Run block --step ' + step['id']
+                         + ' --reason TEXT, then recovery --step ' + step['id'] + ' and recover, and request approval again; '
+                         'resume would reopen every step')
+
+
 def validate_approval_workspace(state):
     """A reviewed canonical path must still resolve to that same workspace."""
     value = state.get('workspace')

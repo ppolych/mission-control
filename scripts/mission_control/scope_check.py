@@ -36,14 +36,20 @@ def path_digest(workspace, name):
 def mission_relative(root, workspace):
     if root is None:
         return None
+    root, workspace = Path(root).resolve(), Path(workspace).resolve()
+    # A revision may live in the directory of the mission it revises, which is not work either.
+    while root.parent != workspace and (root.parent / 'state/progress.json').is_file() and (root.parent / 'contract.json').is_file():
+        root = root.parent
     try:
-        return str(Path(root).resolve().relative_to(Path(workspace).resolve()))
+        return str(root.relative_to(workspace))
     except ValueError:
         return None
 
 
 def excluded(name, mission):
-    return bool(mission) and (name.rstrip('/') == mission or name.startswith(mission + '/'))
+    """The mission root, and the lock that publishing a revision leaves beside it, are the controller's own files."""
+    return (bool(mission) and (name.rstrip('/') == mission or name.startswith(mission + '/'))
+            or bool(PUBLICATION_LOCK.fullmatch(name.rsplit('/', 1)[-1])))
 
 
 def bytecode(name):
@@ -212,8 +218,7 @@ def inherit_observations(parent_contract, parent, parent_root, state, root):
         if not active and not entry.get('scope_carried'):
             continue
         # Publishing the revision left its own directory and a persistent lock file beside it.
-        merge_observations(state, step['id'], [item for item in result['observed'] if not excluded(item['path'], mission)
-                                               and not PUBLICATION_LOCK.fullmatch(item['path'].rsplit('/', 1)[-1])])
+        merge_observations(state, step['id'], [item for item in result['observed'] if not excluded(item['path'], mission)])
     if unobserved:
         state['scope_unobserved'] = unobserved
 

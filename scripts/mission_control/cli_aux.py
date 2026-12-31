@@ -92,18 +92,17 @@ def run_migrate(args, root):
 
 def run_contract_brief(args, root):
     """The draft is reviewed before init, so this brief needs no checkpoint."""
-    from .contract import read_draft, validate_known_fields
+    from .contract import read_draft
+    from .draft_problems import require_valid
     from .request_text import review_brief
-    from .validation import validate
     contract = read_draft(args.contract or root / 'contract.json')
-    validate(contract)
-    validate_known_fields(contract, args.workspace)
+    require_valid(contract, Path(args.workspace or Path.cwd()))
     text = review_brief(contract, Path(args.workspace or Path.cwd()).resolve())
     if args.save:
         import sys
         from .brief_file import save
         from .request_text import asked_before
-        print(asked_before(root, contract), end='', file=sys.stderr)
+        print(asked_before(root, contract, args.contract or root / 'contract.json'), end='', file=sys.stderr)
         text = save(root, args.role, text)
     print(text)
     return 0
@@ -167,12 +166,11 @@ def run_helper(args, root):
     if command == 'brief' and args.role == 'contract':
         return run_contract_brief(args, root)
     if command == 'validate':
-        from .contract import read_draft, validate_allowed_paths, validate_known_fields
-        from .validation import advisory_diagnostics, validate
+        from .contract import read_draft
+        from .draft_problems import require_valid
+        from .validation import advisory_diagnostics
         contract = read_draft(args.contract or root / 'contract.json')
-        validate(contract)
-        validate_known_fields(contract)
-        validate_allowed_paths(contract, Path.cwd())
+        require_valid(contract, Path.cwd())
         from .request_text import print_draft_notes
         print_draft_notes(contract, args.contract or root / 'contract.json', root)
         if getattr(args, 'advisory', False):

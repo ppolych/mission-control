@@ -29,12 +29,18 @@ def print_goal_review_notice(state):
     print_unconfirmed(state)
 
 
+def unconfirmed_reason(outcome):
+    from .provenance import bounded_label
+    notes = outcome.get('test_first_notes')
+    return bounded_label(notes[-1]['reason'] if notes else str(outcome.get('revalidation_reason', 'no reason recorded')), 300)
+
+
 def print_unconfirmed(state):
-    names = [name for name, entry in state['steps'].items()
-             if (entry.get('discipline_outcome') or {}).get('red_green') == 'unconfirmed']
+    outcomes = {name: entry.get('discipline_outcome') or {} for name, entry in state['steps'].items()}
+    names = [name + ' (' + unconfirmed_reason(outcome) + ')' for name, outcome in outcomes.items()
+             if outcome.get('red_green') == 'unconfirmed']
     if names:
-        print('Report in the final message: red/green unconfirmed for ' + ', '.join(names)
-              + '; status shows the test_first_notes or revalidation_reason.')
+        print('Report in the final message: red/green unconfirmed for ' + ', '.join(names) + '.')
     not_red = [name for name, entry in state['steps'].items()
                if (entry.get('discipline_outcome') or {}).get('base_proof') == 'not_red']
     if not_red:

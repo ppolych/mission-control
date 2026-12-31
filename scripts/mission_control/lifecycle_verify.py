@@ -3,15 +3,14 @@ from pathlib import Path
 
 
 def assess_step(contract, state, step, entry, args):
-    from .approvals import has_approval, requires_approval, validate_approval_workspace
+    from .approvals import require_approval, requires_approval, validate_approval_workspace
     from .publication import now
     if (entry.get('status') != 'in_progress' or args.check is None or not args.rationale
             or not args.rationale.strip() or not args.verdict):
         raise ValueError('assessment needs active step, check index, verdict and rationale')
     if args.check < 0 or args.check >= len(step['verify']) or not isinstance(step['verify'][args.check], dict):
         raise ValueError('not a manual check')
-    if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=entry.get('revalidating', False)):
-        raise ValueError('step approval missing or stale; resume and request approval again')
+    require_approval(contract, step, state, entry.get('revalidating', False))
     if contract['schema_version'] == 3 or requires_approval(contract, step):
         validate_approval_workspace(state)
     assessment = {'verdict': args.verdict, 'rationale': args.rationale, 'timestamp': now()}
@@ -23,7 +22,7 @@ def assess_step(contract, state, step, entry, args):
 
 
 def verify_step(contract, state, step, entry, args=None, path=None):
-    from .approvals import has_approval, requires_approval, validate_approval_workspace
+    from .approvals import has_approval, require_approval, requires_approval, validate_approval_workspace
     from .validation_run import run_validation
     from .budgets import no_progress_threshold
     from .coverage import verification_artifacts
@@ -37,8 +36,7 @@ def verify_step(contract, state, step, entry, args=None, path=None):
             from .lifecycle_start import recovery_needed
             raise ValueError(recovery_needed(step))
         raise ValueError('start step first: start --step ' + step['id'])
-    if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=entry.get('revalidating', False)):
-        raise ValueError('step approval missing or stale; resume and request approval again')
+    require_approval(contract, step, state, entry.get('revalidating', False))
     if schema3 or requires_approval(contract, step):
         validate_approval_workspace(state)
     if 'workspace' not in state:

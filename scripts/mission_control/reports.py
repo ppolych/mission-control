@@ -117,6 +117,12 @@ def completion_summary(contract, state, coverage=None, scope=None):
     }
 
 
+def agree_with_advice(advice, rows):
+    """The row of the active step names the test-first command that must come before verify."""
+    if advice['action'] in ('red', 'prove', 'test_first_note', 'already_satisfied'):
+        rows[advice['step']]['suggested_action'] = advice['action']
+
+
 def handoff_report(contract, state, root):
     from .guidance import installation_identity, step_guidance
     from .next_action import next_action, with_controller
@@ -160,6 +166,7 @@ def handoff_report(contract, state, root):
     if is_strict(contract):
         from .scope_check import scope_report
         report['scope']=scope_report(contract, state)
+    agree_with_advice(report['next_action'], steps)
     report['completion_summary'] = completion_summary(contract, state, coverage=coverage, scope=report.get('scope'))
     return report
 

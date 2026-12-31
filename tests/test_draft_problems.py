@@ -1,0 +1,58 @@
+"""A refused draft names everything that is wrong with it, so that one correction is enough."""
+import json
+
+from decided_template import decided, without_request
+from test_draft_in_mission import DRAFT, DraftFixture
+
+
+class Problems(DraftFixture):
+    def refused(self, change):
+        self.repository()
+        data = json.loads(decided('contract.json'))
+        change(data)
+        (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
+        result = self.call('validate', '--contract', DRAFT)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertNotIn('internal error', result.stderr)
+        return result.stderr
+
+    def test_problems_of_every_kind_are_named_together(self):
+        def change(data):
+            step = data['steps'][0]
+            step['verify'].append(['python3', '-m', 'unittest'])
+            step['test_first']['command'] = ['python3', '-m', 'unittest', 'tests.test_other']
+            data['acceptance'].append({'id': 'AC-2', 'description': 'd', 'quotes': ['never said']})
+            data['background'] = ['x']
+            data['request']['sources'] = ['docs/none.md']
+        text = self.refused(change)
+        for expected in ('unknown check: python3', 'must also be declared as an exit0 check', 'must map to at least one step',
+                         'background belongs inside request', 'docs/none.md'):
+            self.assertIn(expected, text)
+        self.assertEqual(len(text.splitlines()), len(set(text.splitlines())))
+
+    def test_every_step_and_every_path_is_named(self):
+        def change(data):
+            other = json.loads(json.dumps(data['steps'][0]))
+            other['id'] = 'second'
+            data['steps'].append(other)
+            for step in data['steps']:
+                step['verify'][0][1] = step['test_first']['command'][0] = 'no-such-program'
+                step['effects']['reads'] = ['docs/' + step['id'] + '.md']
+            data['allowed_paths'] = ['example.py', 'tests']
+        text = self.refused(change)
+        for expected in ("example-001: check program 'no-such-program'", "second: check program 'no-such-program'",
+                         "'docs/example-001.md', 'docs/second.md'", 'reads, watched files'):
+            self.assertIn(expected, text)
+
+    def test_a_malformed_draft_is_refused_and_never_crashes(self):
+        for change in (lambda data: data.update(steps='x'), lambda data: data.update(steps=[1, {'id': 'a'}]),
+                       lambda data: data.update(acceptance=[None], request=[]), lambda data: data['steps'][0].update(effects=[], verify=5)):
+            self.setUp()
+            self.refused(change)
+
+    def test_a_valid_draft_is_accepted_silently(self):
+        self.repository()
+        data = without_request(json.loads(decided('contract.json')))
+        (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
+        result = self.call('validate', '--contract', DRAFT)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))

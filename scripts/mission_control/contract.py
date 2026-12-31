@@ -21,8 +21,8 @@ def read_draft(path):
     return json.loads(Path(path).read_text(encoding='utf-8-sig'), object_pairs_hook=fields)
 
 
-def validate_known_fields(contract, workspace=None):
-    """Refuse misspelled fields in new drafts; frozen contracts are not rechecked. Paths belong to workspace, or here."""
+def require_known_names(contract):
+    """Refuse misspelled fields in new drafts; frozen contracts are not rechecked."""
     def unknown(values, allowed):
         return sorted(key for key in values if key not in allowed and not key.startswith('_'))
     names = unknown(contract, CONTRACT_FIELDS)
@@ -34,6 +34,11 @@ def validate_known_fields(contract, workspace=None):
         nested = [name for name in ('sources', 'background', 'readings') if name in names]
         raise ValueError('unknown contract fields: ' + ', '.join(names) + '; check spelling or prefix comments with _'
                          + (''.join('; ' + name + ' belongs inside request' for name in nested)))
+
+
+def validate_known_fields(contract, workspace=None):
+    """What only a new draft must meet. Paths belong to workspace, or to the current directory."""
+    require_known_names(contract)
     if any('validation' in step for step in contract['steps']):
         from .validation_policy import validate_exact_inputs
         validate_exact_inputs(contract, workspace)
@@ -162,6 +167,7 @@ def validate_allowed_paths(contract, workspace=None):
     allowed = [Path(prefix) for prefix in prefixes]
     resolved_prefixes = ([resolved_path(root / prefix) for prefix in allowed]
                          if root is not None and paths else [])
+    outside = []
     for path in paths:
         try:
             relative_path(path, allow_workspace_root=True)
@@ -169,10 +175,14 @@ def validate_allowed_paths(contract, workspace=None):
             raise ValueError('escapes allowed_paths: ' + repr(path) + '; ' + str(error)) from error
         candidate = Path(path)
         if not any(candidate.is_relative_to(prefix) for prefix in allowed):
-            raise ValueError('escapes allowed_paths: ' + repr(path))
+            outside.append(repr(path))
+            continue
         if root is not None:
             resolved = resolved_path(root / candidate)
             if (not resolved.is_relative_to(root)
                     or not any(prefix.is_relative_to(root) and resolved.is_relative_to(prefix)
                                for prefix in resolved_prefixes)):
                 raise ValueError('escapes allowed_paths after workspace resolution: ' + repr(path))
+    if outside:
+        raise ValueError('escapes allowed_paths: ' + ', '.join(dict.fromkeys(outside)) + '; it holds for reads, watched files and file '
+                         'checks too, so add them to it, or use ["."] unless the user limits where you may work')

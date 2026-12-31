@@ -144,7 +144,7 @@ class KnownCorrections(unittest.TestCase):
         text = (ROOT / 'references/evidence-recovery.md').read_text(encoding='utf-8')
         self.assertNotIn('Directory trees and large-file backup are outside', text)
         self.assertNotIn('--mission .mission-r2', text)
-        self.assertIn('--mission mission-r2', text)
+        self.assertIn('--mission .mission/r2', text)
 
 
 if __name__ == '__main__':

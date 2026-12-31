@@ -20,6 +20,21 @@ def revision_diff(parent, proposed):
     return {'parent_contract_hash': digest(parent), 'proposed_contract_hash': digest(proposed), 'changes': changes}
 
 
+def printable_diff(report):
+    """The same comparison without the criteria and request fields that stayed as they were."""
+    shown = []
+    for change in report['changes']:
+        before, after = change['before'], change['after']
+        if change.get('field') == 'acceptance' and isinstance(before, list) and isinstance(after, list):
+            change = dict(change, before=[item for item in before if item not in after], after=[item for item in after if item not in before],
+                          unchanged=sum(item in before for item in after))
+        elif change.get('field') == 'request' and isinstance(before, dict) and isinstance(after, dict):
+            names = [name for name in sorted({*before, *after}) if before.get(name) != after.get(name)]
+            change = dict(change, before={name: before.get(name) for name in names}, after={name: after.get(name) for name in names})
+        shown.append(change)
+    return dict(report, changes=shown)
+
+
 def publish_revision(root, contract, state, args):
     from .publication import digest, now, publish_migration
     from .contract import read_draft, validate_known_fields
@@ -45,7 +60,14 @@ def publish_revision(root, contract, state, args):
     validate(proposed)
     publish_migration(Path(args.destination), proposed,
                       {'parent-contract.json': contract, 'parent-progress.json': state}, backup_dir='lineage')
-    print(json.dumps({'destination': str(Path(args.destination).absolute()), 'revision': proposed['revision']}, indent=2))
+    import shlex
+    import sys
+    shown = {key: value for key, value in proposed['revision'].items() if key != 'changes'}
+    shown['changed'] = [change.get('step') or change['field'] for change in changes['changes']]
+    print(json.dumps({'destination': str(Path(args.destination).absolute()), 'revision': shown}, indent=2))
+    argv = ['init', '--mission', str(args.destination), '--workspace', str(state.get('workspace', 'PATH'))]
+    print('next (advisory): ' + shlex.join(argv) + ' -- Then add --mission ' + shlex.quote(str(args.destination))
+          + ' to every command; nothing done or approved in the parent counts here yet.', file=sys.stderr)
 
 
 def parent_snapshots(contract, root, workspace):

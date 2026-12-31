@@ -49,7 +49,6 @@ class TemplateFlow(unittest.TestCase):
         contract = json.loads(decided('contract.json'))
         command = ['python3', '-B', 'check_app.py']
         step = contract['steps'][0]
-        del step['test_first_exempt']
         step.update(verify=[['exit0', *command]],
                     test_first={'command': command, 'failure_matches': 'wrong value', 'test_paths': ['check_app.py'],
                                 'uncounted_reason': 'A plain script fixture prints no runner summary'})
@@ -65,7 +64,7 @@ class TemplateFlow(unittest.TestCase):
         state = json.loads((self.work / '.mission/state/progress.json').read_text(encoding='utf-8'))
         self.assertEqual(state['steps']['example-001']['discipline_outcome']['red_green'], 'confirmed')
         self.mission('criterion-review', '--criterion', 'AC-1', '--verdict', 'supported', '--rationale', 'Checked',
-                     '--evidence-ref', 'check:example-001:0', '--evidence-kind', 'content')
+                     '--evidence-ref', 'check:example-001:0', '--evidence-kind', 'behavior')
         self.mission('finish')
         self.mission('goal-review', '--verdict', 'pass', '--rationale', 'Fix matches the request')
         self.git('add', 'app.py', 'check_app.py')

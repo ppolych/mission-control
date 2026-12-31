@@ -102,6 +102,9 @@ def step_transition(contract, state, args, path):
         from .lifecycle_start import reopen_finished_mission
         reopen_finished_mission(step, state)
     elif state.get('stop_reason'):
+        if entry.get('approval_denied'):
+            from .approvals import denied_text
+            raise ValueError('mission stopped as ' + str(state['stop_reason']) + '. ' + denied_text([args.step]))
         raise ValueError('resume mission first (stopped as ' + str(state['stop_reason']) + ')')
     if args.command == 'start':
         return start_step(contract, state, step, entry, args, path)

@@ -36,15 +36,19 @@ Use the latest `next (advisory)` on stderr during continuous work. After an
 interruption, restore the selected mission with `handoff --compact`. Inspect
 the full request, recovery report or evidence when the decision requires it.
 
-Perform the requested work, inspect the actual artifact and record the template's manual criterion:
+Write the test first and record that it fails:
 
 ```bash
-python3 "$SKILL/scripts/mission.py" assess --step example-001 --check 1 \
-  --verdict pass --rationale 'report.txt covers the original goal and constraints; source comparison confirms accuracy'
+python3 "$SKILL/scripts/mission.py" red --step example-001
+```
+
+Then do the requested work, inspect the actual result, verify it and review each criterion:
+
+```bash
 python3 "$SKILL/scripts/mission.py" verify --step example-001
 python3 "$SKILL/scripts/mission.py" criterion-review --criterion AC-1 \
-  --verdict supported --rationale 'Inspected report against the original request' \
-  --evidence-ref file:report.txt --evidence-ref check:example-001:1 --evidence-kind content
+  --verdict supported --rationale 'The test covers the requested result; compared with the original request' \
+  --evidence-ref file:example.py --evidence-ref check:example-001:0 --evidence-kind behavior
 python3 "$SKILL/scripts/mission.py" finish
 ```
 
@@ -52,12 +56,12 @@ Re-read the original request and inspect the combined output before reporting do
 
 ```bash
 python3 "$SKILL/scripts/mission.py" goal-review --verdict pass \
-  --rationale 'Combined report.txt outcome answers the original request; cited source and integration evidence agree'
+  --rationale 'The combined result answers the original request; the cited test evidence agrees'
 ```
 
 Initialization pins the workspace for lifecycle checks; later caller directories
-do not change it. Missing manual assessments leave the attempt active: run
-`assess`, then `verify` again without another `start`.
+do not change it. A `{"manual": "..."}` check needs an `assess` before `verify`; a missing
+one leaves the attempt active: run `assess`, then `verify` again without another `start`.
 
 Lifecycle commands always use the stored mission contract; `--contract` applies
 only to initialization and validation. Retries retain prior manual rationale

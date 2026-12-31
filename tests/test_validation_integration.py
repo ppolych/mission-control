@@ -58,7 +58,7 @@ class Integration(V3Fixture):
             hint = json.loads(self.call(*command).stdout)['next_action']
             self.assertEqual(hint['action'], 'inspect_approval')
             self.assertTrue(hint['requires_user'])
-            self.assertEqual(hint['argv'], [])
+            self.assertEqual(hint['argv'][:3], ['block', '--step', 'one'])
 
     def test_watch_drift_after_fast_cannot_use_an_old_approval(self):
         self.data['mode'] = 'controlled'

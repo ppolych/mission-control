@@ -2,6 +2,7 @@
 """Compare the same agent on the same tasks without and with Mission Control. See README.md."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import fcntl
 import hashlib
 import json
 from pathlib import Path
@@ -155,6 +156,15 @@ def run_slot(plan, output, slot, attempt):
 
 def run_trials(args):
     output = args.output.resolve()
+    with open(output / '.run.lock', 'a', encoding='utf-8') as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError('The trials of this plan are already running') from None
+        run_waiting(args, output)
+
+
+def run_waiting(args, output):
     plan = read_plan(output)
     require_unchanged(plan, output)
     if not sandbox.available():

@@ -41,7 +41,10 @@ def run_report(contract, state, args, root):
         report['mission_directory'] = str(root.resolve())
         report['goal_review_status'] = goal_review_status(state)
         from .next_action import with_controller
-        found = next_action(contract, state, root, guidance_rows={row['step']: row for row in report['steps']})
+        rows = {row['step']: row for row in report['steps']}
+        found = next_action(contract, state, root, guidance_rows=rows)
+        from .reports import agree_with_advice
+        agree_with_advice(found, rows)
         report['next_action'] = with_controller(found, state, report['installation'], root)
     elif command == 'metrics':
         from .reports import metrics_report
@@ -80,12 +83,12 @@ def run_report(contract, state, args, root):
         if not args.contract:
             raise ValueError('revision-diff requires proposed --contract')
         from .contract import read_draft, validate_known_fields
-        from .revisions import revision_diff
+        from .revisions import printable_diff, revision_diff
         from .validation import validate
         proposed = read_draft(args.contract)
         validate(proposed)
         validate_known_fields(proposed, state.get('workspace'))
-        report = revision_diff(contract, proposed)
+        report = printable_diff(revision_diff(contract, proposed))
     print(report_text(report))
     return 0
 

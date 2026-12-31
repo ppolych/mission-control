@@ -183,7 +183,7 @@ MUTANTS = (
     ('contract_review_skipped', 'request_text.py', "        if review_needed(contract):\n            raise", '        if False:\n            raise'),
     ('contract_review_of_other_draft', 'request_text.py', "    if not same and not differs:", '    if False:'),
     ('contract_review_of_other_request', 'request_text.py', "    if named[-1][:6] != draft_name(contract)[:6]:", '    if False:'),
-    ('fragment_accounts_for_request', 'request_text.py', "MIN_OVERLAP = 10", 'MIN_OVERLAP = 1'),
+    ('fragment_accounts_for_request', 'request_text.py', "MIN_LETTERS = 6", 'MIN_LETTERS = 1'),
     ('request_unchecked_in_placed_contract', 'cli.py', "            elif 'request' in contract:", '            elif False:'),
     ('panel_version_changes_with_time', 'panel.py', "{key: row[key] for key in RESULT_KEYS if key in row}", 'row'),
     ('forget_bare_snapshot_in_revision', 'scope_check.py',

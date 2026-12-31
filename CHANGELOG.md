@@ -21,10 +21,19 @@ Test results for each release are in [the validation record](references/operatio
 - `init` also refuses template text in `request.text`.
 - The mission guide and the contract template are now enough to draft a mission, and both drafting documents are shorter. Agents had read up to 45 KB of references before starting.
 - After a draft was sent to its contract review, `validate` and `brief` say to `init` with that reply instead of asking for another review.
+- A revision may live at `.mission/r2`. The controller's own lock and the parent mission are no longer counted as work, which had made `gate` refuse correct revisions.
+- The advice names a command that works when the change came before `start`, when a confirmed finding must be fixed, when the user denied a step, and when an approval went stale. It also names the mission directory when that is not `.mission`.
+- `prove` works while a step is only checked again, so a regression test added for a refutation can be confirmed.
+- Refusals name the active step or the open dependency. `finish` prints why red/green is unconfirmed.
+- `revise` prints a summary and the next command, and `revision-diff` leaves out criteria that did not change.
+- Drafting accepts short exact quotes, keeps separate chat lines apart, prints parts that can be copied back, and names the command for a review that says DIFFERS.
+- A second trial runner no longer takes over a running trial.
+- `validate` names all problems of a draft at once. Agents had needed three to five attempts, each with their whole context.
+- The contract templates show a tested code step, with the whole workspace allowed and without a manual check: agents had narrowed the paths by mistake and forgotten to assess the check.
 - Name the valid check kinds and evidence kinds when a contract uses an unknown one, and name `handoff --compact` when `status` gets `--compact`.
-- Running the same checks again no longer gives unchanged work a new version name, which had reopened a settled refutation on steps with `validation`.
+- Running the same checks again no longer gives unchanged work a new version name, which had reopened a settled refutation on steps with `validation`. Votes recorded by an earlier release keep their old name only until the checks run again.
 - A contract review counts only for the same request text and for a real change of the draft, also when it was made before `revise`. `FAITHFUL` with a reservation is unreadable.
-- Drafting splits lists, lines and Chinese or Japanese sentences into parts, and a letter or a short word no longer accounts for a sentence. `init` checks a contract placed by hand too.
+- Drafting splits lists, lines and Chinese or Japanese sentences into parts, keeps a code block or a table as one, and no longer lets a letter or a short word account for a sentence. `init` checks a contract placed by hand too.
 - Panel advice stops after three refused versions with open findings too, no longer repeats after an incorrect verdict without a blocking finding, and goes to the user when the contract declares no writes.
 - `revise` keeps undeclared changes that an attempt of a release before 0.4.2.29 left, and more than 1000 untracked bytecode files no longer stop the scope check.
 - The contract brief names the workspace, and the advised commands work before the mission directory exists and with another `--mission`.

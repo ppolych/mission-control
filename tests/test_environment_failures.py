@@ -24,7 +24,7 @@ class EnvironmentFailures(V3Fixture):
         self.verify_once()
         status = json.loads(self.call('status').stdout)
         self.assertEqual(status['stop_reason'], 'no_progress')
-        self.assertIn('the environment, not the code: one check 0 timed out', status['next_action']['note'])
+        self.assertIn('usually the environment: one check 0 timed out', status['next_action']['note'])
 
     def test_a_command_that_cannot_run_is_named(self):
         self.step['verify'] = [['exit0', 'bash', '-c', 'exit 127']]

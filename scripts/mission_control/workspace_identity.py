@@ -7,6 +7,7 @@ import stat
 from .fsio import below_a_file, open_directory_chain
 from .observations import DERIVED
 from .publication import digest
+from .scope_check import excluded
 from .settings import MAX_TREE_DEPTH, MAX_TREE_ENTRIES
 
 MAX_FILE = 16 * 1024 * 1024
@@ -22,10 +23,6 @@ def git_context(workspace):
     if fmt not in ('sha1', 'sha256'):
         raise ValueError('unsupported Git object format')
     return fmt, head
-
-
-def excluded(name, mission):
-    return bool(mission) and (name == mission or name.startswith(mission + '/'))
 
 
 def derived(name):

@@ -26,16 +26,19 @@ def section(text, title):
     return text[start:following if following != -1 else len(text)]
 
 
+TEST = "mkdir -p tests; printf 'import unittest, example\\nclass T(unittest.TestCase):\\n    def test_value(self): self.assertEqual(example.VALUE, 2)\\n' > tests/test_example.py"
+
+
 def with_work(blocks):
-    """The documents leave the work to the agent between the first two command blocks."""
-    return '\n'.join([blocks[0], "printf 'report\\n' > report.txt", *blocks[1:]])
+    """The documents leave the test and then the work to the agent, around the block that records the failing test."""
+    return '\n'.join([blocks[0], TEST, blocks[1], "printf 'VALUE = 2\\n' > example.py", *blocks[2:]])
 
 
 def skill_commands():
     block = with_work(bash_blocks(section((ROOT / 'SKILL.md').read_text(encoding='utf-8'), 'Command path')))
-    block = block.replace('check:STEP:INDEX', 'check:example-001:1')
-    block = block.replace('--step STEP', '--step example-001').replace('--check INDEX', '--check 1')
-    return block.replace('TEXT', "'Inspected the actual artifact'")
+    block = block.replace('check:STEP:INDEX', 'check:example-001:0')
+    block = block.replace('--step STEP', '--step example-001')
+    return block.replace('TEXT', "'Inspected the actual result'")
 
 
 def readme_commands():
@@ -81,7 +84,7 @@ class DocumentedFlows(ShellBase):
         for name in SHELLS:
             with self.subTest(shell=name):
                 shutil.rmtree(self.workspace / '.mission', ignore_errors=True)
-                (self.workspace / 'report.txt').unlink(missing_ok=True)
+                (self.workspace / 'example.py').unlink(missing_ok=True)
                 result = self.run_script(name, readme_commands())
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assert_completed()
@@ -92,7 +95,7 @@ class DocumentedFlows(ShellBase):
                 shutil.rmtree(self.workspace / '.mission', ignore_errors=True)
                 (self.workspace / '.mission').mkdir()
                 shutil.copyfile(self.workspace / 'contract.json', self.workspace / '.mission/draft-contract.json')
-                (self.workspace / 'report.txt').unlink(missing_ok=True)
+                (self.workspace / 'example.py').unlink(missing_ok=True)
                 result = self.run_script(name, skill_commands())
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assert_completed()

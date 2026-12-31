@@ -14,7 +14,7 @@ def print_unrecorded(root, role, text, state):
     named = re.compile(r'^(?:WORK: |\{"work": ")([0-9a-f]{12})', re.M)
     key = 'votes' if role == 'skeptic' else 'reviews'
     known = {row['work_digest'][:12] for row in state.get('acceptance_panel', {}).get(key, [])} | set(named.findall(text)[-1:])
-    earlier = set()
+    earlier, root = set(), root.resolve()
     for path in sorted((root / DIRECTORY).glob(role + '-*.txt'))[:MAX_BRIEFS]:
         data = read_new_file(root, DIRECTORY + '/' + path.name, MAX_BRIEF_BYTES)
         earlier.update(named.findall((data or b'').decode('utf-8', 'replace'))[-1:])
