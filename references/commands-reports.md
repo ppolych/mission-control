@@ -7,7 +7,7 @@
 - [Continuation hints and installation identity](#continuation-hints-and-installation-identity)
 - [Next action](#next-action)
 - [Structural traceability in evidence-audit](#structural-traceability-in-evidence-audit)
-- [Compact handoff and structural indexing](#compact-handoff-and-structural-indexing)
+- [Compact reports and structural indexing](#compact-reports-and-structural-indexing)
 - [Report behavior](#report-behavior)
 
 Read-only commands and how to interpret them.
@@ -59,7 +59,7 @@ Prefix resolution is reused only within one allowed-path validation call. Each l
 
 In a continuous session use the latest transition result and hint. After an
 interruption or a missing hint, inspect `handoff --compact` for the pinned
-mission. Inspect `status` for the history of findings, `coverage` for stale evidence
+mission. Inspect `status` for the history of findings, `coverage --compact` for stale evidence
 and `recovery` for uncertain work. A compact handoff gives only the count
 of pending approvals. Retrieve the full request before asking for a decision.
 Repeat `start` with the original mode, including `--revalidate` when applicable,
@@ -106,7 +106,7 @@ execution-context workflow (`references/execution-context.md`) for a selected mi
 decision log and combined-outcome review. No new command, schema field, authority,
 attempt consumption or lifecycle transition is introduced.
 
-## Compact handoff and structural indexing
+## Compact reports and structural indexing
 
 `handoff --compact` is an optional read-only projection. It includes installation
 identity, selected root/workspace/contract, stop reason, active step, status counts,
@@ -116,8 +116,13 @@ needs revalidation, recovery or a decision. For a panel with `lifecycle`,
 `completion_summary.acceptance_panel` gives the current `evidence_digest` and at
 most five `open_findings`, with `omitted_findings` counting the rest.
 A ready identifier is advisory, not an approval or retry grant. Use plain handoff
-for the complete report. `--compact` on any other subcommand is rejected before
-checkpoint mutation.
+for the complete report.
+
+`coverage --compact` counts every criterion by state and gives detail for at most ten
+that still need a review, with the earlier verdict, rationale and references. It also
+lists every stale step and every invalid exact receipt. `omitted_open_criteria` counts
+the open rows left out. Signatures and file hashes are only in plain `coverage`.
+`--compact` on any other subcommand is rejected before checkpoint mutation.
 
 Active-work status is collected once per report. Acceptance-to-step indexes are
 local to each call and shared by coverage/traceability in evidence-audit. They

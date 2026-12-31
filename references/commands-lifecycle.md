@@ -34,7 +34,7 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 - `validate --contract FILE`: validate schema-2/3 JSON without executing checks.
 - `init --contract FILE [--workspace PATH]`: initialize a mission without replacing existing state.
 - `status`: print checkpoint JSON.
-- `coverage`: show schema-3 requirement mappings and current/stale verdicts.
+- `coverage [--compact]`: show schema-3 requirement mappings and current/stale verdicts; `--compact` details only open criteria.
 - `criterion-review --criterion ID --verdict supported|unmet|unverified --rationale TEXT [--evidence-ref REF ...]`: record an evidence-linked acceptance judgment.
 - `recovery --step ID`: show current schema-3 recovery evidence and report digest.
 - `recover --step ID --digest HASH --resolution completed|not_applied|applied_incorrect|partial|unknown --rationale TEXT`: reconcile uncertain effects without executing or refunding attempts.

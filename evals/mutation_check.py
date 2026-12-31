@@ -195,6 +195,8 @@ MUTANTS = (
     ('review_offered_before_all_steps', 'next_action.py', "and all(state['steps'].get(step['id'], {}).get('status') == 'completed' for step in index[item['id']])]", ']'),
     ('recorded_verdict_offered_again', 'next_action.py', "if item['id'] not in reviewed and", 'if'),
     ('reviews_precede_recovery', 'next_action.py', "    if found and found['action'] == 'start':\n", "    if found:\n"),
+    ('compact_coverage_hides_stale', 'compact_handoff.py', "if row['status'] != 'supported' or row['stale']]", "if row['status'] == 'unmet']"),
+    ('compact_coverage_skips_stale_steps', 'cli.py', "include_stale=args.compact", "include_stale=False"),
     ('compact_hides_open_rows', 'compact_handoff.py', ' and not any(row.get(field) for field in OPEN_FIELDS)', ''),
     ('shared_reading_skips_byte_limit', 'workspace_identity.py', 'if self._files[name][2] > remaining:', 'if False:'),
     ('prove_ignores_control', 'base_proof.py', "if control.get('error') or control['exit_status'] != 0:", 'if False:'),

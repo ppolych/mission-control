@@ -54,7 +54,10 @@ def run_report(contract, state, args, root):
     elif command == 'coverage':
         from .coverage import coverage_report
         validate_approval_workspace(state)
-        report = coverage_report(contract, state)
+        report = coverage_report(contract, state, include_stale=args.compact)
+        if args.compact:
+            from .compact_handoff import compact_coverage
+            report = compact_coverage(report)
     elif command == 'recovery':
         from .recovery import recovery_report
         from .transitions import find_step

@@ -72,7 +72,7 @@ FLAGS = (
     ('--report', {'help': 'derived report file for cache-save'}),
     ('--redacted', {'action': 'store_true', 'help': 'assert the cached report holds no raw payloads'}),
     ('--max-age', {'type': int, 'default': 86400, 'help': 'cache age limit in seconds'}),
-    ('--compact', {'action': 'store_true', 'help': 'handoff only: at most five step rows'}),
+    ('--compact', {'action': 'store_true', 'help': 'handoff: at most five step rows; coverage: detail for open criteria only'}),
     ('--role', {'choices': ['researcher', 'tester', 'skeptic', 'reviewer'], 'help': 'brief: the subagent role to write a prompt for'}),
     ('--advisory', {'action': 'store_true', 'help': 'validate only: emit deterministic structural warnings without changing validation'}),
 )
@@ -109,8 +109,8 @@ def reject_misplaced_flags(args):
         raise ValueError('--fast is only for verify without --already-satisfied')
     if args.role and args.command != 'brief':
         raise ValueError('--role is only for brief')
-    if args.compact and args.command != 'handoff':
-        raise ValueError('--compact is only for handoff')
+    if args.compact and args.command not in ('handoff', 'coverage'):
+        raise ValueError('--compact is only for handoff and coverage')
     if args.already_satisfied and args.command != 'verify':
         raise ValueError('--already-satisfied is only for verify')
     if args.commit and args.command != 'gate':

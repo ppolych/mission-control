@@ -1,7 +1,8 @@
-"""A bounded projection of the complete read-only handoff report."""
+"""Bounded projections of the complete read-only handoff and coverage reports."""
 from collections import Counter
 
 
+MAX_OPEN_CRITERIA = 10
 OPEN_FIELDS = ('needs_revalidation', 'recovery_required', 'approval_denied')
 
 
@@ -52,3 +53,19 @@ def compact_handoff(report):
     if 'scope' in report:
         result['open_scope_observations'] = report['scope']['open']
     return result
+
+
+def compact_coverage(report):
+    """Counts for every criterion, detail only for those that still need a review, and every stale step.
+
+    An open criterion keeps its earlier verdict and rationale; signatures and file hashes stay in the full report."""
+    rows = report['criteria']
+    open_rows = [row for row in rows if row['status'] != 'supported' or row['stale']]
+    criteria = []
+    for row in open_rows[:MAX_OPEN_CRITERIA]:
+        review = row['review']
+        if review:
+            review = {key: review[key] for key in ('verdict', 'rationale', 'evidence_refs')}
+        criteria.append(dict(row, review=review))
+    counts = Counter('stale' if row['stale'] else row['status'] for row in rows)
+    return dict(report, compact=True, counts=dict(counts), criteria=criteria, omitted_open_criteria=len(open_rows) - len(criteria))

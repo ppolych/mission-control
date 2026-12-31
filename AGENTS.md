@@ -276,9 +276,10 @@ acceptance reviews and combined-goal review. Tests: tests/test_execution_context
 Collect active-work status once per report and share a call-local requirement
 index between coverage and traceability. Never memoize file observations,
 approvals or receipts across their existing freshness boundaries. Compact handoff
-is read-only, limited to five step rows and advisory; reject --compact elsewhere.
+is read-only, limited to five step rows and advisory. `coverage --compact` details at most ten open
+criteria and never hides a stale step; reject --compact elsewhere.
 It omits completed rows unless they still need revalidation, recovery or a decision
-(tests/test_compact_rows.py).
+(tests/test_compact_rows.py, tests/test_compact_coverage.py).
 
 Release publication uses a regular persistent nonblocking lock, handled-error
 rollback and retained recovery files if restoration fails. Never unlink locks.

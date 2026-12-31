@@ -82,7 +82,7 @@ def _review_advice(contract, items, root, following):
     for kind in first.get('evidence_kinds', []):
         argv += ['--evidence-kind', kind]
     others = [item['id'] for item in items[1:]]
-    note = 'Inspect the evidence, then record what it shows.'
+    note = 'Inspect the evidence, then record what it shows; `coverage --compact` lists what is open.'
     if others:
         note += ' Also ready for review: ' + ', '.join(others[:MAX_NAMED_REVIEWS])
         note += ' and ' + str(len(others) - MAX_NAMED_REVIEWS) + ' more.' if len(others) > MAX_NAMED_REVIEWS else '.'
@@ -114,9 +114,9 @@ def _completion_action(contract, state, root, coverage):
     stale = coverage['stale_steps']
     if stale:
         finished = state.get('stop_reason') == 'done_verified'
-        note = ('Inspect coverage for changes, including controller identity, before rerunning this step alone; '
+        note = ('Inspect `coverage --compact` for changes, including controller identity, before rerunning this step alone; '
                 'this reopens the mission for a new finish and goal review.' if finished else
-                'Inspect coverage for the stale evidence, rerun the checks, then review the criteria again.')
+                'Inspect `coverage --compact` for the stale evidence, rerun the checks, then review the criteria again.')
         return _report('revalidate', ['start', '--step', stale[0], '--revalidate'], note, root, stale[0])
     unsupported = [row for row in coverage['criteria'] if row['status'] != 'supported']
     if unsupported:

@@ -12,6 +12,8 @@ Test results for each release are in [the validation record](references/operatio
 - Name the criteria a finished step made ready for review in the next hint,
   before the next `start`, with the step filled in the evidence reference.
   Reviews and the following command can share one shell call.
+- Add `coverage --compact`: counts for every criterion, detail only for open
+  ones, and every stale step. Hints now point to it.
 
 ## 0.4.2.27
 

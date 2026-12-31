@@ -136,7 +136,7 @@ Checks must be safe to rerun; manual judgments cannot override them. Each has a 
 `verify_timeout`), and two timeouts stop the mission as `no_progress`. Respect budgets and never reset counters. Never replay
 uncertain side effects: use `recovery`, inspect files and external outcomes, then `recover`. `partial` or `unknown` stays blocked,
 and `not_applied` must not be recorded for work that happened; for reversible local work that failed verification, use `applied_incorrect`. Only supported, current criteria allow schema-3 `finish`.
-When `finish` names a stale step, inspect `coverage` and run `start --step ID --revalidate` on that step,
+When `finish` names a stale step, inspect `coverage --compact` and run `start --step ID --revalidate` on that step,
 assess its manual checks again, `verify`, and review its criteria again. Never narrow `writes`, start a new mission or
 copy earlier verdicts to get around it. After `finish`, the same command reopens the mission for that step alone;
 never `resume` for this, since it reopens every step. Mission setup is not a step; new work after `finish` needs a
