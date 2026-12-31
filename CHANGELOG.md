@@ -2,7 +2,7 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
-## Unreleased
+## 0.4.2.28
 
 - Read all controller modules together when the skill is installed on a slow
   drive, such as a Windows drive under WSL, and stop searching the skill

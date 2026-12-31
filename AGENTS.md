@@ -58,7 +58,7 @@ Where the code lives in `scripts/mission_control/`:
 
 ## Project Structure & Module Organization
 
-Mission Control 0.4.2.27 is a Nestor orchestration skill with a Python core and Bash entrypoints.
+Mission Control 0.4.2.28 is a Nestor orchestration skill with a Python core and Bash entrypoints.
 
 - `VERSION` is the canonical release; keep skill metadata consistent. Contract schemas 2 and 3 are separate from the release version.
 - `SKILL.md` is the concise agent entrypoint; workflow details belong in `references/`.
@@ -180,7 +180,7 @@ Use imperative subjects; describe behavior, validation, and limitations. Exclude
 
 ## Operational Helpers
 
-Version is 0.4.2.27. Every committed change gets the next 0.4.2.x, by explicit author instruction. Keep VERSION, skill metadata
+Version is 0.4.2.28. Every committed change gets the next 0.4.2.x, by explicit author instruction. Keep VERSION, skill metadata
 and current documentation consistent. Keep metrics/handoff/search/impact read-only and all helpers dependency-free.
 Store publication and service observations may update only explicitly selected
 auxiliary files under persistent locks; they grant no lifecycle permissions. Search only
@@ -305,7 +305,7 @@ refresh. Details: references/controller-activation.md. No host hook is implied.
 
 ## Strict Discipline
 
-`discipline: strict` is an optional schema-3 field; contracts without it keep their behavior and frozen contracts are not upgraded. Details: references/strict-discipline.md. Keep these true: git observation never claims who changed a path, ownership stays unverified, and nothing is ever reverted automatically; `prove` puts files back only in a temporary copy outside the workspace, writes nothing through a link, and a failed control is `inconclusive`, never red (tests/test_base_proof.py). An unavailable scope check is reported as not performed, never as passed. `gate` stays read-only and only passes content a receipt can prove. Red/green records facts, not test quality, and never asks for work to be undone. A check repeating an external action is refused only on new strict drafts, by exact text, as a heuristic. Regressions: tests/test_discipline.py, test_test_first.py, test_scope_check.py, test_gate.py, test_gate_refs.py, test_external_checks.py, test_small_fix.py, test_gate_push.py. `gate --remote-sha` refuses work older than the mission, except that a first push cannot tell earlier commits apart. Naming the skill requires a mission; that rule is an instruction, not enforcement.
+`discipline: strict` is an optional schema-3 field; contracts without it keep their behavior and frozen contracts are not upgraded. Details: references/strict-discipline.md. Keep these true: git observation never claims who changed a path, ownership stays unverified, and nothing is ever reverted automatically; `prove` puts files back only in a temporary copy outside the workspace, writes nothing through a link, and a failed control is `inconclusive`, never red (tests/test_base_proof.py). An unavailable scope check is reported as not performed, never as passed. An interrupted attempt keeps its strict obligations: its undeclared changes carry over, also into a revision, and checks alone can complete a step that never passed only with a recorded outcome (tests/test_interrupted_attempts.py). Git settings must not change what is seen or certified (tests/test_git_settings.py). `gate` stays read-only and only passes content a receipt can prove. Red/green records facts, not test quality, and never asks for work to be undone. A check repeating an external action is refused only on new strict drafts, by exact text, as a heuristic. Regressions: tests/test_discipline.py, test_test_first.py, test_scope_check.py, test_gate.py, test_gate_refs.py, test_external_checks.py, test_small_fix.py, test_gate_push.py. `gate --remote-sha` refuses work older than the mission, except that a first push cannot tell earlier commits apart. Naming the skill requires a mission; that rule is an instruction, not enforcement.
 
 ## Usability and Recovery Rules
 
