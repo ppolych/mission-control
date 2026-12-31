@@ -48,7 +48,8 @@ observed scope. The controller does not sandbox commands or authenticate receipt
 
 Coverage, finish and goal review recheck the evidence. Each coverage report reads
 the workspace, tools and commit once and judges every exact receipt against that
-reading, so all its steps describe the same content. A file changed while the
+reading, so all its steps describe the same content. The panel does the same each
+time it identifies the current work. A file changed while the
 report runs may appear only in the next report. Verification still reads
 everything again before and after each check. Use checks-only revalidation
 when a later step changes the workspace. A verification on uncommitted content

@@ -9,6 +9,7 @@ Test results for each release are in [the validation record](references/operatio
 - Look up all declared paths of a commit in one bounded git listing in `gate`.
 - Read the workspace, tools and commit once per coverage report and judge every
   exact receipt against that reading. Checks still read everything again.
+- Share one reading in the stale-step list and in each panel digest too.
 
 ## 0.4.2.26
 

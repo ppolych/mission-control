@@ -48,8 +48,8 @@ def verification_issue(step, state, observed=None):
     return None
 
 
-def verification_is_current(step, state):
-    return verification_issue(step, state) is None
+def verification_is_current(step, state, observed=None):
+    return verification_issue(step, state, observed) is None
 
 
 def shared_observation(contract, state):
@@ -61,8 +61,9 @@ def shared_observation(contract, state):
 
 
 def stale_steps(contract, state):
+    observed = shared_observation(contract, state)
     return [step['id'] for step in contract['steps'] if state['steps'].get(step['id'], {}).get('status') == 'completed'
-            and not verification_is_current(step, state)]
+            and not verification_is_current(step, state, observed)]
 
 
 def revalidation_hint(contract, state):

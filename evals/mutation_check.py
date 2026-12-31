@@ -183,6 +183,7 @@ MUTANTS = (
     ('gate_reads_oversized_blob', 'gate.py', 'if size > MAX_OBSERVED_BYTES:', 'if False:'),
     ('observation_kept_between_calls', 'validation_identity.py', "    return Observation(state['workspace'], state.get('validation_mission'))",
      "    return _KEPT.setdefault(state['workspace'], Observation(state['workspace'], state.get('validation_mission')))\n\n\n_KEPT = {}"),
+    ('stale_list_ignores_receipts', 'coverage.py', "            and not verification_is_current(step, state, observed)]", "            and False]"),
     ('shared_reading_skips_byte_limit', 'workspace_identity.py', 'if self._files[name][2] > remaining:', 'if False:'),
     ('prove_ignores_control', 'base_proof.py', "if control.get('error') or control['exit_status'] != 0:", 'if False:'),
     ('prove_reverts_tests_too', 'base_proof.py', "                keep_tests_current(top, copy, test_names, budget)", '                pass'),

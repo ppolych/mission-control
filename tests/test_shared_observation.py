@@ -1,4 +1,4 @@
-"""One coverage report reads the workspace once; every later report and every check boundary reads it again."""
+"""One report or panel digest reads the workspace once; every later one and every check boundary reads it again."""
 import os
 from pathlib import Path
 import sys
@@ -7,7 +7,7 @@ from unittest.mock import patch
 from strict_fixture import StrictFixture
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from mission_control import coverage, validation_identity, workspace_identity  # noqa: E402
+from mission_control import coverage, panel, validation_identity, workspace_identity  # noqa: E402
 
 
 class SharedObservation(StrictFixture):
@@ -95,6 +95,34 @@ class SharedObservation(StrictFixture):
             report = self.reads(self.state())[0]
         self.assertEqual(report['invalid_validation'], [])
         self.assertEqual(listed.call_count, 1)
+
+    def counted_files(self, action):
+        original = workspace_identity.file_identity
+        with patch.object(workspace_identity, 'file_identity', side_effect=original) as files:
+            value = action()
+        return value, [call.args[1] for call in files.call_args_list]
+
+    def test_panel_digest_reads_each_file_once_and_sees_the_next_change(self):
+        self.finish_steps()
+        state = self.state()
+        before, files = self.counted_files(lambda: panel.work_digest(self.data, state))
+        self.assertIn('input', files)
+        self.assertEqual(len(files), len(set(files)))
+        self.assertEqual(panel.work_digest(self.data, state), before)
+        self.write('input', 'changed!')
+        self.assertNotEqual(panel.work_digest(self.data, state), before)
+
+    def test_stale_step_list_reads_each_file_once_and_sees_the_next_change(self):
+        self.finish_steps()
+        state = self.state()
+        stale, files = self.counted_files(lambda: coverage.stale_steps(self.data, state))
+        self.assertEqual(stale, [])
+        self.assertIn('input', files)
+        self.assertEqual(len(files), len(set(files)))
+        self.write('ignored-two', 'changed')
+        self.assertEqual(coverage.stale_steps(self.data, state), ['two'])
+        self.write('input', 'changed!')
+        self.assertEqual(coverage.stale_steps(self.data, state), list(self.NAMES))
 
     def test_separate_receipt_checks_do_not_share_a_reading(self):
         self.finish_steps()

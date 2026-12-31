@@ -318,7 +318,7 @@ missing review through `goal_review_status` instead of moving the label.
 
 A coverage report checks each required step receipt once. Handoff uses the
 same report for its advice and summary. All exact receipts of one coverage
-report share one `Observation` of the workspace, tools and commit. Never keep
+report, one stale-step list or one panel digest share one `Observation` of the workspace, tools and commit. Never keep
 an `Observation` across commands, reports or check boundaries: `verify` takes a
 new one around each check. Recheck evidence on every new command
 and at lifecycle boundaries. Resolve executable aliases within one

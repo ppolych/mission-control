@@ -76,8 +76,9 @@ def work_digest(contract, state):
     from .publication import digest
     content = content_digest(contract, state)
     if contract.get('acceptance_panel', {}).get('lifecycle') or any('validation' in step for step in contract['steps']):
-        from .coverage import verification_is_current
-        checks = {step['id']: [verification_is_current(step, state), state['steps'].get(step['id'], {}).get('evidence', [])]
+        from .coverage import shared_observation, verification_is_current
+        observed = shared_observation(contract, state)
+        checks = {step['id']: [verification_is_current(step, state, observed), state['steps'].get(step['id'], {}).get('evidence', [])]
                   for step in contract['steps']}
         return digest([content, checks])
     return content
