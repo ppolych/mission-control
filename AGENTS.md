@@ -89,6 +89,7 @@ Requires Linux (including WSL2) or macOS, Python 3.11+, Bash, standard Unix tool
 ```bash
 evals/check_all.sh
 python3 scripts/mission.py --version
+python3 evals/run_tests.py
 python3 -m unittest discover -s tests -v
 python3 evals/run_behavioral.py --baseline evals/baseline-control-plane.json
 python3 evals/mutation_check.py
@@ -99,6 +100,8 @@ python3 scripts/package_release.py
 ```
 
 Run everything from the repository root, because tests resolve `scripts/mission.py` relative to the working directory. No formatter or build step exists. A change to the skill needs both the unit suite and the behavioral baseline. The baseline covers CLI conformance only, so do not claim autonomy gains without reviewed real agent runs (`evals/nestor_trials.py`, `evals/agent-scenarios.md`).
+
+`evals/run_tests.py` runs the same tests as the serial command, one process per file and up to eight at a time, and fails if any discovered test did not run (tests/test_parallel_runner.py). Tests must therefore not share state outside their own temporary directory.
 
 There is no hosted CI: run `evals/check_all.sh` on each supported platform (it also repeats the suite with a symlinked `TMPDIR`, as macOS has). Tests must resolve temporary paths before comparing them. Run from the repository root. Focused example: `python3 -m unittest discover -s tests -k GoalReviewLifecycle -v`.
 

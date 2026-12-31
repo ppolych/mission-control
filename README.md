@@ -136,6 +136,8 @@ There is no hosted CI. Run every check on each platform you use:
 evals/check_all.sh
 ```
 
+It runs up to eight test files at a time. For the unit tests alone, use `python3 evals/run_tests.py`, with `--jobs 1` to run one file at a time.
+
 After changing safety code, also run `python3 evals/mutation_check.py`. Use `python3 evals/benchmark.py` before optimizing. Results are recorded in [the validation record](references/operational-validation.md).
 
 The CLI behavioral probes are not a model benchmark. Actual agent behavior has not been measured; prepare real sessions with `python3 evals/nestor_trials.py prepare --output PATH` and follow [the trial protocol](evals/agent-scenarios.md).

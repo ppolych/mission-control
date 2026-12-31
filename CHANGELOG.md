@@ -2,6 +2,10 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## Unreleased
+
+- Run test files in parallel in `check_all.sh`, and fail if a test did not run.
+
 ## 0.4.2.26
 
 - Check each required step receipt once per coverage report and derive handoff

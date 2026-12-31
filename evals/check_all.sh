@@ -11,12 +11,12 @@ echo "== platform: $(uname -sr), $(python3 --version)"
 
 export MISSION_REQUIRE_SHELLS=1
 echo "== unit tests, with more random lifecycle seeds"
-MISSION_RANDOM_SEEDS=200 python3 -m unittest discover -s tests
+MISSION_RANDOM_SEEDS=200 python3 evals/run_tests.py
 
 echo "== unit tests with a symlinked temp directory, as on macOS"
 mkdir "$work/real"
 ln -s "$work/real" "$work/link"
-TMPDIR="$work/link" python3 -m unittest discover -s tests
+TMPDIR="$work/link" python3 evals/run_tests.py
 
 echo "== behavioral probes"
 python3 evals/run_behavioral.py --baseline evals/baseline-control-plane.json >/dev/null
