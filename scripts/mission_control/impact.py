@@ -33,7 +33,7 @@ def impact_report(root,symbol):
             hits=[]
             if path.suffix=='.py':
                 try:tree=ast.parse(text)
-                except (SyntaxError,ValueError):tree=None
+                except (SyntaxError,ValueError,RecursionError,MemoryError):tree=None
                 if tree:
                     for node in ast.walk(tree):
                         kind=None

@@ -28,4 +28,5 @@ def publish_store(path, content, base_hash):
             if store_snapshot(path)[0]['base_hash'] != base_hash:
                 raise ValueError('store changed while staging')
         replace_atomically(path, data, mode, unchanged)
-    return store_snapshot(path)[0]
+        # Another writer may publish as soon as the lock is free, and its hash is not this writer's.
+        return store_snapshot(path)[0]

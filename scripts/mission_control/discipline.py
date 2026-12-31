@@ -217,7 +217,8 @@ def step_outcome(contract, state, step, entry, args, root=None):
         check_step(contract, state, step, entry, root)
         return dict(result, outcome='no_change', rationale=args.rationale)
     if step['effects']['writes'] and not changed:
-        hint = ('. If the work was not applied after all, block this step and reconcile it again' if revalidating else '')
+        again = 'start it again without --revalidate' if step.get('retry') == 'safe' else 'reconcile it again'
+        hint = '. If the work was not applied after all, block this step and ' + again if revalidating else ''
         raise ValueError('no declared write changed since this step began; do the work, or if the requested state '
                          'already exists use verify --already-satisfied --rationale TEXT' + hint)
     if 'test_first' in step:

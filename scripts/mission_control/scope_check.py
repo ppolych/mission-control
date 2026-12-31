@@ -119,12 +119,25 @@ def begin_step(entry, state, root):
     entry['scope_start'] = snapshot(state['workspace'], root)
 
 
+def begin_checks(contract, step, entry, state, root):
+    """Checks alone may complete work that never passed: its interruption was carried, so only new changes count here.
+
+    Before 0.4.2.29 an interruption could leave just its snapshot. Other steps have worked since, so their writes do not count."""
+    if 'scope_start' in entry:
+        carry(entry, state, root, sorted({name for other in contract['steps'] for name in other['effects']['writes']}))
+    begin_step(entry, state, root)
+
+
 def interrupt_attempt(step, entry, state, root):
     """Keep what an unfinished attempt changed outside its writes, because the next attempt takes a new snapshot."""
-    if entry.get('status') != 'in_progress' or entry.get('revalidating') or 'scope_start' not in entry:
-        return
-    start = entry['scope_start']
-    result = compare(start, snapshot(state['workspace'], root), step['effects']['writes'], state['workspace'], root)
+    if (entry.get('status') == 'in_progress' and 'scope_start' in entry
+            and not (entry.get('revalidating') and 'discipline_outcome' in entry)):
+        carry(entry, state, root, step['effects']['writes'])
+
+
+def carry(entry, state, root, declared):
+    start = entry.pop('scope_start')
+    result = compare(start, snapshot(state['workspace'], root), declared, state['workspace'], root)
     names = None
     if result['status'] == 'performed':
         names = [item['path'] for item in result['observed']]
@@ -134,9 +147,20 @@ def interrupt_attempt(step, entry, state, root):
     entry.setdefault('scope_carried', []).append({'start': start, 'paths': names})
 
 
-def observe_attempts(step, entry, workspace, root):
+def put_back(entry, state, end, root):
+    """Paths another step's interrupted attempt changed that are again as that attempt found them."""
+    names = set()
+    for other in state['steps'].values():
+        for item in other.get('scope_carried', []) if other is not entry else ():
+            earlier = compare(item['start'], end, [], state['workspace'], root)
+            if earlier['status'] == 'performed' and item['paths'] is not None:
+                names |= set(item['paths']) - {seen['path'] for seen in earlier['observed']}
+    return names
+
+
+def observe_attempts(step, entry, state, root):
     """The active attempt, plus changes of interrupted attempts that are still there; None in paths means all."""
-    declared = step['effects']['writes']
+    declared, workspace = step['effects']['writes'], state['workspace']
     end = snapshot(workspace, root)
     result = {'status': 'performed', 'head_moved': False, 'observed': []}
     if entry.get('status') == 'in_progress':
@@ -152,6 +176,9 @@ def observe_attempts(step, entry, workspace, root):
             settled.setdefault(name, found.get(name))
     result['observed'] = ([seen for seen in result['observed'] if seen['path'] not in settled]
                           + [seen for seen in settled.values() if seen])
+    if result['observed']:
+        restored = put_back(entry, state, end, root)
+        result['observed'] = [seen for seen in result['observed'] if seen['path'] not in restored]
     result['observed'].sort(key=lambda seen: seen['path'])
     return result
 
@@ -159,19 +186,28 @@ def observe_attempts(step, entry, workspace, root):
 def inherit_observations(parent_contract, parent, parent_root, state, root):
     """A revision started during an attempt keeps what that attempt changed outside its declared writes."""
     mission = mission_relative(root, state['workspace'])
+    unobserved = dict(parent.get('scope_unobserved', {}))
     for step in parent_contract['steps']:
         entry = parent.get('steps', {}).get(step['id'], {})
-        if 'scope_start' not in entry or entry.get('status') != 'in_progress' and not entry.get('scope_carried'):
+        active = entry.get('status') == 'in_progress' and 'scope_start' in entry
+        result = entry.get('scope_check', {'status': 'performed'})
+        if active or entry.get('scope_carried'):
+            result = observe_attempts(step, entry, {'workspace': state['workspace'], 'steps': parent['steps']}, parent_root)
+        if result['status'] != 'performed':
+            # A revision must not turn work nobody could observe into work that was observed.
+            unobserved[step['id']] = 'in the mission this one revises: ' + str(result.get('reason', 'not performed'))
+        if not active and not entry.get('scope_carried'):
             continue
-        result = observe_attempts(step, entry, state['workspace'], parent_root)
         # Publishing the revision left its own directory and a persistent lock file beside it.
         merge_observations(state, step['id'], [item for item in result['observed'] if not excluded(item['path'], mission)
                                                and not PUBLICATION_LOCK.fullmatch(item['path'].rsplit('/', 1)[-1])])
+    if unobserved:
+        state['scope_unobserved'] = unobserved
 
 
 def check_step(contract, state, step, entry, root):
     """Record what was seen before checks run; only a declared dedicated workspace can refuse."""
-    result = observe_attempts(step, entry, state['workspace'], root)
+    result = observe_attempts(step, entry, state, root)
     names = [item['path'] for item in result['observed']]
     if names and contract.get('workspace_isolation') == 'dedicated':
         raise ValueError('undeclared changes observed in a workspace declared dedicated: ' + ', '.join(names)
@@ -214,10 +250,12 @@ def record_note(contract, state, args):
 
 
 def validate_scope_state(state):
-    records = state.get('scope_observations', {})
-    if not isinstance(records, dict):
+    if not isinstance(state.get('scope_unobserved', {}), dict):
         raise ValueError('invalid scope observations')
-    for record in records.values():
+    groups = [state.get(key, {}) for key in ('scope_observations', 'scope_declared')]
+    if not all(isinstance(records, dict) for records in groups):
+        raise ValueError('invalid scope observations')
+    for record in [record for records in groups for record in records.values()]:
         if (not isinstance(record, dict) or record.get('status') not in STATUSES
                 or not isinstance(record.get('digest'), str) or not isinstance(record.get('notes'), list)):
             raise ValueError('invalid scope observation')

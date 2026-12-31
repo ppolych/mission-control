@@ -21,6 +21,8 @@ def step_guidance(contract, state, step, active_step_present=None):
                if isinstance(check, dict) and str(i) not in entry.get('manual', {})]
     unresolved = [i for i in range(len(step['verify']))
                   if entry.get('manual', {}).get(str(i), {}).get('verdict') == 'unverified']
+    exhausted = (entry.get('budget_exhausted') or entry.get('attempts', 0) >= attempts_per_step(contract)
+                 or state['attempts'] >= mission_attempts(contract))
     if entry.get('approval_denied'):
         action = 'respect_denial'
     elif state.get('stop_reason'):
@@ -40,9 +42,7 @@ def step_guidance(contract, state, step, active_step_present=None):
         action = 'complete_active_step'
     elif entry.get('needs_revalidation') and not (entry.get('attempt_interrupted') and entry.get('failed_verification')):
         action = 'inspect_then_revalidate'
-    elif (entry.get('budget_exhausted')
-          or entry.get('attempts', 0) >= attempts_per_step(contract)
-          or state['attempts'] >= mission_attempts(contract)):
+    elif exhausted:
         action = 'inspect_budget'
     else:
         action = 'inspect_then_start'

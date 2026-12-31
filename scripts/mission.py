@@ -27,13 +27,29 @@ def report_unexpected(error):
     if os.environ.get('MISSION_DEBUG'):
         import traceback
         traceback.print_exc()
+    if isinstance(error, RecursionError):
+        print('input is nested too deeply', file=sys.stderr)
+        return
     print('internal error: ' + type(error).__name__ + ': ' + str(error)[:200], file=sys.stderr)
 
 
+def finish(code):
+    """Keep the exit code when the output cannot be written, for example to a closed pipe: the command has completed."""
+    try:
+        sys.stdout.flush()
+    except OSError as error:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        print('output could not be written (' + str(error) + '); the command completed', file=sys.stderr)
+    sys.exit(code)
+
+
 if __name__ == '__main__':
+    if sys.stdout is not None and sys.stdout.errors == 'strict':
+        # A file name or title outside the encoding must not stop a command after its work.
+        sys.stdout.reconfigure(errors='backslashreplace')
     try:
         install()
-        sys.exit(main(sys.argv[1:]))
+        finish(main(sys.argv[1:]))
     except (ValueError, OSError, KeyError, StopIteration, TypeError, IndexError) as error:
         print(str(error) or type(error).__name__, file=sys.stderr)
         sys.exit(2)

@@ -11,6 +11,22 @@ Test results for each release are in [the validation record](references/operatio
 - Read the files of an exact validation in parallel when the workspace is on a slow drive. Each file is still read again at every boundary.
 - Start fewer git processes in `start`, `verify` and `gate`, which now reads all committed files through one process.
 - Print reports as JSON with one line per top-level field, without the nested indentation. The fields are unchanged.
+- `gate` no longer certifies work after an undeclared change made during checks that never passed, an attempt that could not be observed before a revision, or a path declared by only one revision in between.
+- Checks alone no longer blame a step for files another step declared, and removing the leftover of another step's interrupted attempt is not a change.
+- A strict `retry: safe` step that an older release interrupted can be started again, and hints no longer loop when its checks can never pass because no work was done.
+- End a running check when the controller receives SIGTERM or SIGHUP, as from a host timeout. It kept running and could overlap the next `verify`. SIGKILL cannot be handled.
+- `cache-save` replaces only an existing cache record. It could overwrite the contract, the checkpoint or any other file.
+- Refuse in new drafts what exact validation could never verify: paths outside the workspace or inside the mission, directories, and missing tools.
+- Refuse a contract too large to read back before creating anything, and a contract that repeats a field, such as `risk`, in one object.
+- Untracked `__pycache__` files no longer count as a change during exact validation.
+- `service-record` never shortens a longer Retry-After, and `store-publish` always returns the hash of its own content.
+- `migrate` writes a contract that `validate` accepts and keeps unknown legacy fields under a `_` name.
+- A panel review that lists the same finding twice is recorded instead of refused.
+- `status` names `controller-adopt` after an upgrade, as `handoff` does. Hints work for paths that begin with a dash.
+- `grep` and `not_grep` checks read a file named `-` instead of the empty standard input.
+- Keep the exit code when output cannot be written, print names outside the encoding, and name nested JSON, `VERIFY_TIMEOUT` and malformed stored records instead of failing with a raw error.
+- The release archive no longer depends on the builder's umask.
+- Correct the WSL, subagent and evidence examples that failed as written.
 
 ## 0.4.2.28
 

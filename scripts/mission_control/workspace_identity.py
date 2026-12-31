@@ -5,6 +5,7 @@ from pathlib import Path
 import stat
 
 from .fsio import below_a_file, open_directory_chain
+from .observations import DERIVED
 from .publication import digest
 from .settings import MAX_TREE_DEPTH, MAX_TREE_ENTRIES
 
@@ -27,6 +28,11 @@ def excluded(name, mission):
     return bool(mission) and (name == mission or name.startswith(mission + '/'))
 
 
+def derived(name):
+    """Bytecode a test run leaves behind outside the index is no input: it would make the first run look like a change."""
+    return any(part in DERIVED for part in name.split('/'))
+
+
 def files_without_git(root, mission):
     """Walk with directory descriptors so a replaced parent cannot redirect the traversal."""
     paths = []
@@ -42,7 +48,7 @@ def files_without_git(root, mission):
                 if count > MAX_TREE_ENTRIES:
                     raise ValueError('too many validation paths')
                 name = prefix + item.name
-                if excluded(name, mission):
+                if excluded(name, mission) or derived(name):
                     continue
                 if item.is_dir(follow_symlinks=False):
                     child = open_directory_chain(root, Path(name).parts)
@@ -65,8 +71,9 @@ def workspace_files(root, mission, fmt):
     if not fmt:
         return files_without_git(root, mission)
     from .git_read import null_separated, run_git
-    listed = run_git(root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.')
-    names = null_separated(listed)
+    # With -t each name follows a tag, which is ? for a file outside the index.
+    listed = null_separated(run_git(root, 'ls-files', '-z', '-t', '--cached', '--others', '--exclude-standard', '--', '.'))
+    names = [row[2:] for row in listed if row[0] != '?' or not derived(row[2:])]
     if len(names) > MAX_TREE_ENTRIES or len(names) != len(set(names)):
         raise ValueError('validation needs a bounded, unambiguous Git index')
     return [name for name in names if not excluded(name, mission)]

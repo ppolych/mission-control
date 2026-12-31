@@ -64,9 +64,11 @@ Record declared proof types during review:
 ```bash
 python3 "$SKILL/scripts/mission.py" criterion-review --criterion AC-1 \
   --verdict supported --rationale 'Inspected behavior and integration results' \
-  --evidence-ref check:example-001:1 --evidence-kind behavior --evidence-kind integration
+  --evidence-ref check:example-001:INDEX --evidence-kind behavior --evidence-kind integration
 python3 "$SKILL/scripts/mission.py" evidence-audit
 ```
+
+`INDEX` is an automated check of the step: a manual check supports only the kind `manual`.
 
 For opted-in requirements, supported review needs all required kinds; coverage
 also treats missing kinds as unverified. Rationale and existing current receipts,

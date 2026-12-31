@@ -8,6 +8,19 @@ STEP_FIELDS = {'id', 'description', 'depends_on', 'verify', 'verify_timeout', 'r
                'test_first', 'test_first_exempt', 'manual_only', 'validation'}
 
 
+def read_draft(path):
+    """Read a contract someone wrote; a repeated field would silently replace the first, such as a risk."""
+    import json
+    from collections import Counter
+
+    def fields(pairs):
+        repeated = sorted(name for name, count in Counter(name for name, _ in pairs).items() if count > 1)
+        if repeated:
+            raise ValueError('contract repeats a field in one object: ' + ', '.join(repeated)[:200])
+        return dict(pairs)
+    return json.loads(Path(path).read_text(encoding='utf-8-sig'), object_pairs_hook=fields)
+
+
 def validate_known_fields(contract, workspace=None):
     """Refuse misspelled fields in new drafts; frozen contracts are not rechecked. Paths belong to workspace, or here."""
     def unknown(values, allowed):
@@ -19,6 +32,9 @@ def validate_known_fields(contract, workspace=None):
         names.extend(step['id'] + '.' + key for key in unknown(step, STEP_FIELDS))
     if names:
         raise ValueError('unknown contract fields: ' + ', '.join(names) + '; check spelling or prefix comments with _')
+    if any('validation' in step for step in contract['steps']):
+        from .validation_policy import validate_exact_inputs
+        validate_exact_inputs(contract, workspace)
     from .discipline import validate_draft_fields
     validate_draft_fields(contract, workspace)
 

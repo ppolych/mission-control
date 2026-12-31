@@ -87,7 +87,7 @@ class SubprocessFailures(unittest.TestCase):
         code = ('import runpy, subprocess, sys\n'
                 'sys.argv = ["mission.py", "--version"]\n'
                 'import builtins\n'
-                f'source = open({str(CLI)!r}).read().replace("sys.exit(main(sys.argv[1:]))", '
+                f'source = open({str(CLI)!r}).read().replace("finish(main(sys.argv[1:]))", '
                 '"raise subprocess.SubprocessError(\'probe\')")\n'
                 'sys.path.insert(0, ' + repr(str(CLI.parent)) + ')\n'
                 'exec(compile(source, "mission.py", "exec"), {"__name__": "__main__", "__file__": ' + repr(str(CLI)) + ', "subprocess": subprocess})\n')

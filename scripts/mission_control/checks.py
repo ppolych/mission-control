@@ -33,7 +33,8 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
                 else:ok=False
             result['code']=int(not ok)
         else:
-            if kind in ('grep','not_grep'):cmd=['grep','-q','--',*args]
+            # grep reads its standard input for '-'; here it names a file.
+            if kind in ('grep','not_grep'):cmd=['grep','-q','--',*args[:-1],'./-' if args[-1]=='-' else args[-1]]
             elif kind=='exec':cmd=['bash','-o','pipefail','-c',args[0]]
             elif kind=='test':cmd=['test',*args]
             else:cmd=args

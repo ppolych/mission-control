@@ -144,3 +144,8 @@ def block_step(contract, state, step, entry, args, root=None):
     if (contract['schema_version'] == 3 and step.get('retry', 'inspect') == 'inspect'
             and (not entry.get('revalidating') or unproven)):
         entry['recovery_required'] = True
+    elif unproven and entry.get('revalidating') and step['effects']['writes'] and Path(state['workspace']).is_dir():
+        from .discipline import changed_writes
+        if not changed_writes(step, entry, state['workspace']):
+            # A safe step needs no reconciliation, and checks cannot pass work that was never done: start it again.
+            entry['needs_revalidation'] = False

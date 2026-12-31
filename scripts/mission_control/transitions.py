@@ -16,7 +16,11 @@ def require_mission_outside_outputs(contract, workspace, root):
         return
     mission = root.resolve()
     for step in contract['steps']:
-        for name in step['effects']['writes'] + step.get('watch', []):
+        exact = []
+        if 'validation' in step:
+            from .workspace_identity import declared_paths
+            exact = sorted(declared_paths(step))
+        for name in [*step['effects']['writes'], *step.get('watch', []), *exact]:
             target = (workspace / name).resolve()
             if mission == target or mission.is_relative_to(target):
                 raise ValueError('mission directory ' + str(mission) + ' is inside declared path ' + name
@@ -29,9 +33,11 @@ def require_mission_outside_outputs(contract, workspace, root):
 def preflight_init(contract, args, root):
     """Refuse a bad init before the mission directory and its lock exist."""
     from .contract import validate_allowed_paths
+    from .storage import require_readable_size
     workspace = Path(args.workspace or Path.cwd()).resolve(strict=True)
     if not workspace.is_dir():
         raise ValueError('workspace must be directory')
+    require_readable_size(contract)
     validate_allowed_paths(contract, workspace)
     require_mission_outside_outputs(contract, workspace, root)
     lineage = None

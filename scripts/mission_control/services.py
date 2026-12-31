@@ -1,6 +1,11 @@
 import json, math, os, re, time
 
 
+def finite(value):
+    try:return type(value) in (int,float) and math.isfinite(value)
+    except OverflowError:return False
+
+
 def service_operation(path,service,operation,outcome,retry_after,stamp=None):
     from .storage import atomic, persistent_lock
     from .settings import MAX_HEALTH_BYTES
@@ -17,8 +22,7 @@ def service_operation(path,service,operation,outcome,retry_after,stamp=None):
             if not isinstance(record,dict) or set(record)!={'failures','until','probe_until','terminal'}:raise ValueError('invalid health record')
             if not isinstance(record['failures'],list) or len(record['failures'])>128 or type(record['terminal']) is not bool:
                 raise ValueError('invalid health record')
-            if not all(type(n) in (int,float) and math.isfinite(n) and n>=0 for n in record['failures']+[record['until'],record['probe_until']]):
-                raise ValueError('invalid health timing')
+            if not all(finite(n) and n>=0 for n in record['failures']+[record['until'],record['probe_until']]):raise ValueError('invalid health timing')
         return values
     def report(record):
         state='terminal' if record['terminal'] else 'open' if stamp<record['until'] else 'half_open' if record['until'] else 'closed'
@@ -41,7 +45,7 @@ def service_operation(path,service,operation,outcome,retry_after,stamp=None):
             else:
                 record['failures']=[n for n in record['failures'] if stamp-60<=n<=stamp][-127:]+[stamp]
                 if len(record['failures'])>=3 or record['until'] or retry_after:
-                    record['until']=stamp+max(30,retry_after or 0);record['probe_until']=0
+                    record['until']=max(record['until'],stamp+max(30,retry_after or 0));record['probe_until']=0
         else:raise ValueError('invalid service operation')
         if service not in values and len(values)>=128:raise ValueError('too many service records')
         values[service]=record;atomic(path,values)

@@ -33,7 +33,8 @@ def identify_all(findings, items):
         row = identify(finding, item)
         same = seen.setdefault(row['id'], [])
         if item in same:
-            raise ValueError('duplicate finding identity in one review')
+            # The same finding listed twice is one finding; refusing the review would lose its blockers.
+            continue
         same.append(item)
         rows.append(dict(row, id=digest([row['id'], len(same)])) if len(same) > 1 else row)
     return rows

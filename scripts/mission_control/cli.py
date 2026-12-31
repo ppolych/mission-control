@@ -48,7 +48,12 @@ def run_report(contract, state, args, root):
             from .compact_handoff import compact_handoff
             report = compact_handoff(report)
     elif command == 'status':
-        report = dict(state, goal_review_status=goal_review_status(state), next_action=next_action(contract, state, root))
+        found = next_action(contract, state, root)
+        if state.get('controller', {}).get('version', VERSION) != VERSION:
+            from .guidance import installation_identity
+            from .next_action import with_controller
+            found = with_controller(found, state, installation_identity(), root)
+        report = dict(state, goal_review_status=goal_review_status(state), next_action=found)
         if contract.get('acceptance_panel', {}).get('lifecycle'):
             from .panel import evaluate
             report['panel'] = evaluate(contract, state)
@@ -68,10 +73,10 @@ def run_report(contract, state, args, root):
     else:
         if not args.contract:
             raise ValueError('revision-diff requires proposed --contract')
-        from .contract import validate_known_fields
+        from .contract import read_draft, validate_known_fields
         from .revisions import revision_diff
         from .validation import validate
-        proposed = json.loads(Path(args.contract).read_text(encoding='utf-8-sig'))
+        proposed = read_draft(args.contract)
         validate(proposed)
         validate_known_fields(proposed, state.get('workspace'))
         report = revision_diff(contract, proposed)
@@ -164,7 +169,7 @@ def run_transition(contract, state, args, root, path):
 
 
 def run_mission_command(args, root):
-    from .contract import validate_known_fields
+    from .contract import read_draft, validate_known_fields
     from .publication import digest
     from .storage import persistent_lock, require_regular_lock_entry
     from .store import read_bounded
@@ -173,7 +178,7 @@ def run_mission_command(args, root):
     if command == 'init':
         if args.contract and not os.path.lexists(root):
             from .transitions import preflight_init
-            proposed = json.loads(Path(args.contract).read_text(encoding='utf-8-sig'))
+            proposed = read_draft(args.contract)
             validate(proposed)
             validate_known_fields(proposed, args.workspace)
             from .discipline import require_decided
@@ -190,7 +195,7 @@ def run_mission_command(args, root):
     guard = contextlib.nullcontext() if command in READ_ONLY_COMMANDS else persistent_lock(root / '.lock')
     with guard:
         if command == 'init' and args.contract:
-            contract = json.loads(Path(args.contract).read_text(encoding='utf-8-sig'))
+            contract = read_draft(args.contract)
         else:
             contract = json.loads(read_bounded(root / 'contract.json', MAX_STATE_BYTES)[0].decode('utf-8-sig'))
         validate(contract)
@@ -231,7 +236,10 @@ def main(argv):
         print('Mission Control ' + VERSION)
         return 0
     from .cli_parser import build_parser, reject_misplaced_flags
-    timeout = float(os.environ.get('VERIFY_TIMEOUT', '60'))
+    try:
+        timeout = float(os.environ.get('VERIFY_TIMEOUT', '60'))
+    except ValueError:
+        timeout = 0
     if not 0 < timeout < float('inf'):
         raise ValueError('VERIFY_TIMEOUT must be finite and positive')
     if argv and argv[0] == 'checks':

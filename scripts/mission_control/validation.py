@@ -133,12 +133,19 @@ def validate_step_records(entry):
     """Stored records reach reports, so their element types must be checked here."""
     def records(values):
         if not all(isinstance(item,dict) for item in values):raise ValueError('invalid checkpoint evidence record')
+    def fast_record(value):
+        if not isinstance(value,dict) or not isinstance(value.get('evidence',[]),list):raise ValueError('invalid fast validation record')
+        records(value.get('evidence',[]))
     records(entry.get('evidence',[]))
     records(entry.get('history',[]))
     for record in entry.get('history',[]):
         if not isinstance(record.get('evidence',[]),list) or not isinstance(record.get('manual',{}),dict):
             raise ValueError('invalid checkpoint history record')
         records(record.get('evidence',[]))
+        fast_record(record.get('fast_validation',{}))
+    fast_record(entry.get('fast_validation',{}))
+    if not isinstance(entry.get('validation_receipt',{}),dict):raise ValueError('invalid validation receipt')
+    if not all(isinstance(item.get('identity',[]),(list,dict)) for item in entry.get('evidence',[])):raise ValueError('invalid check identity')
     if not isinstance(entry.get('recovery_history',[]),list):raise ValueError('invalid recovery history')
     records(entry['recovery_history'] if 'recovery_history' in entry else [])
     failure=entry.get('environment_failure',{})
@@ -188,6 +195,7 @@ def validate_state(state,contract):
         raise ValueError('invalid stop reason')
     if 'workspace' in state and (not isinstance(state['workspace'],str) or not Path(state['workspace']).is_absolute()):
         raise ValueError('invalid stored workspace')
+    if not isinstance(state.get('validation_mission'),(str,type(None))):raise ValueError('invalid stored mission path')
     validate_approval_state(state,contract)
     validate_advanced_state(state,contract)
 

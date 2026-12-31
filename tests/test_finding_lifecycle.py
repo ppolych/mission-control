@@ -118,14 +118,15 @@ class FindingLifecycle(FindingFixture):
         self.reply('skeptic-record', 'VERDICT: REFUTED - new issue')
         self.assertEqual(self.disposition('false', digest=current).returncode, 2)
 
-    def test_incomplete_or_duplicate_finding_identity_cannot_close_a_blocker(self):
+    def test_a_finding_listed_twice_keeps_its_blocker(self):
         self.finished()
         self.reply('review-record', self.finding())
         review = json.loads(self.finding())
         review['findings'].append(review['findings'][0])
-        before = self.checkpoint()
-        self.assertEqual(self.reply('review-record', json.dumps(review)).returncode, 2)
-        self.assertEqual(self.checkpoint(), before)
+        self.assertEqual(self.reply('review-record', json.dumps(review)).returncode, 0)
+        self.assertEqual(len(self.panel()['findings']), 1)
+        self.reply('review-record', CLEAN)
+        self.assertEqual(self.pass_review().returncode, 2)
 
     def test_a_blocker_with_sensitive_words_or_a_bad_field_is_kept(self):
         self.finished()

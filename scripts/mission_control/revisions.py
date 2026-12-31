@@ -22,11 +22,11 @@ def revision_diff(parent, proposed):
 
 def publish_revision(root, contract, state, args):
     from .publication import digest, now, publish_migration
-    from .contract import validate_known_fields
+    from .contract import read_draft, validate_known_fields
     from .validation import validate
     if not args.destination or not args.contract or not args.reason or not args.reason.strip():
         raise ValueError('revise requires --contract, new --destination and nonblank --reason')
-    proposed = json.loads(Path(args.contract).read_text(encoding='utf-8-sig'))
+    proposed = read_draft(args.contract)
     validate(proposed)
     validate_known_fields(proposed, state.get('workspace'))
     from .discipline import require_decided

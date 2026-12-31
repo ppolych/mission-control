@@ -8,10 +8,23 @@ from .fsio import replace_atomically
 from .settings import MAX_STATE_BYTES
 
 
+# Every command reads these files with the same limit, so a larger one would lock the mission out.
+LIMITED = {'progress.json': 'checkpoint', 'contract.json': 'contract'}
+
+
+def require_readable_size(contract):
+    """Refuse a contract the controller could not read back, before anything is created; stop encoding at the limit."""
+    size = 0
+    for part in json.JSONEncoder(indent=2).iterencode(contract):
+        size += len(part)
+        if size > MAX_STATE_BYTES:
+            raise ValueError('contract exceeds the readable size limit of ' + str(MAX_STATE_BYTES) + ' bytes')
+
+
 def atomic(path, data):
     text = json.dumps(data, indent=2).encode('utf-8')
-    if path.name == 'progress.json' and len(text) > MAX_STATE_BYTES:
-        raise ValueError('checkpoint write exceeds readable size limit')
+    if path.name in LIMITED and len(text) > MAX_STATE_BYTES:
+        raise ValueError(LIMITED[path.name] + ' write exceeds readable size limit')
     path.parent.mkdir(parents=True, exist_ok=True)
     replace_atomically(path, text)
 

@@ -39,12 +39,16 @@ def begin_mission(contract, state, workspace, snapshots, root):
     if lineage:
         state['lineage_writes'] = sorted(lineage)
     writes = declared_writes(contract) if contract.get('discipline') == 'strict' else []
-    state['scope_observations'] = parent.get('scope_observations', {})
+    # A path an earlier revision declared but no attempt worked on is still an undeclared change once it is not declared.
+    set_aside = {name: record for name, record in parent.get('scope_declared', {}).items() if not covered(name, lineage)}
+    state['scope_observations'] = {**set_aside, **parent.get('scope_observations', {})}
     if parent_contract.get('discipline') == 'strict':
         inherit_observations(parent_contract, parent, contract['revision']['parent_mission'], state, root)
-    kept = {name: record for name, record in state.pop('scope_observations').items() if not covered(name, writes)}
-    if kept:
-        state['scope_observations'] = kept
+    records = state.pop('scope_observations')
+    kept = {name: record for name, record in records.items() if not covered(name, writes)}
+    for key, group in (('scope_observations', kept), ('scope_declared', {name: records[name] for name in records if name not in kept})):
+        if group:
+            state[key] = group
 
 
 def declared_writes(contract):
@@ -260,6 +264,8 @@ def range_problems(contract, state, workspace, commit, prefix, root):
 
 def scope_summary(contract, state):
     missing = {}
+    for name, reason in state.get('scope_unobserved', {}).items():
+        missing['revised ' + name] = reason
     for step in contract['steps']:
         check = state['steps'].get(step['id'], {}).get('scope_check')
         if not check:

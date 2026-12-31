@@ -9,7 +9,7 @@ def _report(action, argv, note, root, step=None, requires_user=False):
     command = []
     for word in argv:
         # argparse reads a value such as -one as a flag unless it is joined to its option.
-        if command and command[-1] in ('--step', '--criterion') and word.startswith('-'):
+        if command and command[-1] in ('--step', '--criterion', '--path') and word.startswith('-'):
             command[-1] += '=' + word
         else:
             command.append(word)

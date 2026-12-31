@@ -27,7 +27,7 @@ process-group cleanup, journal caps, ranking, probe timing and uncertainty.
 - `analysis-key --source-root PATH --query TEXT --policy ID --input RELPATH`: build
   a derived-analysis scope fingerprint; repeat --query and --input when needed.
 - `cache-save ... --cache FILE --report JSON --redacted`: explicit auxiliary
-  cache publication. No frozen mission file may be used as the cache destination.
+  cache publication. The destination must be new or an existing cache record, never a mission file.
 - `cache-check ... --cache FILE [--max-age 86400]`: reuse_allowed (0), refresh (1),
   invalid/error (2); never grants execution or substitutes verification evidence.
 

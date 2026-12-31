@@ -41,7 +41,9 @@ def start_step(contract, state, step, entry, args, path):
     elif args.revalidate and not entry.get('needs_revalidation'):
         raise ValueError('no interrupted or completed work to revalidate')
     # A safe step whose attempt was interrupted before it ever passed may be attempted again within its budget.
-    if entry.get('needs_revalidation') and not args.revalidate and not entry.get('attempt_interrupted'):
+    # An older release did not record the interruption, but a strict step that never passed has no outcome.
+    unproven = is_strict(contract) and step.get('retry') == 'safe' and 'discipline_outcome' not in entry
+    if entry.get('needs_revalidation') and not args.revalidate and not (entry.get('attempt_interrupted') or unproven):
         raise ValueError('inspect prior work and start --revalidate first')
     if entry.get('status') == 'completed' and not stale:
         raise ValueError('step already completed')
@@ -75,7 +77,9 @@ def start_step(contract, state, step, entry, args, path):
     if entry.get('manual') or entry.get('evidence'):
         entry.setdefault('history', []).append({'manual': entry.get('manual', {}), 'evidence': entry.get('evidence', []), 'timestamp': now()})
     entry['evidence'] = []
-    entry.pop('fast_validation', None)
+    if 'fast_validation' in entry:
+        from .lifecycle_verify import archive_fast
+        archive_fast(entry)
     entry.pop('failed_verification', None)
     if schema3 and not args.revalidate:
         entry['effect_baseline'] = artifact_observations(state['workspace'], step['effects']['writes'])
@@ -89,6 +93,9 @@ def start_step(contract, state, step, entry, args, path):
             begin_step(entry, state, Path(path).parent.parent if path else None)
         entry['input_baseline'] = watched_inputs(contract, step, state['workspace'])
         readable_observations(entry['input_baseline'])
+    elif schema3 and is_strict(contract) and 'discipline_outcome' not in entry:
+        from .scope_check import begin_checks
+        begin_checks(contract, step, entry, state, Path(path).parent.parent if path else None)
     entry['context'] = args.context
     entry['manual'] = {}
     entry['status'] = 'in_progress'

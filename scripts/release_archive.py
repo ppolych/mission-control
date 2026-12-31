@@ -31,7 +31,8 @@ def write_archive(root, destination):
     for path in source_files(root):
         name = path.relative_to(root).as_posix()
         data = path.read_bytes()
-        entries.append((name, data, stat.S_IMODE(path.stat().st_mode)))
+        # The builder's umask must not reach the archive, or equal sources would give different checksums.
+        entries.append((name, data, 0o755 if path.stat().st_mode & 0o100 else 0o644))
         manifest.append(hashlib.sha256(data).hexdigest() + '  ' + name)
     entries.append(('MANIFEST.sha256', ('\n'.join(manifest) + '\n').encode(), 0o644))
     with zipfile.ZipFile(destination, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:

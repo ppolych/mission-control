@@ -124,7 +124,8 @@ failure history. Completed/interrupted steps become eligible for `start
 --revalidate`, which consumes no execution attempt and runs only acceptance
 checks against existing work. Dependencies must be completed first. A completed
 schema-3 step with a stale receipt can also be revalidated alone. After a
-failed revalidation, repairs require a normal start within the original budget.
+failed revalidation, schema 2 needs a normal start within the original budget; for
+schema 3 see section 3 of `references/evidence-recovery.md`.
 A schema-3 `retry: safe` step interrupted before it ever passed accepts either:
 `--revalidate` when the work was done, or a normal start that spends an attempt.
 Budget exhaustion requires an explicitly planned new mission revision, not a

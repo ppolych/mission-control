@@ -56,8 +56,8 @@ whole reply, verbatim and not summarized, under `.mission/replies/`, and record 
 check, so these files never count as undeclared changes; a reply saved elsewhere in the workspace would.
 
 ```bash
-"$M" skeptic-record --content .mission/replies/skeptic-1.txt
-"$M" review-record --content .mission/replies/review-1.txt
+python3 "$SKILL/scripts/mission.py" skeptic-record --content .mission/replies/skeptic-1.txt
+python3 "$SKILL/scripts/mission.py" review-record --content .mission/replies/review-1.txt
 ```
 
 The controller reads the reply itself. A skeptic reply counts only by its last line, `VERDICT: NOT_REFUTED` or

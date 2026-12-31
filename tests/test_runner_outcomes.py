@@ -59,6 +59,22 @@ class Outcomes(unittest.TestCase):
             self.assertEqual(record['tier'], 'build_only')
             self.assertIn('skips a subTest', shortfall(record))
 
+    def test_only_skipped_output_is_marked_by_a_line_break(self):
+        import tempfile
+        from mission_control import settings, test_first
+        limit = settings.MAX_OBSERVED_BYTES
+        with tempfile.TemporaryDirectory() as place:
+            for size, breaks in ((limit + 10, 0), (2 * limit, 0), (2 * limit + 1, 1)):
+                _, output = test_first.run_captured(['head', '-c', str(size), '/dev/zero'], place, 20)
+                self.assertEqual((output.count('\n'), len(output)), (breaks, min(size, 2 * limit) + breaks))
+
+    def test_a_finding_listed_twice_is_one_finding(self):
+        from mission_control.findings import identify_all
+        finding = {'title': 't', 'priority': 0, 'file': 'f'}
+        item = {'title': 't', 'priority': 0, 'file': 'f', 'line': 3}
+        self.assertEqual(len(identify_all([finding, finding], [item, dict(item)])), 1)
+        self.assertEqual(len(identify_all([finding, finding], [item, dict(item, line=9)])), 2)
+
 
 class Bytecode(GateBase):
     def begin(self, implementation, before, **changes):

@@ -38,6 +38,13 @@ def safe_derived_report(value):
     return value
 
 
+def cache_record(path):
+    from .store import read_bounded
+    record=json.loads(read_bounded(path,MAX_CACHE_BYTES)[0].decode('utf-8-sig'))
+    if not isinstance(record,dict) or record.get('format')!=1 or record.get('advisory_only') is not True:raise ValueError('invalid cache record')
+    return record
+
+
 def analysis_cache(args):
     from .publication import digest, now
     from .quality import aware_time
@@ -60,11 +67,14 @@ def analysis_cache(args):
         with persistent_lock(target.with_name(target.name+'.lock')):
             if analysis_binding(args)!=binding:raise ValueError('analysis inputs changed while preparing cache; refresh from current sources')
             protect_cache_sources(target, args, binding)
+            if os.path.lexists(target):
+                try:cache_record(target)
+                except ValueError as error:
+                    raise ValueError('cache-save replaces only an existing cache record, and this file is not one: '+str(target)) from error
             atomic(target,record)
         return {'decision':'saved','binding':binding['digest'],'advisory_only':True},0
     if not os.path.lexists(target):return {'decision':'refresh_required','reason':'missing_cache','advisory_only':True},1
-    record=json.loads(read_bounded(target,MAX_CACHE_BYTES)[0].decode('utf-8-sig'))
-    if not isinstance(record,dict) or record.get('format')!=1 or record.get('advisory_only') is not True:raise ValueError('invalid cache record')
+    record=cache_record(target)
     safe_derived_report(record.get('report'))
     if record.get('report_digest')!=digest(record['report']):raise ValueError('cached report digest mismatch')
     if not isinstance(record.get('binding'),dict) or record['binding'].get('digest')!=digest(record['binding'].get('scope')):

@@ -59,3 +59,25 @@ def ordered_checks(step, fast_only):
         remaining = [(index, check) for index, check in enumerate(step['verify']) if index not in fast]
         checks.extend(sorted(remaining, key=lambda pair: isinstance(pair[1], dict)))
     return checks
+
+
+def validate_exact_inputs(contract, workspace=None):
+    """Refuse in a new draft what every verify of an exact step would refuse, after the work and the attempt."""
+    import shutil
+    from pathlib import Path
+    from .contract import relative_path
+    from .workspace_identity import declared_paths
+    for step in contract['steps']:
+        if 'validation' not in step:
+            continue
+        for name in sorted(declared_paths(step)):
+            try:
+                relative_path(name)
+            except ValueError as error:
+                raise ValueError(step['id'] + ': validation reads every declared and checked path, and ' + str(error) + ': ' + name) from error
+            # A declared write may be a directory now because the step replaces it with a file.
+            if name not in step['effects']['writes'] and (Path(workspace or '.') / name).is_dir():
+                raise ValueError(step['id'] + ': validation reads files, not directories: ' + name + '; name each file, or leave validation out')
+        for name in step['validation'].get('tools', []):
+            if shutil.which(name) is None:
+                raise ValueError(step['id'] + ': validation tool ' + repr(name) + ' is not on PATH')

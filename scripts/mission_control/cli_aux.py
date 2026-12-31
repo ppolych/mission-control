@@ -41,7 +41,15 @@ def run_repeat(arguments):
     return int(rows.count(key) >= threshold)
 
 
+def keep_unknown_as_comments(values, known):
+    """A legacy field without a meaning stays readable, under the name new contracts allow for comments."""
+    for key in [key for key in values if key not in known and not key.startswith('_')]:
+        values.setdefault('_' + key, values[key])
+        del values[key]
+
+
 def run_migrate(args, root):
+    from .contract import CONTRACT_FIELDS, STEP_FIELDS
     from .publication import publish_migration
     from .validation import validate
     if not args.destination:
@@ -69,11 +77,14 @@ def run_migrate(args, root):
         checks = step.get('verify', step.get('steps'))
         if not isinstance(checks, list) or not checks or not all(isinstance(item, str) and item.strip() for item in checks):
             raise ValueError('legacy criteria must be a nonempty string array')
-        step['verify'] = [{'manual': item} for item in step.get('verify', step.get('steps', []))]
+        step['verify'] = [{'manual': item} for item in checks]
+        step.pop('steps', None)
         step['legacy_passes'] = step.pop('passes', False)
+        keep_unknown_as_comments(step, STEP_FIELDS)
     contract.pop('_usage', None)
     contract['steps'] = contract.pop('features', contract.get('steps'))
     contract['schema_version'] = 2
+    keep_unknown_as_comments(contract, CONTRACT_FIELDS)
     validate(contract)
     publish_migration(destination, contract, backups)
     return 0
@@ -135,9 +146,9 @@ def run_helper(args, root):
     if command == 'migrate':
         return run_migrate(args, root)
     if command == 'validate':
-        from .contract import validate_allowed_paths, validate_known_fields
+        from .contract import read_draft, validate_allowed_paths, validate_known_fields
         from .validation import advisory_diagnostics, validate
-        contract = json.loads(Path(args.contract or root / 'contract.json').read_text(encoding='utf-8-sig'))
+        contract = read_draft(args.contract or root / 'contract.json')
         validate(contract)
         validate_known_fields(contract)
         validate_allowed_paths(contract, Path.cwd())

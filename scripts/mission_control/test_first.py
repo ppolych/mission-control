@@ -55,8 +55,10 @@ def run_captured(command, workspace, timeout):
         output = stream.read(MAX_OBSERVED_BYTES)
         size = stream.seek(0, 2)
         if size > len(output):
-            stream.seek(max(len(output), size - MAX_OBSERVED_BYTES))
-            output += b'\n' + stream.read(MAX_OBSERVED_BYTES)
+            tail = max(len(output), size - MAX_OBSERVED_BYTES)
+            stream.seek(tail)
+            # A line break marks skipped bytes; between adjoining parts it would split a message.
+            output += (b'\n' if tail > len(output) else b'') + stream.read(MAX_OBSERVED_BYTES)
         return process.returncode, output.decode('utf-8', 'replace')
 
 
