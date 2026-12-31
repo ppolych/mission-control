@@ -2,7 +2,7 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
-## Unreleased
+## 0.4.2.29
 
 - `gate` certifies a declared directory, such as one that replaced a file, when every file in it is also a declared write. Each file keeps its own result.
 - Count the tests a unittest run passed when skipped subtests outnumber them, and explain the refusal when every test skipped something.

@@ -16,7 +16,7 @@
 - [Agent-usability review at unchanged 0.3.3](#agent-usability-review-at-unchanged-033)
 - [Performance measurement](#performance-measurement)
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
-are appended below; current release is **0.4.2.28**.
+are appended below; current release is **0.4.2.29**.
 Test counts are the number `unittest` reports (`Ran N tests`), which equals
 `unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
 `def test_` is lower, because test classes inherit test methods from shared fixtures.
@@ -66,63 +66,25 @@ large old histories need explicit preservation/inspection; service outcomes are
 advisory caller reports; impact is syntactic/lexical, not resolved bindings.
 
 ## 0.3.2 — quality, evidence and learning
-Explicitly authorized release bump, implemented in order 3 → 1 → 2 → 4 → 5 → 6:
-behavioral baseline, optional proof kinds, recorded-fact diagnosis, lesson
-validity, scope-bound analysis reuse, and change-necessity drafting guidance.
+Explicitly authorized release bump, implemented in order 3 → 1 → 2 → 4 → 5 → 6: behavioral baseline, optional proof kinds, recorded-fact diagnosis, lesson validity, scope-bound analysis reuse, and change-necessity drafting guidance.
 Actual checks on 2026-10-31:
 - **195 tests pass**: previous 179 plus 16 quality/evaluation regressions.
 - Original pre-change CLI behavioral baseline: **6/6** on 0.3.1.
-- Final 0.3.2 CLI comparison: **6/6**, zero pass-to-fail regressions. Artifacts:
-  `evals/baseline-control-plane-v031.json` and `evals/results-control-plane-v032.json`.
-- Skill validation, schema-3 template validation, version output, ShellCheck,
-  Bash syntax, template/evaluation JSON parsing and local Markdown links pass.
-- A disposable quality smoke exercised missing proof-kind refusal without
-  checkpoint mutation, typed supported review, evidence audit, finish/goal review,
-  diagnosis, lesson audit and analysis cache reuse followed by dirty-input refusal.
-  Read-only quality helpers preserved checkpoint bytes.
-Regressions also cover stale/contradicted lessons, policy drift, raw/lifecycle
-payload refusal, invalid max-age and missing-source publication, matching cache
-serialization/read caps, missing/malformed evaluation cases and real evidence-file
-requirements for imported agent grades. All fixtures were disposable; no external
-service/model call or operator mission was used.
-The two evaluation suites are intentionally distinct. CLI conformance does not
-measure autonomous contract quality, user interventions or actual agent success.
-Operator-provided model grades require review artifacts but remain judgments;
-the importer cannot establish reviewer independence or semantic truth. No LLM
-autonomy improvement is claimed without an actual paired model evaluation.
+- Final 0.3.2 CLI comparison: **6/6**, zero pass-to-fail regressions. Artifacts: `evals/baseline-control-plane-v031.json` and `evals/results-control-plane-v032.json`.
+- Skill validation, schema-3 template validation, version output, ShellCheck, Bash syntax, template/evaluation JSON parsing and local Markdown links pass.
+- A disposable quality smoke exercised missing proof-kind refusal without checkpoint mutation, typed supported review, evidence audit, finish/goal review, diagnosis, lesson audit and analysis cache reuse followed by dirty-input refusal. Read-only quality helpers preserved checkpoint bytes.
+Regressions also cover stale/contradicted lessons, policy drift, raw/lifecycle payload refusal, invalid max-age and missing-source publication, matching cache serialization/read caps, missing/malformed evaluation cases and real evidence-file requirements for imported agent grades. All fixtures were disposable; no external service/model call or operator mission was used.
+The two evaluation suites are intentionally distinct. CLI conformance does not measure autonomous contract quality, user interventions or actual agent success. Operator-provided model grades require review artifacts but remain judgments; the importer cannot establish reviewer independence or semantic truth. No LLM autonomy improvement is claimed without an actual paired model evaluation.
 
 ## 0.3.2 — five-pass corrective review, unchanged release
-Actual final full suite: **206 tests pass** (195 previous plus 11 regressions in
-`tests/test_review032.py`). Each confirmed defect was reproduced with a failing
-regression before the correction. Review passes:
-1. **Lifecycle/evidence capacity:** a full journal let verification commands run
-   before commit failed. Added preflight to refuse checks at a known event limit,
-   preserving checkpoint bytes and avoiding an unrecordable command execution.
-2. **Analysis cache drift:** source changes during cache record read/preparation
-   could return a stale derived report or publish an already-stale binding. Save
-   and check now re-observe the full scope/input binding before publication/reuse.
-3. **Lesson metadata:** false, zero and empty containers as last_checked silently
-   became unknown dates. Present nonnull dates now undergo strict timestamp
-   validation; omitted/null dates remain unknown. Explicit empty as-of is invalid.
-4. **Evaluation invariants:** Python optimization disabled assertions that checked
-   attempt preservation/checkpoint immutability. Explicit functional failures now
-   remain active under -O; a synthetic faulty CLI is correctly marked failed.
-5. **Output preservation:** evaluator output could overwrite grade input/baseline
-   through direct paths or aliases, or clobber the runner. Output validation now
-   protects inputs and code and atomically replaces only separate report files.
-   Fault injection confirms old bytes survive replacement failure; existing
-   permission bits are preserved to avoid a publication compatibility regression.
-Normal and optimized CLI behavioral probes both pass **6/6**, with zero
-regressions against the observed 0.3.1 baseline. Skill validation, schema-3
-template validation, version output, ShellCheck, Bash syntax, JSON and local
-Markdown links pass. Version remains **0.3.2**; no actual model evaluation or
-operator mission was exercised.
-Limits: source checks/output preflights do not provide general filesystem race
-isolation. Byte-cap commit failure can still follow evidence generation; the
-known event-cap case is preflighted. Reports and semantic judgments remain
-advisory where documented. These were code-audit passes, not five fabricated
-completed missions or a claim of measured autonomous model improvement.
-
+Actual final full suite: **206 tests pass** (195 previous plus 11 regressions in `tests/test_review032.py`). Each confirmed defect was reproduced with a failing regression before the correction. Review passes:
+1. **Lifecycle/evidence capacity:** a full journal let verification commands run before commit failed. Added preflight to refuse checks at a known event limit, preserving checkpoint bytes and avoiding an unrecordable command execution.
+2. **Analysis cache drift:** source changes during cache record read/preparation could return a stale derived report or publish an already-stale binding. Save and check now re-observe the full scope/input binding before publication/reuse.
+3. **Lesson metadata:** false, zero and empty containers as last_checked silently became unknown dates. Present nonnull dates now undergo strict timestamp validation; omitted/null dates remain unknown. Explicit empty as-of is invalid.
+4. **Evaluation invariants:** Python optimization disabled assertions that checked attempt preservation/checkpoint immutability. Explicit functional failures now remain active under -O; a synthetic faulty CLI is correctly marked failed.
+5. **Output preservation:** evaluator output could overwrite grade input/baseline through direct paths or aliases, or clobber the runner. Output validation now protects inputs and code and atomically replaces only separate report files. Fault injection confirms old bytes survive replacement failure; existing permission bits are preserved to avoid a publication compatibility regression.
+Normal and optimized CLI behavioral probes both pass **6/6**, with zero regressions against the observed 0.3.1 baseline. Skill validation, schema-3 template validation, version output, ShellCheck, Bash syntax, JSON and local Markdown links pass. Version remains **0.3.2**; no actual model evaluation or operator mission was exercised.
+Limits: source checks/output preflights do not provide general filesystem race isolation. Byte-cap commit failure can still follow evidence generation; the known event-cap case is preflighted. Reports and semantic judgments remain advisory where documented. These were code-audit passes, not five fabricated completed missions or a claim of measured autonomous model improvement.
 
 ## Post-split five-pass audit (unchanged 0.3.2)
 1. Import/dependency audit: every package module imports successfully; a symbol-table scan found no unresolved global references. No additional import fix was justified.
@@ -393,3 +355,8 @@ Median CLI times in ms, release 0.4.2.26 then this work before the compact hando
 WSL2 Linux 6.18.64.2, Python 3.14.4. `evals/check_all.sh` passed 957 tests in 55.061 s and 957 with symlinked TMPDIR in 51.001 s, eight test files at a time and without skips. The serial command passed the same tests in one process. Both behavioral baselines passed 6/6. Template validation, Bash syntax, ShellCheck, the 241-entry manifest and extracted-install smoke checks passed. `python3 evals/mutation_check.py --jobs 10` caught 180/180 mutants in 74 s, with three equivalent changes listed separately. Each of the six preceding unreleased commits also passed `evals/check_all.sh` on its own.
 Two bug hunts, each with two independent reviewers, reproduced 38 distinct defects, most of them older than this release; 36 were fixed. Known and left: `gate` does not certify a file replaced by a directory, a unittest with only skipped subtests is not counted, a draft's watch paths are checked against the current directory, and a raw U+0085 in Go test output fails a census. The mutation check had counted four mutants as caught because an earlier test had changed the search path of the shared process; that change was made and corrected within this release, and a catch by the whole suite must now repeat with that file alone.
 Median CLI times in ms from a Windows drive under WSL, release 0.4.2.27 then this release, seven alternating runs on a two-step mission: `--version` 149 and 139, `status` 557 and 208, `handoff --compact` 800 and 273, `coverage` 528 and 213, `start` 922 and 286. These are local CLI measurements. No real agent runs or macOS runs were performed.
+
+## Release 0.4.2.29 verification
+WSL2 Linux 6.18.64.2, Python 3.14.4. `evals/check_all.sh` passed 1002 tests in 83.925 s and 1002 with symlinked TMPDIR in 77.214 s, eight test files at a time beside another such run and without skips. The serial command passed the 1001 tests that existed before one last regression. Both behavioral baselines passed 6/6. Template validation, Bash syntax, ShellCheck, the 245-entry manifest and extracted-install smoke checks passed. `python3 evals/mutation_check.py --jobs 8` caught 188/189 mutants, with three equivalent changes listed separately; that last regression catches the remaining one, and the controller code did not change after the run. Each of the four preceding unreleased commits also passed `evals/check_all.sh` on its own.
+The four gaps left in 0.4.2.28 are closed. Two further independent reviews reproduced 32 defects; 30 were fixed. Known and left: after an upgrade from 0.4.2.27 in the middle of a step, a declared directory with a subdirectory or a stated note on a link can look changed, because digests changed in 0.4.2.28; and a completed `retry: safe` step whose checks fail is still corrected through `--revalidate` instead of a new attempt, which an earlier regression requires. Random strict missions, some begun under 0.4.2.27, were followed through their hints to `gate`; the one remaining refusal was an undeclared file the scenario had committed.
+Median CLI times in ms, release 0.4.2.28 then this release, three alternating runs of one exact-validation step in a repository of 200 files on a Windows drive under WSL: `verify` 6043 and 2407, `criterion-review` 2771 and 944, `coverage` 1497 and 530, `handoff --compact` 1489 and 545, `finish` 2831 and 985, `gate --commit` 2289 and 1318, `start` 824 and 753. Output of a six-step mission in bytes: `status` 33,723 and 24,703, `coverage` 5,538 and 3,778, `handoff --compact` 1,805 and 1,574. These are local CLI measurements. No real agent runs or macOS runs were performed.
