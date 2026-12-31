@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Measure real CLI commands on disposable missions; report median milliseconds."""
 import argparse
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -111,18 +112,33 @@ def measure(cli, events_list, sizes, repeat):
     return rows
 
 
+@contextlib.contextmanager
+def installation(cli, root):
+    """The CLI itself, or a temporary copy of its package below root, such as a Windows drive under WSL."""
+    if root is None:
+        yield cli
+        return
+    with tempfile.TemporaryDirectory(dir=root, prefix='mission-control-benchmark-') as temporary:
+        target = Path(temporary).resolve()
+        shutil.copytree(cli.parent, target / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copyfile(cli.parent.parent / 'VERSION', target / 'VERSION')
+        yield target / 'scripts/mission.py'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cli', type=Path, default=ROOT / 'scripts/mission.py')
     parser.add_argument('--events', type=int, action='append', help='journal sizes; default 1, 100, 9990')
     parser.add_argument('--bytes', type=int, action='append', help='declared file sizes; default 1 KiB and 1 MiB')
     parser.add_argument('--repeat', type=int, default=7)
+    parser.add_argument('--install-root', type=Path, help='measure a temporary copy of the skill below this directory')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
-    report = {'scope': 'wall-clock medians on one machine; compare runs only from the same machine',
-              'platform': platform.platform(), 'python': platform.python_version(), 'cpus': os.cpu_count(),
-              'repeat': args.repeat,
-              'rows': measure(args.cli.resolve(), args.events or [1, 100, 9990], args.bytes or [1024, 1024 * 1024], args.repeat)}
+    with installation(args.cli.resolve(), args.install_root) as cli:
+        report = {'scope': 'wall-clock medians on one machine; compare runs only from the same machine',
+                  'platform': platform.platform(), 'python': platform.python_version(), 'cpus': os.cpu_count(),
+                  'repeat': args.repeat, 'installation': str(cli),
+                  'rows': measure(cli, args.events or [1, 100, 9990], args.bytes or [1024, 1024 * 1024], args.repeat)}
     text = json.dumps(report, indent=2) + '\n'
     if args.output:
         args.output.write_text(text, encoding='utf-8')

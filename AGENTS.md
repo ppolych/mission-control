@@ -38,6 +38,7 @@ Where the code lives in `scripts/mission_control/`:
 | --- | --- |
 | Contract parsing and validation | `contract.py`, `validation.py`, `contract_index.py`, `revisions.py` |
 | Lifecycle transitions and rules | `transitions.py`, `lifecycle_start.py`, `lifecycle_verify.py`, `lifecycle_stop.py`, `lifecycle_rules.py` |
+| Module loading on slow drives | `loader.py` (never a source of the controller fingerprint) |
 | Persistence and locks | `fsio.py`, `storage.py`, `publication.py`, `journal.py`, `store.py` |
 | Controlled mode, recovery, budgets | `approvals.py`, `recovery.py`, `budgets.py` |
 | Running checks, file evidence | `checks.py`, `validation_tier.py`, `processes.py`, `observations.py`, `coverage.py` |
@@ -48,7 +49,7 @@ Where the code lives in `scripts/mission_control/`:
 
 ## Enforced Constraints
 
-- **Performance:** measure with `evals/benchmark.py` before optimizing, and change only what measurably matters. Keep imports inside the branch that needs them (`tests/test_performance.py`). Never weaken journal validation or freshness checks for speed.
+- **Performance:** measure with `evals/benchmark.py` before optimizing, also with `--install-root` on the kind of drive the skill is installed on, and change only what measurably matters. Keep imports inside the branch that needs them (`tests/test_performance.py`). Never weaken journal validation or freshness checks for speed.
 - **File size:** see Working Rules; `tests/test_platform.py` enforces it. In `scripts/`, lines also stay within 160 characters and functions within 120 lines (`tests/test_review_fixes.py`).
 - **Docs move with behavior:** update `README.md`, `references/commands-*.md` and `templates/` alongside CLI changes. Keep `SKILL.md` under 13,000 bytes and put workflow detail in `references/`, mainly `references/mission-guide.md`. Record test results in `references/operational-validation.md`, not in new historical counts elsewhere.
 - **Read-only commands:** reports and invalid requests must not append journal events or change checkpoint bytes. Reports take no lock but refuse a non-regular `.lock` entry.

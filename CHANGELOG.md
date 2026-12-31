@@ -2,6 +2,14 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## Unreleased
+
+- Read all controller modules together when the skill is installed on a slow
+  drive, such as a Windows drive under WSL, and stop searching the skill
+  directory for standard-library modules. Other installations load as before.
+- Measure a copy of the skill on another drive with `evals/benchmark.py
+  --install-root`.
+
 ## 0.4.2.27
 
 - Run test files in parallel in `check_all.sh`, and fail if a test did not run.

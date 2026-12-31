@@ -18,6 +18,7 @@ SPAWNERS = {'subprocess': {'run', 'Popen', 'call', 'check_call', 'check_output',
 FORBIDDEN_IMPORTS = {'multiprocessing', 'concurrent.futures.process', 'importlib'}
 # module -> the spawning references it may make, how many, and why.
 ALLOWED_SPAWNS = {
+    ('loader.py', 'import importlib.machinery'): 1,  # gives the ordinary source loader this package's own files, read once
     ('git_read.py', 'subprocess.run'): 1,  # read-only git with a scrubbed environment, fsmonitor and filters off, no stdin
     ('processes.py', 'subprocess.Popen'): 1,  # declared check commands in their own process group, killed afterwards
 }

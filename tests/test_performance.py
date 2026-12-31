@@ -57,7 +57,7 @@ class ImportBudget(unittest.TestCase):
     def test_version_loads_no_package_logic(self):
         loaded = self.loaded('--version')
         self.assertEqual(loaded & set(HEAVY), set())
-        self.assertFalse({name for name in loaded if name.startswith('mission_control.')} - {'mission_control.cli', 'mission_control.settings'})
+        self.assertFalse({name for name in loaded if name.startswith('mission_control.')} - {'mission_control.cli', 'mission_control.settings', 'mission_control.loader'})
 
     def test_helpers_load_only_their_own_module(self):
         loaded = self.loaded('status')
@@ -72,6 +72,14 @@ class BenchmarkTool(unittest.TestCase):
         row = json.loads(result.stdout)['rows'][0]
         for name in ('version', 'status', 'handoff', 'coverage', 'finish', 'criterion_review'):
             self.assertGreater(row[name], 0, name)
+
+    def test_a_copy_is_measured_where_the_skill_is_installed_and_then_removed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            result = subprocess.run([sys.executable, str(ROOT / 'evals/benchmark.py'), '--events', '1', '--bytes', '16', '--repeat', '1',
+                                     '--install-root', temporary], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr[-400:])
+            self.assertTrue(json.loads(result.stdout)['installation'].startswith(str(Path(temporary).resolve())))
+            self.assertEqual(list(Path(temporary).iterdir()), [])
 
 
 class SubprocessFailures(unittest.TestCase):

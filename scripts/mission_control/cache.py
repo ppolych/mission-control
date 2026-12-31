@@ -82,14 +82,17 @@ def analysis_cache(args):
 
 
 def engine_fingerprint():
+    from .loader import MAX_SOURCE_BYTES, WORKERS, on_slow_filesystem, read_all
     from .store import read_bounded
     root = Path(__file__).resolve().parent
     paths = [root.parent / 'mission.py', *sorted(root.glob('*.py'))]
+    # Always a new reading: this identity must notice a module changed after it was loaded.
+    sources = read_all(paths, lambda path: read_bounded(path, MAX_SOURCE_BYTES)[0], WORKERS if on_slow_filesystem(root) else 1)
     engine = hashlib.sha256()
-    for path in paths:
+    for path, source in zip(paths, sources):
         engine.update(path.relative_to(root.parent).as_posix().encode())
         engine.update(b'\0')
-        engine.update(read_bounded(path, 1048576)[0])
+        engine.update(source)
         engine.update(b'\0')
     return engine.hexdigest()
 
