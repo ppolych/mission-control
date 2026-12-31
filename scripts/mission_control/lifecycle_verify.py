@@ -83,6 +83,8 @@ def verify_step(contract, state, step, entry, args=None, path=None):
         if failed:
             entry.pop('verified_artifacts', None)
             entry.pop('validation_receipt', None)
+            # This attempt was observed above; only an unfinished one is carried to the next.
+            entry.pop('scope_start', None)
         else:
             entry['verified_artifacts'] = receipt
             if entry.get('revalidating') and 'test_first' in step and 'discipline_outcome' in entry:

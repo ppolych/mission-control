@@ -40,10 +40,8 @@ def start_step(contract, state, step, entry, args, path):
         entry['needs_revalidation'] = True
     elif args.revalidate and not entry.get('needs_revalidation'):
         raise ValueError('no interrupted or completed work to revalidate')
-    # A safe step whose attempt was interrupted before it ever passed may be attempted again within its budget.
-    # An older release did not record the interruption, but a strict step that never passed has no outcome.
-    unproven = is_strict(contract) and step.get('retry') == 'safe' and 'discipline_outcome' not in entry
-    if entry.get('needs_revalidation') and not args.revalidate and not (entry.get('attempt_interrupted') or unproven):
+    from .recovery import may_start_again
+    if entry.get('needs_revalidation') and not args.revalidate and not may_start_again(contract, step, entry):
         raise ValueError('inspect prior work and start --revalidate first')
     if entry.get('status') == 'completed' and not stale:
         raise ValueError('step already completed')
@@ -90,12 +88,13 @@ def start_step(contract, state, step, entry, args, path):
                 # New work needs its own outcome, also when an interruption lets checks alone complete it.
                 entry.setdefault('history', []).append({'discipline_outcome': entry.pop('discipline_outcome'), 'timestamp': now()})
             from .scope_check import begin_step
-            begin_step(entry, state, Path(path).parent.parent if path else None)
+            begin_step(contract, entry, state, Path(path).parent.parent if path else None)
         entry['input_baseline'] = watched_inputs(contract, step, state['workspace'])
         readable_observations(entry['input_baseline'])
     elif schema3 and is_strict(contract) and 'discipline_outcome' not in entry:
-        from .scope_check import begin_checks
-        begin_checks(contract, step, entry, state, Path(path).parent.parent if path else None)
+        # Checks alone may complete work that never passed. Its interruption was carried, so only new changes count here.
+        from .scope_check import begin_step
+        begin_step(contract, entry, state, Path(path).parent.parent if path else None)
     entry['context'] = args.context
     entry['manual'] = {}
     entry['status'] = 'in_progress'

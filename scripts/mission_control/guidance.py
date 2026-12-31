@@ -12,7 +12,7 @@ def installation_identity():
 
 def step_guidance(contract, state, step, active_step_present=None):
     from .budgets import attempts_per_step, mission_attempts
-    from .recovery import requires_recovery
+    from .recovery import may_start_again, requires_recovery
     entry = state['steps'].get(step['id'], {})
     status = entry.get('status', 'pending')
     dependencies = [name for name in step.get('depends_on', [])
@@ -40,7 +40,7 @@ def step_guidance(contract, state, step, active_step_present=None):
     elif (active_step_present if active_step_present is not None else
           any(value.get('status') == 'in_progress' for value in state['steps'].values())):
         action = 'complete_active_step'
-    elif entry.get('needs_revalidation') and not (entry.get('attempt_interrupted') and entry.get('failed_verification')):
+    elif entry.get('needs_revalidation') and not (entry.get('failed_verification') and may_start_again(contract, step, entry)):
         action = 'inspect_then_revalidate'
     elif exhausted:
         action = 'inspect_budget'

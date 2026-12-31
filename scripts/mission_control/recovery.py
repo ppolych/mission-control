@@ -20,6 +20,15 @@ def requires_recovery(contract, step, entry):
     return not history or history[-1].get('report', {}).get('last_verification') != last_verification(entry)
 
 
+def may_start_again(contract, step, entry):
+    """A safe step whose attempt was interrupted before it ever passed may be attempted again within its budget.
+
+    An older release did not record the interruption, but a strict step that never passed has no outcome."""
+    from .discipline import is_strict
+    return bool(entry.get('attempt_interrupted')
+                or is_strict(contract) and step.get('retry') == 'safe' and 'discipline_outcome' not in entry)
+
+
 def recovery_report(contract, state, step):
     from .approvals import validate_approval_workspace
     from .observations import artifact_observations

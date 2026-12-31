@@ -115,17 +115,14 @@ def merge_observations(state, step_id, observed):
         records[item['path']] = record
 
 
-def begin_step(entry, state, root):
-    entry['scope_start'] = snapshot(state['workspace'], root)
+def begin_step(contract, entry, state, root):
+    """Take the snapshot later changes are compared with.
 
-
-def begin_checks(contract, step, entry, state, root):
-    """Checks alone may complete work that never passed: its interruption was carried, so only new changes count here.
-
-    Before 0.4.2.29 an interruption could leave just its snapshot. Other steps have worked since, so their writes do not count."""
+    Before 0.4.2.29 an interrupted attempt could leave just its snapshot, so what it changed is carried now. Other
+    steps have worked since then, and their declared writes do not count."""
     if 'scope_start' in entry:
-        carry(entry, state, root, sorted({name for other in contract['steps'] for name in other['effects']['writes']}))
-    begin_step(entry, state, root)
+        carry(entry, state, root, sorted({name for step in contract['steps'] for name in step['effects']['writes']}))
+    entry['scope_start'] = snapshot(state['workspace'], root)
 
 
 def interrupt_attempt(step, entry, state, root):
@@ -147,15 +144,19 @@ def carry(entry, state, root, declared):
     entry.setdefault('scope_carried', []).append({'start': start, 'paths': names})
 
 
-def put_back(entry, state, end, root):
-    """Paths another step's interrupted attempt changed that are again as that attempt found them."""
-    names = set()
+def put_back(names, entry, state, end, root):
+    """Those of names that another step's interrupted attempt changed and that are again as that attempt found them."""
+    restored = set()
     for other in state['steps'].values():
-        for item in other.get('scope_carried', []) if other is not entry else ():
+        items = other.get('scope_carried', []) if other is not entry else []
+        if other is not entry and other.get('status') != 'in_progress' and 'scope_start' in other:
+            # Left by a release before 0.4.2.29, which did not record what the attempt changed.
+            items = [*items, {'start': other['scope_start'], 'paths': names}]
+        for item in items:
             earlier = compare(item['start'], end, [], state['workspace'], root)
             if earlier['status'] == 'performed' and item['paths'] is not None:
-                names |= set(item['paths']) - {seen['path'] for seen in earlier['observed']}
-    return names
+                restored |= set(item['paths']) - {seen['path'] for seen in earlier['observed']}
+    return restored
 
 
 def observe_attempts(step, entry, state, root):
@@ -177,7 +178,7 @@ def observe_attempts(step, entry, state, root):
     result['observed'] = ([seen for seen in result['observed'] if seen['path'] not in settled]
                           + [seen for seen in settled.values() if seen])
     if result['observed']:
-        restored = put_back(entry, state, end, root)
+        restored = put_back([seen['path'] for seen in result['observed']], entry, state, end, root)
         result['observed'] = [seen for seen in result['observed'] if seen['path'] not in restored]
     result['observed'].sort(key=lambda seen: seen['path'])
     return result

@@ -74,7 +74,7 @@ class CarriedScope(DraftFixture):
         from mission_control import scope_check
         state = json.loads((self.work / '.mission/state/progress.json').read_text())
         entry = dict(state['steps']['a'], status='pending')
-        scope_check.begin_checks(self.data, self.data['steps'][0], entry, state, self.work / '.mission')
+        scope_check.begin_step(self.data, entry, state, self.work / '.mission')
         self.assertEqual([item['paths'] for item in entry['scope_carried']], [['other.txt']])
 
     def test_removing_the_leftover_of_another_step_is_not_a_change(self):
@@ -89,6 +89,25 @@ class CarriedScope(DraftFixture):
         (self.work / 'junk.txt').unlink()
         self.ok('verify', '--step', 'a')
 
+    def test_an_older_snapshot_of_another_step_shows_what_was_put_back(self):
+        self.begin(step('a'), step('b'), workspace_isolation='dedicated')
+        self.ok('start', '--step', 'b')
+        path = self.work / '.mission/state/progress.json'
+        left = json.loads(path.read_text())['steps']['b']['scope_start']
+        self.write('junk.txt')
+        self.ok('block', '--step', 'b', '--reason', 'r')
+        self.ok('start', '--step', 'a')
+        self.write('a.txt')
+        (self.work / 'junk.txt').unlink()
+        from mission_control import scope_check
+        state = json.loads(path.read_text())
+        state['steps']['b'].pop('scope_carried')
+        observed = scope_check.observe_attempts(self.data['steps'][0], state['steps']['a'], state, self.work / '.mission')['observed']
+        self.assertEqual([seen['path'] for seen in observed], ['junk.txt'])
+        state['steps']['b']['scope_start'] = left
+        observed = scope_check.observe_attempts(self.data['steps'][0], state['steps']['a'], state, self.work / '.mission')['observed']
+        self.assertEqual(observed, [])
+
     def test_an_undeclared_change_during_checks_that_never_passed_is_kept(self):
         self.begin(step('a'))
         self.ok('start', '--step', 'a')
@@ -102,6 +121,17 @@ class CarriedScope(DraftFixture):
         self.write('a.txt')
         self.ok('verify', '--step', 'a')
         self.assertEqual(self.certify('a'), {'open_scope_observation'})
+
+    def test_a_change_to_the_file_of_another_step_during_such_checks_is_kept(self):
+        self.begin(step('a'), step('b'))
+        self.ok('start', '--step', 'a')
+        self.ok('resume')
+        self.recover('a', 'completed')
+        self.ok('start', '--step', 'a', '--revalidate')
+        self.write('b.txt')
+        self.ok('block', '--step', 'a', '--reason', 'r')
+        carried = json.loads(self.ok('status').stdout)['steps']['a']['scope_carried']
+        self.assertEqual([item['paths'] for item in carried], [['b.txt']])
 
     def test_the_hint_leaves_checks_that_cannot_pass(self):
         self.begin(step('a', retry='safe'))
@@ -124,6 +154,10 @@ class CarriedScope(DraftFixture):
         state = json.loads(path.read_text())
         entry = state['steps']['a']
         entry.pop('attempt_interrupted')
+        from mission_control.guidance import step_guidance
+        failed = dict(entry, failed_verification=True)
+        advice = step_guidance(self.data, dict(state, steps={'a': failed}), self.data['steps'][0])
+        self.assertEqual(advice['suggested_action'], 'inspect_then_start')
         self.assertIsNone(start_step(self.data, state, self.data['steps'][0], entry, Namespace(revalidate=False, context=None), path))
         self.assertEqual(entry['attempts'], 2)
 
