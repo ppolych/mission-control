@@ -219,7 +219,7 @@ class SkillAndHelp(Base):
         text = (ROOT / 'SKILL.md').read_text()
         self.assertIn('```bash', text)
         for command in ('validate', 'init', 'start', 'red', 'verify', 'criterion-review', 'finish', 'goal-review'):
-            self.assertIn('scripts/mission.py" ' + command, text)
+            self.assertIn('python3 "$M" ' + command, text)
         self.assertIn('`assess --step STEP --check INDEX --verdict pass --rationale TEXT`', text)
         for limit in ('VERIFY_TIMEOUT', 'verify_timeout', 'applied_incorrect'):
             self.assertIn(limit, text)

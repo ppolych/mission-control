@@ -273,7 +273,7 @@ def require_for_pass(contract, state):
         return
     text = ('acceptance panel needs ' + '; '.join(result['missing']) + '. Get them with brief --role skeptic and '
             'brief --role reviewer, give each brief to an explore subagent, then skeptic-record or review-record '
-            '--content FILE with its whole reply saved under replies/ in the mission directory (references/subagents.md)')
+            '--content FILE with its whole reply saved under replies/ in the mission directory (references/acceptance-panel.md)')
     if result['mode'] == 'enforce':
         raise ValueError(text)
     print('acceptance panel (observe, not enforced): ' + text)

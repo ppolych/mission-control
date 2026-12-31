@@ -15,62 +15,55 @@ Preserve the user's scope, existing authorization, and host permissions.
 
 ## Activate the controller
 
-For an authorized project-changing
-mission, select one absolute `.mission/` root and inspect its contract/checkpoint.
-Existing checkpoint: use a successful `handoff --compact` to restore the
-current attempt; do not resume or create a competing mission to refresh context.
-No checkpoint: inspect, draft the complete contract, then successfully
-`validate → init`. Preserve interrupted initialization and malformed existing data.
-Before project mutations, require successful `start` or current proof that the
-matching step is already `in_progress`; revalidation permits checks only. Bootstrap
-metadata may be written in the selected mission root. Read-only investigation
-requires no initialization and must remain read-only when requested.
-After work, supply evidence-based `assess` when required and run `verify`; report
-completion only from successful controller results/current state, never from skill
-loading or narration. Existing authority applies without extra routine approvals.
-Never delete the mission root. Report every refusal in your final message.
-Read [controller activation](references/controller-activation.md) only for an interrupted
-or malformed mission. These are agent rules, not a host enforcement hook.
+Before you change a project, have a mission with a started step. If `.mission/` holds a checkpoint, run
+`handoff --compact` and continue it; do not resume or start a competing mission just to refresh context. Otherwise
+inspect, draft the complete contract, then `validate`, `init` and `start`. Only the mission root may be written before
+`start`. Read-only requests need no mission. Claim completion only from controller results, never from narration.
+Existing authority applies without extra approvals. Never delete the mission root. Report every refusal in your final message.
+Read [controller activation](references/controller-activation.md) only for an interrupted or malformed mission.
 
-When the user asks for this skill by name, a project change goes through a mission,
-however small. Urgency does not waive this: use [the short path](#small-changes).
-If you will not use it, say so and why before the first project change.
+When the user asks for this skill by name, a project change goes through a mission, however small. Urgency does not
+waive this: use [the short path](#small-changes). If you will not use it, say so and why before the first project change.
 
 ## Command path
 
-Set `SKILL` to this skill's absolute directory; if the host gives a Windows path and Bash runs in WSL, use `SKILL=$(wslpath -u 'C:\path\to\skill')`. Never search the whole filesystem with `find /`, and tell subagents so: on WSL it crawls the Windows drive. Hosts such as Nestor refuse file tools outside the workspace, so read skill files with `cat` through Bash, and write every draft contract inside the mission root. Every command takes `--mission PATH` when the mission root is not `.mission`; `--help` lists all commands and flags.
+Set `SKILL` to this skill's absolute directory; if the host gives a Windows path and Bash runs in WSL, use
+`SKILL=$(wslpath -u 'C:\path\to\skill')`. Never search the whole filesystem with `find /`, and tell subagents so: on WSL it
+crawls the Windows drive. Hosts such as Nestor refuse file tools outside the workspace, so read skill files with `cat` through
+Bash, and write drafts inside the mission root. Every command takes `--mission PATH` when the root is not `.mission`.
 
 ```bash
-python3 "$SKILL/scripts/mission.py" validate --contract .mission/draft-contract.json
-python3 "$SKILL/scripts/mission.py" init --contract .mission/draft-contract.json --workspace "$PWD"
-python3 "$SKILL/scripts/mission.py" start --step STEP
+M="$SKILL/scripts/mission.py"
+python3 "$M" validate --contract .mission/draft-contract.json
+python3 "$M" init --contract .mission/draft-contract.json --workspace "$PWD"
+python3 "$M" start --step STEP
 ```
 
 Write the test and show that it fails (not with `test_first_exempt`):
 
 ```bash
-python3 "$SKILL/scripts/mission.py" red --step STEP
+python3 "$M" red --step STEP
 ```
 
 Do the work, inspect it, and for a manual check `assess --step STEP --check INDEX --verdict pass --rationale TEXT`. Then:
 
 ```bash
-python3 "$SKILL/scripts/mission.py" verify --step STEP
-python3 "$SKILL/scripts/mission.py" criterion-review --criterion AC-1 --verdict supported \
+python3 "$M" verify --step STEP
+python3 "$M" criterion-review --criterion AC-1 --verdict supported \
   --rationale TEXT --evidence-ref check:STEP:INDEX --evidence-kind behavior
-python3 "$SKILL/scripts/mission.py" finish
-python3 "$SKILL/scripts/mission.py" goal-review --verdict pass --rationale TEXT
+python3 "$M" finish
+python3 "$M" goal-review --verdict pass --rationale TEXT
 ```
 
-Exit codes: 0 success; 1 refusal, check failure or exhausted work; 2 invalid input
-or transition; 3 waiting for a controlled-step decision. Failed checks report their
-index and exit status, not their output; rerun the check yourself to diagnose it.
+If the change came before `red`, run `prove --step STEP` before `verify`. Uppercase words are placeholders. Record
+`supported` and `pass` only if results show it.
 
-Use the latest hint in a continuous session (`next (advisory)` on stderr).
-Read `handoff --compact` after interruption or a missing hint. Inspect detailed
-evidence for decisions. Hints grant no permission. Uppercase words are placeholders.
-Each call costs a turn: join commands that need no look in between with `&&`, such as
-a step's reviews and the next `start`, but never a review with the `verify` it judges.
+Exit codes: 0 success; 1 refusal, check failure or exhausted work; 2 invalid input or transition; 3 waiting for the user's
+decision. A failed check reports its index and exit status; rerun it yourself to see the output.
+
+Use the latest hint in a continuous session (`next (advisory)` on stderr) and `handoff --compact` after interruption.
+Hints grant no permission. Each call resends your whole context, so join commands that need no look in between with
+`&&`, such as a step's reviews and the next `start`, but never a review with the `verify` it judges.
 
 ## Paths
 
@@ -82,85 +75,57 @@ a step's reviews and the next `start`, but never a review with the `verify` it j
 
 ## Small changes
 
-This is the flow for one small change; read nothing else unless a command refuses.
-If the user asks for a panel or an independent review, use [larger missions](#larger-missions). Fill in [the template](templates/small-fix-contract.json) as
-`.mission/draft-contract.json`; use `test_first_exempt` only if no test can apply.
-
-```bash
-M="$SKILL/scripts/mission.py"
-contract=.mission/draft-contract.json
-python3 "$M" validate --contract "$contract"
-python3 "$M" init --contract "$contract" --workspace "$PWD"
-python3 "$M" start --step fix
-python3 "$M" red --step fix
-```
-
-Create `.mission/` and write the edited template to `$contract` first, and any missing test before `red`. Make the change only now, then:
-
-```bash
-python3 "$M" verify --step fix
-python3 "$M" criterion-review --criterion AC-1 --verdict supported --rationale TEXT --evidence-ref check:fix:0 --evidence-kind behavior
-python3 "$M" finish
-python3 "$M" goal-review --verdict pass --rationale TEXT
-```
-
-If the change came before `red`, run `prove --step fix` before `verify`.
-
-Record `supported` and `pass` only if results show it. For a requested push: commit,
-run `python3 "$M" gate --commit SHA`, and push only on exit 0.
+One small change needs only this file; read nothing else unless a command refuses. If the user asks for a panel or an
+independent review, use [larger missions](#larger-missions). Copy [the template](templates/small-fix-contract.json) to
+`.mission/draft-contract.json`, fill it in, and run the command path with the step `fix`. Use `test_first_exempt` only if no
+test can apply. For a requested push: commit, run `python3 "$M" gate --commit SHA`, and push only on exit 0.
 
 ## Larger missions
 
-The [mission guide](references/mission-guide.md) and [the template](templates/contract.json) are enough to draft; read [running missions](references/running-missions.md) only after `init`. Inspect the workspace, then present a COMPLETE contract; [questions](templates/draft-contract.md) help with unfamiliar work. Copy the user's request word for word into `request.text`, quote it in each criterion, and state your reading of ambiguous words; ask only about consequential gaps. Run `validate`, then `init`. Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate destination. A strict mission stops before a push: after `finish` and a passing `goal-review` commit, run `gate --commit SHA` and push only if it exits 0; never remove a needed file to make `gate` pass — report what it refused instead.
+The [mission guide](references/mission-guide.md) and [the template](templates/contract.json) are enough to draft; read
+[running missions](references/running-missions.md) only after `init`, and [the panel](references/acceptance-panel.md) only if
+one judges the work. Inspect the workspace, then present a COMPLETE contract; ask only about consequential gaps. Copy the
+user's request word for word into `request.text`, quote it in each criterion, and state your reading of ambiguous words.
+Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate
+destination. Before a push, commit after the passing `goal-review` and run `gate --commit SHA`; push only if it exits 0, and
+never remove a needed file to make it pass.
 
 ## Rules while running
 
-Use `mode: controlled` for interactive/sensitive work and `autonomous` for
-sandboxed/CI work (the default). Neither creates a sandbox; both preserve host
-permissions.
+Run one active step at a time. Only you run `mission.py` commands that change state; [subagents](references/subagents.md)
+only read. Never edit this skill mid-mission; report a refusal that looks wrong to the user.
 
-Run `start → work → assess/verify → recover → finish`, one active step at a time. Only you run `mission.py`
-commands that change state; [subagents](references/subagents.md) only read. Never edit this skill mid-mission; report
-a refusal that looks wrong to the user.
-In controlled mode, `needs_approval: true` OR `risk: high` gates a step before any
-work, including verification; declare a nonblank description and exact work
-`commands` argv arrays (`[]` for none). On `start` exit 3, pause and show step,
-criteria, commands, workspace and digest; wait for the user's decision and record
-`approve` or `deny` with that digest and the user's words verbatim. Never self-approve,
-infer approval from silence, or treat the mission's initial approval as a step
-approval; an empty, dismissed, cancelled or ambiguous reply is not approval. If you
-cannot tell whether the user is present, ask and wait. After approval, rerun `start`;
-approval does not itself start work. Full procedure: [agent workflow](references/agentic-workflow.md).
-
-Approvals bind to the request, contract and workspace. Denied steps stay blocked without automatic retry, including after resume.
-`resume` from `human_abort` requires `--rationale` and the user's explicit request.
+`mode: autonomous` is the default; use `controlled` for interactive or sensitive work. Neither is a sandbox, and both
+preserve host permissions. In controlled mode, `needs_approval: true` OR `risk: high` gates a step before any work,
+including verification; it needs a description and exact `commands` argv arrays (`[]` for none). On `start` exit 3, pause and
+show step, criteria, commands, workspace and digest; wait, then record `approve` or `deny` with that digest and the user's
+words verbatim. Never self-approve, infer approval from silence, or treat approval of the mission as approval of a step; an
+empty, dismissed, cancelled or ambiguous reply is not approval. If you cannot tell whether the user is present, ask and
+wait. Then rerun `start`. A denied step stays blocked, also after resume. Full procedure:
+[agent workflow](references/agentic-workflow.md). `resume` from `human_abort` requires `--rationale` and the user's explicit
+request.
 
 Checks must be safe to rerun; manual judgments cannot override them. Each has a 60-second limit (`VERIFY_TIMEOUT`, or step
 `verify_timeout`), and two timeouts stop the mission as `no_progress`. Respect budgets and never reset counters. Never replay
-uncertain side effects: use `recovery`, inspect files and external outcomes, then `recover`. `partial` or `unknown` stays blocked,
-and `not_applied` must not be recorded for work that happened; for reversible local work that failed verification, use `applied_incorrect`. Only supported, current criteria allow schema-3 `finish`.
-When `finish` names a stale step, inspect `coverage --compact` and run `start --step ID --revalidate` on that step,
-assess its manual checks again, `verify`, and review its criteria again. Never narrow `writes`, start a new mission or
-copy earlier verdicts to get around it. After `finish`, the same command reopens the mission for that step alone;
-never `resume` for this, since it reopens every step. Mission setup is not a step; new work after `finish` needs a
-new mission.
+uncertain side effects: use `recovery`, inspect files and external outcomes, then `recover`. `partial` or `unknown` stays
+blocked, and `not_applied` must not be recorded for work that happened; for reversible local work that failed verification,
+use `applied_incorrect`.
+
+When `finish` names a stale step, run `start --step ID --revalidate` on it, assess its manual checks again, `verify`, and
+review its criteria again; this also works after `finish`. Never `resume` for this, since it reopens every step, and never
+narrow `writes`, start a new mission or copy earlier verdicts to get around it. New work after `finish` needs a new mission.
 
 ## Finish — Check the original goal before reporting success
 
-After `finish`, re-read the ORIGINAL user goal and constraints, inspect the
-combined artifacts, and verify that the completed steps together answer it.
-With `acceptance_panel`, first give `brief --role skeptic --save` and `brief --role reviewer --save` to explore subagents;
-record each whole reply, saved under `.mission/replies/`, with `skeptic-record` or `review-record --content FILE`.
-Record the assessment with `goal-review --verdict pass|fail --rationale TEXT`,
-citing artifact/check evidence and any gap; step completion alone is
-insufficient. If the goal is unmet or uncertain, record `fail`, which changes
-the outcome to `blocked`; explain the gap and escalate with a recovery proposal.
-Do not silently report `done_verified`, weaken criteria, or override a stop.
-`goal_review_status: missing` in `status`, `handoff` and `diagnose` means the
-mission is not yet reportable as done.
+After `finish`, re-read the ORIGINAL user goal and constraints, inspect the combined artifacts, and verify that the
+completed steps together answer it. With `acceptance_panel`, first give `brief --role skeptic --save` and
+`brief --role reviewer --save` to explore subagents, save each whole reply under `.mission/replies/`, and record it with
+`skeptic-record` or `review-record --content FILE`. Then record `goal-review --verdict pass|fail --rationale TEXT`, citing
+evidence and any gap. If the goal is unmet or uncertain, record `fail`, explain the gap and propose a recovery. Never report
+`done_verified` without this review, weaken criteria, or override a stop.
 
-Report the final label, verified step count, goal-review evidence, and unresolved
-work, including every step whose red/green stayed `unconfirmed` and why.
+Report the final label, verified step count, goal-review evidence, and unresolved work, including every step whose red/green
+stayed `unconfirmed` and why.
 
 ## After the mission
 
@@ -181,7 +146,8 @@ Read only the file a task needs.
 | Splitting steps, choosing tests, review in proportion to risk | [development method](references/development-method.md) |
 | Drafting a larger mission | [mission guide](references/mission-guide.md) |
 | Running rules, lessons, stores | [running missions](references/running-missions.md) |
-| Panels, counted tests | [subagents](references/subagents.md) |
+| Contract review, panel votes, findings | [acceptance panel](references/acceptance-panel.md) |
+| Subagents, briefs, counted tests | [subagents](references/subagents.md) |
 | Exact checks, findings, provenance | [evidence](references/validation-evidence.md) |
 | Starting safely before project changes | [controller activation](references/controller-activation.md) |
 | Drafting, final review, lessons | [agent workflow](references/agentic-workflow.md) |
@@ -195,4 +161,4 @@ Read only the file a task needs.
 | Design sources and limits | [research](references/research.md) |
 | Recorded test results | [operational validation](references/operational-validation.md) |
 
-Read [Nestor integration](references/nestor-integration.md) when installing or assessing host enforcement. Nothing in the host enforces these rules.
+Read [Nestor integration](references/nestor-integration.md) when installing. Nothing in the host enforces these rules.

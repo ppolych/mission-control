@@ -105,7 +105,7 @@ class DraftInMissionRoot(DraftFixture):
 class SkillText(unittest.TestCase):
     def test_the_short_path_drafts_inside_the_mission_root(self):
         section = SKILL.split('## Small changes', 1)[1].split('\n## ', 1)[0]
-        self.assertIn('contract=.mission/draft-contract.json', section)
+        self.assertIn('`.mission/draft-contract.json`', section)
         self.assertNotIn('mktemp', SKILL)
 
     def test_skill_files_are_read_through_bash(self):

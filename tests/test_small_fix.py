@@ -66,8 +66,11 @@ class ShortPath(unittest.TestCase):
 
     def test_every_command_of_the_template_flow_is_in_the_skill(self):
         section = SKILL.split('## Small changes', 1)[1].split('\n## ', 1)[0]
-        for name in ('validate', 'init', 'start', 'red', 'verify', 'criterion-review', 'finish', 'goal-review', 'gate'):
-            self.assertRegex(section, r'"\$M" ' + name + r'\b')
+        path = SKILL.split('## Command path', 1)[1].split('\n## ', 1)[0]
+        for name in ('validate', 'init', 'start', 'red', 'verify', 'criterion-review', 'finish', 'goal-review'):
+            self.assertRegex(path, r'"\$M" ' + name + r'\b')
+        for text in ('run the command path with the step `fix`', '"$M" gate --commit SHA', '.mission/draft-contract.json'):
+            self.assertIn(text, ' '.join(section.split()))
         self.assertIn('templates/small-fix-contract.json', section)
 
     def test_new_function_fails_with_an_import_error_and_still_records_red(self):

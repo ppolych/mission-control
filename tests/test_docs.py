@@ -114,7 +114,7 @@ class SkillSize(unittest.TestCase):
             self.assertNotIn('mission.py" status', path.read_text(encoding='utf-8'), path.name)
 
     def test_skill_stays_under_the_size_kept_after_compaction(self):
-        self.assertLess((ROOT / 'SKILL.md').stat().st_size, 13000)
+        self.assertLess((ROOT / 'SKILL.md').stat().st_size, 11500)
 
 
 class StrictDisciplineDocs(unittest.TestCase):

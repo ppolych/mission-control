@@ -28,6 +28,7 @@ Test results for each release are in [the validation record](references/operatio
 - `revise` prints a summary and the next command, and `revision-diff` leaves out criteria that did not change.
 - Drafting accepts short exact quotes, keeps separate chat lines apart, prints parts that can be copied back, and names the command for a review that says DIFFERS.
 - A second trial runner no longer takes over a running trial.
+- `SKILL.md`, the running rules and the panel rules are shorter: a mission with a panel reads about 26 KB of documents instead of 45. The panel has its own reference, `references/acceptance-panel.md`.
 - `validate` names all problems of a draft at once. Agents had needed three to five attempts, each with their whole context.
 - The contract templates show a tested code step, with the whole workspace allowed and without a manual check: agents had narrowed the paths by mistake and forgotten to assess the check.
 - Name the valid check kinds and evidence kinds when a contract uses an unknown one, and name `handoff --compact` when `status` gets `--compact`.
