@@ -127,6 +127,32 @@ class FindingLifecycle(FindingFixture):
         self.assertEqual(self.reply('review-record', json.dumps(review)).returncode, 2)
         self.assertEqual(self.checkpoint(), before)
 
+    def test_a_blocker_with_sensitive_words_or_a_bad_field_is_kept(self):
+        self.finished()
+        base = json.loads(self.finding())['findings'][0]
+        rows = [dict(base, title='Password is compared in plain text'), dict(base, finding_id='plaintext-password'),
+                dict(base, title='Same', location='src/token.py:3'), dict(base, title='Same', location='src/secret.py:3'),
+                dict(base, finding_id='two words'), dict(base, title='', finding_id=7), dict(base, title='No refs', evidence_refs=None),
+                dict(base, title='Bad refs', evidence_refs=[3])]
+        for size, row in enumerate(rows, 1):
+            reply = self.reply('review-record', json.dumps({'findings': [row], 'overall_correctness': 'patch is incorrect'}))
+            self.assertEqual(reply.returncode, 0, reply.stderr)
+            self.assertEqual(len(self.panel()['findings']), size, row)
+        self.assertEqual(json.loads(reply.stdout)['status'], 'inconclusive')
+        for word in ('plain text', 'plaintext-password', 'token.py', 'secret.py'):
+            self.assertNotIn(word, self.checkpoint().decode())
+        self.reply('review-record', CLEAN)
+        self.assertEqual(self.pass_review().returncode, 2)
+
+    def test_the_same_title_at_two_lines_is_two_findings(self):
+        self.finished()
+        row = json.loads(self.finding())['findings'][0]
+        both = json.dumps({'findings': [row, dict(row, location='app.py:9')], 'overall_correctness': 'patch is incorrect'})
+        self.assertEqual(self.reply('review-record', both).returncode, 0)
+        self.assertEqual(len(self.panel()['findings']), 2)
+        self.reply('review-record', both.replace(':9', ':12'))
+        self.assertEqual(len(self.panel()['findings']), 2)
+
     def test_bad_review_citation_does_not_leave_a_passing_gate(self):
         self.finished()
         self.reply('review-record', CLEAN)

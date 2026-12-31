@@ -125,6 +125,8 @@ failure history. Completed/interrupted steps become eligible for `start
 checks against existing work. Dependencies must be completed first. A completed
 schema-3 step with a stale receipt can also be revalidated alone. After a
 failed revalidation, repairs require a normal start within the original budget.
+A schema-3 `retry: safe` step interrupted before it ever passed accepts either:
+`--revalidate` when the work was done, or a normal start that spends an attempt.
 Budget exhaustion requires an explicitly planned new mission revision, not a
 counter reset. The helper cannot prevent an agent from performing external
 side effects between commands; inspect interrupted actions before any retry.

@@ -35,7 +35,8 @@ try:
 except SystemExit as stop:
     code = stop.code
 kinds = {name: type(module.__spec__.loader).__name__ for name, module in sys.modules.items() if name.startswith('mission_control.')}
-print(json.dumps({'code': code, 'kinds': kinds, 'threads': __import__('threading').active_count()}), file=sys.stderr)
+read = any(getattr(finder, 'sources', None) for finder in sys.meta_path)
+print(json.dumps({'code': code, 'kinds': kinds, 'read': read, 'threads': __import__('threading').active_count()}), file=sys.stderr)
 """
 
 
@@ -107,6 +108,7 @@ class SlowInstallation(unittest.TestCase):
             self.assertEqual(report['threads'], 1)
         output, _, report = self.slow('handoff')
         self.assertEqual(report['kinds']['mission_control.reports'], 'HeldSource')
+        self.assertTrue(report['read'])
         self.assertEqual(output, self.ordinary('handoff').stdout)
         self.assertEqual(json.loads(output)['installation']['cli'], str(self.scripts / 'mission.py'))
 
@@ -116,11 +118,18 @@ class SlowInstallation(unittest.TestCase):
         self.assertEqual((report['code'], '\n'.join(messages)), (ordinary.returncode, ordinary.stderr.strip()))
 
     def test_version_reads_no_sources(self):
-        with open(self.scripts / 'mission_control/reports.py', 'a', encoding='utf-8') as handle:
-            handle.write('\n')
         output, _, report = self.slow('--version')
         self.assertIn('Mission Control ', output)
-        self.assertNotIn('HeldSource', report['kinds'].values())
+        self.assertFalse(report['read'])
+        self.assertEqual(sorted(report['kinds']), ['mission_control.cli', 'mission_control.loader', 'mission_control.settings'])
+
+    def test_a_broken_module_is_an_internal_error_not_a_refusal(self):
+        with open(self.scripts / 'mission_control/fsio.py', 'a', encoding='utf-8') as handle:
+            handle.write('def (\n')
+        _, messages, report = self.slow('status')
+        self.assertEqual(report['code'], 2)
+        self.assertIn('internal error: SyntaxError', messages[-1])
+        self.assertEqual(self.slow('--version')[2]['code'], 0)
 
     def test_a_linked_module_is_left_to_the_ordinary_import(self):
         module = self.scripts / 'mission_control/publication.py'

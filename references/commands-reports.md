@@ -76,7 +76,7 @@ to refresh an outstanding request against the current watched inputs.
 
 After a step is verified, the hint names the criteria that are ready for review before the next `start`:
 the first in `argv`, up to eight more in `note`. A criterion is ready when every step it maps to is
-completed and nobody has reviewed it. Inspect the evidence of each one first. The reviews and the command
+completed, their receipts are current and nobody has reviewed it. Inspect the evidence of each one first. The reviews and the command
 named after them can then share one shell call joined with `&&`, which stops at a refusal or an `unmet`
 verdict. A review is a judgment, so never join it to the `verify` it depends on.
 
@@ -109,7 +109,7 @@ attempt consumption or lifecycle transition is introduced.
 ## Compact reports and structural indexing
 
 `handoff --compact` is an optional read-only projection. It includes installation
-identity, selected root/workspace/contract, stop reason, active step, status counts,
+identity, goal, constraints, selected root/workspace/contract, stop reason, active step, status counts,
 at most five step rows, next_ready_step, omitted_steps and pending_approval_count.
 Completed steps appear only in `step_counts` and `omitted_steps`, unless one still
 needs revalidation, recovery or a decision. For a panel with `lifecycle`,

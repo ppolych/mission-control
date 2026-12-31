@@ -17,8 +17,6 @@ sys.path.remove(SCRIPTS)
 from mission_control.cli import main  # noqa: E402
 from mission_control.loader import install  # noqa: E402
 
-install()
-
 
 def report_unexpected(error):
     # Exit 1 means a controller refusal, so a crash must never look like one.
@@ -34,6 +32,7 @@ def report_unexpected(error):
 
 if __name__ == '__main__':
     try:
+        install()
         sys.exit(main(sys.argv[1:]))
     except (ValueError, OSError, KeyError, StopIteration, TypeError, IndexError) as error:
         print(str(error) or type(error).__name__, file=sys.stderr)

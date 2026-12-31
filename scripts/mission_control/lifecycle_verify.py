@@ -93,6 +93,9 @@ def verify_step(contract, state, step, entry, args=None, path=None):
                     outcome['tests'] = test_count(step, results)
                 entry['discipline_outcome'] = outcome
                 entry.pop('scope_start', None)
+                entry.pop('scope_carried', None)
+    if not failed:
+        entry.pop('attempt_interrupted', None)
     entry['needs_revalidation'] = bool(failed and schema3 and entry.get('revalidating'))
     if failed and schema3 and step.get('retry', 'inspect') == 'inspect':
         entry['recovery_required'] = True
@@ -127,7 +130,8 @@ def environment_cause(step, result):
     from .scope_check import covered
     error, status = result.get('error_type'), result.get('command_exit_status')
     check = result.get('identity')
-    writes = step.get('effects', {}).get('writes', [])
+    effects = step.get('effects')
+    writes = effects.get('writes', []) if isinstance(effects, dict) else []
     if isinstance(check, list) and check[0] == 'exit0' and len(check) > 1 and '/' in check[1] and covered(posixpath.normpath(check[1]), writes):
         return None
     if error == 'timeout':

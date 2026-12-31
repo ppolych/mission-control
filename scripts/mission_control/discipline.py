@@ -189,13 +189,16 @@ def evidence_basis(step):
 
 
 def step_outcome(contract, state, step, entry, args, root=None):
-    """Refuse an unproven outcome before checks run; return what verification records."""
+    """Refuse an unproven outcome before checks run; return what verification records.
+
+    A step interrupted before its first pass has no outcome yet, so checks-only completion must record one."""
     claimed = getattr(args, 'already_satisfied', False)
     if not is_strict(contract):
         if claimed:
             raise ValueError('--already-satisfied requires discipline: strict')
         return None
-    if entry.get('revalidating'):
+    revalidating = entry.get('revalidating', False)
+    if revalidating and 'discipline_outcome' in entry:
         if claimed:
             raise ValueError('--already-satisfied does not apply to checks-only revalidation')
         return None
@@ -214,11 +217,12 @@ def step_outcome(contract, state, step, entry, args, root=None):
         check_step(contract, state, step, entry, root)
         return dict(result, outcome='no_change', rationale=args.rationale)
     if step['effects']['writes'] and not changed:
+        hint = ('. If the work was not applied after all, block this step and reconcile it again' if revalidating else '')
         raise ValueError('no declared write changed since this step began; do the work, or if the requested state '
-                         'already exists use verify --already-satisfied --rationale TEXT')
+                         'already exists use verify --already-satisfied --rationale TEXT' + hint)
     if 'test_first' in step:
         from .test_first import red_green_status
-        result.update(red_green_status(step, entry, state['workspace']))
+        result.update(red_green_status(step, entry, state['workspace'], revalidating))
     check_step(contract, state, step, entry, root)
     return dict(result, outcome='changed' if changed else 'no_declared_writes')
 

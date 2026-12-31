@@ -91,14 +91,23 @@ def _review_advice(contract, items, root, following):
 
 
 def _ready_reviews(contract, state):
-    """Criteria nobody has reviewed yet although every step they map to is completed."""
+    """Criteria nobody has reviewed yet although every step they map to is completed with a current receipt."""
     from .contract_index import requirement_steps
     if contract.get('schema_version') != 3:
         return []
     index = requirement_steps(contract)
     reviewed = state.get('acceptance_reviews', {})
-    return [item for item in contract['acceptance'] if item['id'] not in reviewed and index[item['id']]
-            and all(state['steps'].get(step['id'], {}).get('status') == 'completed' for step in index[item['id']])]
+    ready = [item for item in contract['acceptance'] if item['id'] not in reviewed and index[item['id']]
+             and all(state['steps'].get(step['id'], {}).get('status') == 'completed' for step in index[item['id']])]
+    if not ready:
+        return []
+    # A later step may have changed a file an earlier one declared; the controller would refuse that review.
+    from .coverage import stale_steps
+    try:
+        stale = set(stale_steps(contract, state))
+    except (ValueError, OSError):
+        return []
+    return [item for item in ready if stale.isdisjoint(step['id'] for step in index[item['id']])]
 
 
 def _completion_action(contract, state, root, coverage):

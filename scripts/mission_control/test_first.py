@@ -184,7 +184,9 @@ def test_first_advice(contract, step, entry, workspace):
     from .base_proof import current_result
     from .discipline import is_strict
     from .observations import artifact_observations, observations
-    if not workspace or not is_strict(contract) or 'test_first' not in step or entry.get('revalidating'):
+    revalidating = entry.get('revalidating', False)
+    if (not workspace or not is_strict(contract) or 'test_first' not in step
+            or revalidating and 'discipline_outcome' in entry):
         return None
     implementation = artifact_observations(workspace, implementation_paths(step))
     baseline = entry.get('first_effect_baseline', {})
@@ -192,12 +194,12 @@ def test_first_advice(contract, step, entry, workspace):
     notes = entry.get('test_first_notes')
     red = entry.get('red')
     if not red and not started:
-        return None if notes else 'red'
+        return None if notes or revalidating else 'red'
     if red:
         problem = red_problem(step, entry, workspace)
         if problem is None or implementation == red['implementation']:
             # Confirmed, or nothing implemented since red: implement, or run red again after a test change.
-            return 'red' if problem == 'test files changed after red' else None
+            return 'red' if problem == 'test files changed after red' and not revalidating else None
     tests = observations(workspace, step['test_first']['test_paths'])
     if any(value.get('status') == 'unavailable' for value in [*tests.values(), *implementation.values()]):
         return None

@@ -104,6 +104,9 @@ class PackageSources:
         if package != __package__ or not name or '.' in name:
             return None
         if self.sources is None:
+            # Reading the sources needs fsio, so that one module still comes from the ordinary import.
+            self.sources = {}
+            from . import fsio  # noqa: F401
             names = sorted(entry for entry in os.listdir(self.directory) if entry.endswith('.py'))
             self.sources = dict(zip(names, read_all(names, self.read, WORKERS)))
         data = self.sources.get(name + '.py')
@@ -119,6 +122,4 @@ def install():
     """Use the parallel reading for the modules still to be imported, on slow file systems only."""
     directory = os.path.dirname(os.path.realpath(__file__))
     if on_slow_filesystem(directory):
-        # Loaded first, because reading the sources needs it.
-        from . import fsio  # noqa: F401
         sys.meta_path.insert(0, PackageSources(directory))

@@ -126,7 +126,9 @@ without a census, record the reason in `test_first.uncounted_reason`.
 Add `"acceptance_panel": {"mode": "enforce", "lifecycle": true}` to a strict
 contract. The reviewer may supply a stable `finding_id` and `evidence_refs`.
 Without a key, the controller derives a stable identity from the title and
-location without line numbers. `status` shows `panel.findings`, their history,
+location without line numbers; the same title at another line of one review is
+another finding. A finding with a redacted title, malformed key or unreadable
+`evidence_refs` is kept, and unreadable references make the review inconclusive. `status` shows `panel.findings`, their history,
 severity and current disposition. A later clean review cannot erase an open
 blocker. A change in the evidence makes older decisions stale.
 

@@ -126,11 +126,9 @@ def parse_review(text, lifecycle=False):
         findings.append({'title': bounded_label(item.get('title'), 200), 'location': bounded_label(item.get('location'), 200),
                          'priority': priority if type(priority) is int and 0 <= priority <= 3 else None,
                          'confidence': confidence if type(confidence) in (int, float) and 0 <= confidence <= 1 else None})
-        if lifecycle:
-            from .findings import identify
-            findings[-1] = identify(findings[-1], item)
-    if lifecycle and len({item['id'] for item in findings}) != len(findings):
-        raise ValueError('duplicate finding identity in one review')
+    if lifecycle:
+        from .findings import identify_all
+        findings = identify_all(findings, value['findings'])
     return {'status': 'parsed', 'findings': findings, 'correct': value['overall_correctness'] == 'patch is correct'}
 
 
@@ -173,6 +171,8 @@ def record(contract, state, args):
         from .findings import check_references
         for finding in parsed.get('findings', []):
             try:
+                if finding.get('invalid_evidence'):
+                    raise ValueError('unreadable finding evidence')
                 check_references(contract, state, finding['evidence_refs'])
             except ValueError:
                 # Reject the citation, retain the blocker and invalidate any previous pass.

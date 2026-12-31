@@ -170,7 +170,7 @@ def validate_state(state,contract):
         if any(not counter(n) for n in entry.get('failures',{}).values()):raise ValueError('invalid failure count')
         for key in ('history','evidence'):
             if not isinstance(entry.get(key,[]),list):raise ValueError('invalid checkpoint evidence')
-        for key in ('needs_revalidation','revalidating','budget_exhausted','failed_verification'):
+        for key in ('needs_revalidation','revalidating','budget_exhausted','failed_verification','attempt_interrupted'):
             if key in entry and type(entry[key])!=bool:raise ValueError('invalid checkpoint flag')
         validate_step_records(entry)
         for assessment in entry.get('manual',{}).values():

@@ -25,7 +25,7 @@ def step_guidance(contract, state, step, active_step_present=None):
         action = 'respect_denial'
     elif state.get('stop_reason'):
         action = 'inspect_stop_reason'
-    elif requires_recovery(step, entry):
+    elif requires_recovery(contract, step, entry):
         action = 'inspect_recovery'
     elif status == 'awaiting_approval':
         action = 'wait_for_approval'
@@ -38,7 +38,7 @@ def step_guidance(contract, state, step, active_step_present=None):
     elif (active_step_present if active_step_present is not None else
           any(value.get('status') == 'in_progress' for value in state['steps'].values())):
         action = 'complete_active_step'
-    elif entry.get('needs_revalidation'):
+    elif entry.get('needs_revalidation') and not (entry.get('attempt_interrupted') and entry.get('failed_verification')):
         action = 'inspect_then_revalidate'
     elif (entry.get('budget_exhausted')
           or entry.get('attempts', 0) >= attempts_per_step(contract)

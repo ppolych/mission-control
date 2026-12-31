@@ -165,6 +165,27 @@ class ReviewsWhileEvidenceIsAtHand(V3Fixture):
         self.assertEqual(self.record('AC-2', 'unmet').returncode, 1)
         self.assertEqual(self.next()['argv'][:3], ['start', '--step', 'two'])
 
+    def test_a_criterion_with_a_stale_step_is_not_offered(self):
+        first, second = self.data['steps']
+        for step in (first, second):
+            step.update(verify=[['file', 'shared.txt']], effects=dict(first['effects'], writes=['shared.txt']))
+        self.data['steps'].append(dict(second, id='three', acceptance_refs=[], depends_on=['two']))
+        second['acceptance_refs'] = ['AC-3', 'AC-4']
+        self.init()
+        (self.root / 'shared.txt').write_text('one')
+        self.complete()
+        for criterion, more in (('AC-1', ('--evidence-kind', 'content')), ('AC-2', ())):
+            self.assertEqual(self.record(criterion, 'supported', *more).returncode, 0)
+        self.assertEqual(self.call('start', '--step', 'two').returncode, 0)
+        (self.root / 'shared.txt').write_text('two')
+        self.assertEqual(self.call('verify', '--step', 'two').returncode, 0)
+        report = self.next()
+        self.assertEqual(report['argv'][2], 'AC-4')
+        self.assertNotIn('AC-3', report['note'])
+        self.assertEqual(self.record('AC-3').returncode, 2)
+        (self.root / 'shared.txt').write_text('changed by hand')
+        self.assertEqual(self.next()['argv'][:3], ['start', '--step', 'three'])
+
     def test_an_active_step_and_recovery_come_first(self):
         self.init()
         self.complete()

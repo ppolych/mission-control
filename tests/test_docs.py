@@ -99,6 +99,11 @@ class SkillSize(unittest.TestCase):
             for phrase in phrases:
                 self.assertIn(phrase, text)
 
+    def test_the_reference_a_refused_review_names_explains_the_formats(self):
+        source = (ROOT / 'scripts/mission_control/coverage.py').read_text(encoding='utf-8')
+        named = re.search(r"for the first check of a mapped step \((references/[a-z-]+\.md)\)", source).group(1)
+        self.assertIn('`check:STEP:INDEX` must refer to', (ROOT / named).read_text(encoding='utf-8'))
+
     def test_drafting_needs_only_the_drafting_guide(self):
         skill = ' '.join((ROOT / 'SKILL.md').read_text(encoding='utf-8').split())
         self.assertIn('[running missions](references/running-missions.md) only after `init`', skill)

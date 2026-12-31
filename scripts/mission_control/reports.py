@@ -128,7 +128,7 @@ def handoff_report(contract, state, root):
         steps[step['id']]={key:entry.get(key) for key in
             ('status','attempts','needs_revalidation','recovery_required','approval_denied')}
         steps[step['id']]['status']=entry.get('status','pending')
-        if requires_recovery(step, entry):
+        if requires_recovery(contract, step, entry):
             steps[step['id']]['recovery_required'] = True
         steps[step['id']]['depends_on']=step.get('depends_on',[])
         steps[step['id']].update(step_guidance(contract, state, step, active_step_present))

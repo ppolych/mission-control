@@ -5,23 +5,38 @@ from .publication import digest
 
 
 def identify(finding, item):
-    """Use a supplied stable key or a title and path with the line number removed."""
-    from .contract import text_list
-    from .provenance import safe_identifier
-    key = item.get('finding_id')
-    if key is not None and not safe_identifier(key):
-        raise ValueError('invalid finding_id')
-    if not key and (not finding['title'].strip() or finding['title'] == '[redacted]'):
-        raise ValueError('finding needs a stable key or a nonblank title')
-    refs = item.get('evidence_refs', [])
-    text_list(refs, 'finding evidence')
-    if len(refs) > 16 or any(len(ref) > 200 for ref in refs):
-        raise ValueError('finding evidence exceeds limits')
-    path = re.sub(r':\d+(?::\d+)?$', '', finding['location'])
-    identity = ['key', key] if key else ['location', path, ' '.join(finding['title'].casefold().split())]
+    """Use a supplied stable key or a title and path with the line number removed.
+
+    Only the digest is stored, so the reviewer's own words decide the identity even when the label is redacted.
+    A missing or malformed field never discards the finding: a lost blocker would let a clean review pass."""
+    key, title, location = (item.get(name) if isinstance(item.get(name), str) else '' for name in ('finding_id', 'title', 'location'))
+    if key.strip():
+        identity = ['key', key]
+    elif title.strip():
+        identity = ['location', re.sub(r':\d+(?::\d+)?$', '', location), ' '.join(title.casefold().split())]
+    else:
+        identity = ['item', item]
+    refs = item.get('evidence_refs')
+    refs = [] if refs is None else refs
+    valid = (isinstance(refs, list) and len(refs) <= 16
+             and all(isinstance(ref, str) and ref.strip() and len(ref) <= 200 for ref in refs))
     priority = finding['priority']
-    return dict(finding, id=digest(identity), severity='P' + str(priority) if priority is not None else 'unknown',
-                evidence_refs=refs)
+    row = dict(finding, id=digest(identity), severity='P' + str(priority) if priority is not None else 'unknown',
+               evidence_refs=refs if valid else [])
+    return row if valid else dict(row, invalid_evidence=True)
+
+
+def identify_all(findings, items):
+    """Identify one review's findings; the same title at another line of a file is another finding."""
+    rows, seen = [], {}
+    for finding, item in zip(findings, items):
+        row = identify(finding, item)
+        same = seen.setdefault(row['id'], [])
+        if item in same:
+            raise ValueError('duplicate finding identity in one review')
+        same.append(item)
+        rows.append(dict(row, id=digest([row['id'], len(same)])) if len(same) > 1 else row)
+    return rows
 
 
 def check_references(contract, state, refs):

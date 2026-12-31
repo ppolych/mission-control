@@ -11,6 +11,12 @@ from mission_control.compact_handoff import compact_handoff  # noqa: E402
 
 
 class CompactRows(V3Fixture):
+    def test_the_goal_and_constraints_can_be_checked_after_an_interruption(self):
+        self.data['constraints'] = ['keep the public interface']
+        self.init()
+        report = self.compact()
+        self.assertEqual((report['goal'], report['constraints']), (self.data['mission'], ['keep the public interface']))
+
     def compact(self):
         return json.loads(self.call('handoff', '--compact').stdout)
 

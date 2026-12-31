@@ -71,7 +71,7 @@ def init_mission(contract, state, args, root):
     from .discipline import is_strict
     if is_strict(contract) or lineage is not None:
         from .gate import begin_mission
-        begin_mission(contract, state, workspace, lineage)
+        begin_mission(contract, state, workspace, lineage, root)
 
 
 def step_transition(contract, state, args, path):
@@ -98,7 +98,7 @@ def step_transition(contract, state, args, path):
         if args.command == 'deny' and step_budget_exhausted(contract, state):
             state['stop_reason'] = 'blocked'
     elif args.command == 'block':
-        block_step(contract, step, entry, args)
+        block_step(contract, state, step, entry, args, Path(path).parent.parent if path else None)
     elif args.command == 'assess':
         assess_step(contract, state, step, entry, args)
     elif args.command == 'red':
@@ -108,7 +108,6 @@ def step_transition(contract, state, args, path):
         from .test_first import record_note
         record_note(contract, step, entry, args)
     elif args.command == 'prove':
-        from pathlib import Path
         from .base_proof import prove
         prove(contract, state, step, entry, Path(path).parent.parent)
     else:

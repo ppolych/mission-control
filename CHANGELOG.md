@@ -18,6 +18,19 @@ Test results for each release are in [the validation record](references/operatio
   `running-missions.md` is read after `init`.
 - Restore a mission with `handoff --compact` alone, without printing the whole
   checkpoint through `status` first.
+- Record strict evidence when checks alone complete a step that was interrupted
+  before its first pass. It could reach `certified` with no red/green label and
+  no scope check.
+- Keep undeclared changes of an attempt that ended in `block` or `resume`, also
+  across a revision. The next attempt's snapshot used to hide them.
+- Keep a panel finding whose title, key or references are redacted or malformed
+  instead of refusing the whole review.
+- Let a `retry: safe` step interrupted before it ever passed start again within
+  its budget.
+- Schema 2: record a failed check whatever `effects` holds, and stop advising
+  the schema-3 `recovery` command.
+- Offer reviews only for steps whose evidence is still current, and keep the goal
+  and constraints in `handoff --compact`.
 
 ## 0.4.2.27
 

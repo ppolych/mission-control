@@ -5,8 +5,10 @@ def last_verification(entry):
         (record['evidence'] for record in reversed(entry.get('history', [])) if record.get('evidence')), [])
 
 
-def requires_recovery(step, entry):
+def requires_recovery(contract, step, entry):
     """Older checkpoints omitted the flag after a failed checks-only run."""
+    if contract.get('schema_version') == 2:
+        return False
     if entry.get('recovery_required'):
         return True
     if (step.get('retry', 'inspect') != 'inspect' or not entry.get('revalidating')
@@ -39,7 +41,7 @@ def recovery_report(contract, state, step):
               'step_status': entry.get('status', 'pending'),
               'needs_revalidation': entry.get('needs_revalidation', False),
               'reconciliation_sequence': len(entry.get('recovery_history', [])),
-              'recovery_required': requires_recovery(step, entry), 'files': files,
+              'recovery_required': requires_recovery(contract, step, entry), 'files': files,
               'external_actions': step['effects']['external_actions'],
               'external_result': 'unknown' if step['effects']['external_actions'] or step['effects']['network'] != 'none' else 'not_declared',
               'last_verification': last_verification(entry),
@@ -52,7 +54,7 @@ def reconcile_recovery(contract, state, step, args):
     from .publication import now
     entry = state['steps'].get(step['id'], {})
     if state.get('stop_reason'):raise ValueError('resume mission before recovery reconciliation')
-    if not requires_recovery(step, entry) or entry.get('status') == 'in_progress':
+    if not requires_recovery(contract, step, entry) or entry.get('status') == 'in_progress':
         raise ValueError('recover requires interrupted work awaiting reconciliation')
     if any(e.get('status') == 'in_progress' for e in state['steps'].values()):raise ValueError('another step active')
     report = recovery_report(contract, state, step)

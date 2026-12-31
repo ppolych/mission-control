@@ -84,7 +84,8 @@ def stop_mission(state, args):
     state['stop_reason'] = args.reason
 
 
-def resume_mission(contract, state, args):
+def resume_mission(contract, state, args, root=None):
+    from .discipline import is_strict
     from .publication import now
     stopped = state.get('stop_reason')
     rationale = args.rationale.strip() if args.rationale else None
@@ -108,9 +109,12 @@ def resume_mission(contract, state, args):
     for identifier, entry in state['steps'].items():
         if entry.get('approval_denied'):
             continue
-        if (contract['schema_version'] == 3 and entry.get('status') == 'in_progress'
-                and not entry.get('revalidating') and definitions[identifier].get('retry', 'inspect') == 'inspect'):
-            entry['recovery_required'] = True
+        if is_strict(contract):
+            from .scope_check import interrupt_attempt
+            interrupt_attempt(definitions[identifier], entry, state, root)
+        if contract['schema_version'] == 3 and entry.get('status') == 'in_progress' and not entry.get('revalidating'):
+            safe = definitions[identifier].get('retry', 'inspect') == 'safe'
+            entry['attempt_interrupted' if safe else 'recovery_required'] = True
         entry.setdefault('history', []).append({'evidence': entry.get('evidence', []),
                                                 'manual': entry.get('manual', {}), 'timestamp': now()})
         entry['needs_revalidation'] = entry.get('status') in ('completed', 'in_progress') or entry.get('needs_revalidation', False)
@@ -124,12 +128,19 @@ def resume_mission(contract, state, args):
     state['resume_note'] = 'Revalidate completed work; inspect interrupted actions before retrying.'
 
 
-def block_step(contract, step, entry, args):
+def block_step(contract, state, step, entry, args, root=None):
+    from .discipline import is_strict
     if entry.get('status') != 'in_progress':
         raise ValueError('block requires the active step; use resume to reopen completed work')
     if not args.reason or not args.reason.strip():
         raise ValueError('block requires a nonempty --reason')
+    if is_strict(contract):
+        from .scope_check import interrupt_attempt
+        interrupt_attempt(step, entry, state, root)
     entry['status'] = 'blocked'
     entry['diagnosis'] = args.reason
-    if contract['schema_version'] == 3 and step.get('retry', 'inspect') == 'inspect' and not entry.get('revalidating'):
+    # Checks alone could not complete a strict step that never passed, so its reconciliation may have been wrong.
+    unproven = is_strict(contract) and 'discipline_outcome' not in entry
+    if (contract['schema_version'] == 3 and step.get('retry', 'inspect') == 'inspect'
+            and (not entry.get('revalidating') or unproven)):
         entry['recovery_required'] = True

@@ -121,7 +121,7 @@ def run_transition(contract, state, args, root, path):
     elif command == 'stop':
         lifecycle_stop.stop_mission(state, args)
     elif command == 'resume':
-        lifecycle_stop.resume_mission(contract, state, args)
+        lifecycle_stop.resume_mission(contract, state, args, root)
     else:
         code = transitions.step_transition(contract, state, args, path)
     if code is not None:

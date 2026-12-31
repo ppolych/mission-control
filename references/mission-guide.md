@@ -28,7 +28,7 @@ and rerunnable checks. The user reviews, approves, or amends your draft; do not
 make them co-author it through step-by-step questions. Ask only for genuinely
 consequential missing requirements, alongside the otherwise complete draft.
 Step count never creates a gate. Existing authorization permits ordinary work;
-controlled-mode step gates below still require explicit approval.
+controlled-mode step gates, described in `references/running-missions.md`, still require explicit approval.
 
 Pin one selected mission directory and restore its checkpoint before creating
 notes or acting after interruption; context refresh alone is not a reason to

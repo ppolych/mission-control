@@ -102,7 +102,8 @@ If a checks-only `verify` fails, a plain `start` cannot repeat the work. With
 `retry: inspect`, inspect `recovery` and reconcile the result using its current
 digest. When the original action completed, use `--resolution completed` and
 `start --step ID --revalidate`. With `retry: safe`, repeat the checks directly
-with `--revalidate`. Neither checks-only path spends a work attempt.
+with `--revalidate`. Neither checks-only path spends a work attempt. A safe step
+that was interrupted before it ever passed may also start normally again.
 
 ```bash
 python3 "$SKILL/scripts/mission.py" resume

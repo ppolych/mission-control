@@ -14,7 +14,7 @@ def start_step(contract, state, step, entry, args, path):
     if schema3:
         from .recovery import requires_recovery
         validate_approval_workspace(state)
-        if requires_recovery(step, entry):
+        if requires_recovery(contract, step, entry):
             raise ValueError(recovery_needed(step))
     active = any(value.get('status') == 'in_progress' for value in state['steps'].values())
     dependency_open = any(state['steps'].get(name, {}).get('status') != 'completed' for name in step.get('depends_on', []))
@@ -40,7 +40,8 @@ def start_step(contract, state, step, entry, args, path):
         entry['needs_revalidation'] = True
     elif args.revalidate and not entry.get('needs_revalidation'):
         raise ValueError('no interrupted or completed work to revalidate')
-    if entry.get('needs_revalidation') and not args.revalidate:
+    # A safe step whose attempt was interrupted before it ever passed may be attempted again within its budget.
+    if entry.get('needs_revalidation') and not args.revalidate and not entry.get('attempt_interrupted'):
         raise ValueError('inspect prior work and start --revalidate first')
     if entry.get('status') == 'completed' and not stale:
         raise ValueError('step already completed')
@@ -81,6 +82,9 @@ def start_step(contract, state, step, entry, args, path):
         readable_observations(entry['effect_baseline'])
         if is_strict(contract):
             entry.setdefault('first_effect_baseline', entry['effect_baseline'])
+            if 'discipline_outcome' in entry:
+                # New work needs its own outcome, also when an interruption lets checks alone complete it.
+                entry.setdefault('history', []).append({'discipline_outcome': entry.pop('discipline_outcome'), 'timestamp': now()})
             from .scope_check import begin_step
             begin_step(entry, state, Path(path).parent.parent if path else None)
         entry['input_baseline'] = watched_inputs(contract, step, state['workspace'])
@@ -92,6 +96,8 @@ def start_step(contract, state, step, entry, args, path):
     if args.revalidate:
         entry['revalidations'] = entry.get('revalidations', 0) + 1
     else:
+        entry.pop('attempt_interrupted', None)
+        entry['needs_revalidation'] = False
         entry['attempts'] = entry.get('attempts', 0) + 1
         state['attempts'] += 1
     return None

@@ -126,6 +126,11 @@ base proof against the current files. If a changed test invalidates the earlier
 evidence, `status` shows the reason under `discipline_outcome.revalidation_reason`
 or the recorded `test_first_notes`. The final guidance and gate use the refreshed label.
 
+A step interrupted before its first pass has no outcome yet. When checks alone complete it, `verify` still
+observes the scope, requires a changed write or `--already-satisfied`, and records `red_green`; without a red,
+a note or a `prove`, which is allowed there, the label is `unconfirmed`. If the work turns out not to have been
+applied, `block` the step and reconcile it again.
+
 Handling a wrong or changed test never requires undoing work:
 
 | Case | What to do |
@@ -190,6 +195,10 @@ path keeps `ownership: unverified`.
 
 `dedicated` is the operator's statement that nothing else uses this workspace, such as a separate worktree.
 The refusal rests on that statement, not on proof about a process. Mission Control creates no worktrees.
+
+An attempt that ends in `block` or `resume` keeps its undeclared changes: the next `verify` reports them, or
+refuses in a dedicated workspace, until the path is back as that attempt found it. A revision made during such an
+attempt inherits them.
 
 `scope-note --path P --disposition mine|not_mine|unknown --rationale TEXT` records a statement, not proof.
 It changes no file, verification or stop reason, and accepts only an observed path.

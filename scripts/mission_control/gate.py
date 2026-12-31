@@ -20,9 +20,9 @@ def capture_base(workspace):
     return {'status': 'commit', 'commit': head} if head else {'status': 'empty'}
 
 
-def begin_mission(contract, state, workspace, snapshots):
+def begin_mission(contract, state, workspace, snapshots, root):
     """Record the starting commit; a revision keeps its parent's base and unresolved observations."""
-    from .scope_check import covered
+    from .scope_check import covered, inherit_observations
     if snapshots is None:
         state['mission_base'] = capture_base(workspace)
         return
@@ -38,7 +38,10 @@ def begin_mission(contract, state, workspace, snapshots):
     if lineage:
         state['lineage_writes'] = sorted(lineage)
     writes = declared_writes(contract) if contract.get('discipline') == 'strict' else []
-    kept = {name: record for name, record in parent.get('scope_observations', {}).items() if not covered(name, writes)}
+    state['scope_observations'] = parent.get('scope_observations', {})
+    if parent_contract.get('discipline') == 'strict':
+        inherit_observations(parent_contract, parent, contract['revision']['parent_mission'], state, root)
+    kept = {name: record for name, record in state.pop('scope_observations').items() if not covered(name, writes)}
     if kept:
         state['scope_observations'] = kept
 

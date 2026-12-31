@@ -36,7 +36,7 @@ def compact_handoff(report):
             break
         if key not in selected and not finished(steps[key]):
             selected.append(key)
-    keys = ('installation', 'mission_directory', 'workspace', 'contract_hash',
+    keys = ('installation', 'mission_directory', 'goal', 'constraints', 'workspace', 'contract_hash',
             'journal_head', 'active_steps', 'stop_reason', 'goal_review_status',
             'completion_summary', 'next_action', 'reminder')
     result = {key: report[key] for key in keys}

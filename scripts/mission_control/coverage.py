@@ -157,7 +157,7 @@ def record_criterion_review(contract, state, args):
             raise ValueError('supported requires completed mapped steps; mapped steps not completed: ' + ', '.join(open_steps))
         if not refs:
             raise ValueError('supported needs --evidence-ref check:STEP:INDEX or file:PATH, for example --evidence-ref '
-                             + example + ' for the first check of a mapped step (references/mission-guide.md)')
+                             + example + ' for the first check of a mapped step (references/evidence-recovery.md)')
     if 'source' in kinds and not any(ref.startswith('source:') for ref in refs):
         raise ValueError('source evidence needs --evidence-ref source:URL naming the official page, specification or '
                          'upstream file the fact comes from')
