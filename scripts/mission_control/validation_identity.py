@@ -18,7 +18,12 @@ class ControllerChanged(ValueError):
 
 
 def executable(root, name, identities):
-    """Popen can continue searching PATH after a missing script interpreter."""
+    """Popen can continue searching PATH after a missing script interpreter.
+
+    identities belongs to one observation: it keeps each name's search result and each resolved file's identity,
+    because PATH can hold many slow directories, such as the Windows ones under WSL."""
+    if name in identities:
+        return identities[name]
     paths = [Path(root) / name] if '/' in name else [Path(root) / item / name for item in os.get_exec_path()]
     candidates = list(dict.fromkeys(path for path in paths if os.access(path, os.X_OK) and not path.is_dir()))
     if len(candidates) > 32:
@@ -29,9 +34,8 @@ def executable(root, name, identities):
         if target not in identities:
             identities[target] = executable_identity(target)
         results.append(identities[target])
-    if len(results) == 1:
-        return results[0]
-    return results or None
+    identities[name] = results[0] if len(results) == 1 else results or None
+    return identities[name]
 
 
 def executable_identity(path, *, include_interpreter=True):
@@ -72,7 +76,7 @@ def toolchain(root, step, identities=None):
                 names.add(check[1])
             elif check[0] in PROGRAMS:
                 names.add(PROGRAMS[check[0]])
-    # Preserve every search candidate and its order, but read each resolved executable once per observation.
+    # Preserve every search candidate and its order, but search each name and read each resolved executable once per observation.
     identities = {} if identities is None else identities
     tools = {name: executable(root, name, identities) for name in sorted(names)}
     for name in step['validation'].get('tools', []):

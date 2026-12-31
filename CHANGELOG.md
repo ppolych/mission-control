@@ -10,6 +10,7 @@ Test results for each release are in [the validation record](references/operatio
 - Read the workspace, tools and commit once per coverage report and judge every
   exact receipt against that reading. Checks still read everything again.
 - Share one reading in the stale-step list and in each panel digest too.
+- Search `PATH` once per tool name in each reading.
 
 ## 0.4.2.26
 

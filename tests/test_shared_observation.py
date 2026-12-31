@@ -124,6 +124,34 @@ class SharedObservation(StrictFixture):
         self.write('input', 'changed!')
         self.assertEqual(coverage.stale_steps(self.data, state), list(self.NAMES))
 
+    def test_a_tool_is_searched_once_per_report_and_again_in_the_next(self):
+        tools = self.root / 'ignored-bin'
+        tools.mkdir()
+        (tools / 'helper').write_text('#!/bin/sh\nexit 0\n')
+        (tools / 'helper').chmod(0o755)
+        for step in self.data['steps']:
+            step['validation'] = {'tools': ['helper']}
+        with patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ['PATH']):
+            self.finish_steps()
+            state = self.state()
+            with patch.object(validation_identity.os, 'access', wraps=os.access) as search:
+                for reports in (1, 2):
+                    self.assertEqual(coverage.coverage_report(self.data, state)['invalid_validation'], [])
+                    looked = [call.args[0] for call in search.call_args_list if call.args[0] == tools / 'helper']
+                    self.assertEqual(len(looked), reports)
+            (tools / 'helper').write_text('#!/bin/sh\nexit 1\n')
+            report = coverage.coverage_report(self.data, state)
+        self.assertEqual(report['validation_issues']['three'], {'reason': 'changed', 'fields': ['toolchain']})
+
+    def test_a_missing_tool_is_remembered_as_missing_only_within_one_reading(self):
+        first = {}
+        with patch.object(validation_identity.os, 'get_exec_path', return_value=[str(self.root)]) as search:
+            self.assertIsNone(validation_identity.executable(self.root, 'late-tool', first))
+            self.assertIsNone(validation_identity.executable(self.root, 'late-tool', first))
+            self.assertEqual(search.call_count, 1)
+            self.write('late-tool').chmod(0o755)
+            self.assertIsNotNone(validation_identity.executable(self.root, 'late-tool', {}))
+
     def test_separate_receipt_checks_do_not_share_a_reading(self):
         self.finish_steps()
         state, step = self.state(), self.data['steps'][0]

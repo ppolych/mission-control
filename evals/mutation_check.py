@@ -184,6 +184,7 @@ MUTANTS = (
     ('observation_kept_between_calls', 'validation_identity.py', "    return Observation(state['workspace'], state.get('validation_mission'))",
      "    return _KEPT.setdefault(state['workspace'], Observation(state['workspace'], state.get('validation_mission')))\n\n\n_KEPT = {}"),
     ('stale_list_ignores_receipts', 'coverage.py', "            and not verification_is_current(step, state, observed)]", "            and False]"),
+    ('tool_search_shared_between_readings', 'validation_identity.py', 'identities = {} if identities is None else identities', 'identities = globals().setdefault("_TOOLS", {})'),
     ('shared_reading_skips_byte_limit', 'workspace_identity.py', 'if self._files[name][2] > remaining:', 'if False:'),
     ('prove_ignores_control', 'base_proof.py', "if control.get('error') or control['exit_status'] != 0:", 'if False:'),
     ('prove_reverts_tests_too', 'base_proof.py', "                keep_tests_current(top, copy, test_names, budget)", '                pass'),
