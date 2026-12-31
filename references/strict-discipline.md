@@ -82,7 +82,7 @@ it does not require a change: once `red` has run, `verify` refuses a test file t
 `test-first-note`.
 
 `effects.uncommitted` optionally lists declared writes that do not belong in a commit, such as generated
-files. See the gate table.
+files. See the gate table in `references/strict-gate-and-proof.md`.
 
 ## Step outcomes
 
@@ -176,7 +176,8 @@ An attempt that ends in `block` or `resume` keeps its undeclared changes: the ne
 refuses in a dedicated workspace, until the path is back as that attempt found it. A revision made during such an
 attempt inherits them.
 
-`scope-note --path P --disposition mine|not_mine|unknown --rationale TEXT` records a statement, not proof. A directory as `P` covers the paths below it that are still open, and `.` all of them.
+`scope-note --path P --disposition mine|not_mine|unknown --rationale TEXT` records a statement, not proof. A directory as `P`
+covers the paths below it that have no statement yet, and `.` all of those; changing a statement, also `unknown`, takes its exact path.
 It changes no file, verification or stop reason, and accepts only an observed path.
 
 | Current | Event | New | Effect on `gate` |

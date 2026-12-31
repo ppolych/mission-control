@@ -9,7 +9,6 @@ reference only when a command refuses and names it. The rules for carrying the m
 - [Draft a mission](#draft-a-mission)
 - [Checks and evidence](#checks-and-evidence)
 - [Declare what each step touches](#declare-what-each-step-touches)
-- [Install the controller](#install-the-controller)
 
 ## Draft a mission
 
@@ -89,7 +88,3 @@ stale, revalidate that step alone.
 
 Schema 3 may declare mission-level `allowed_paths` (e.g. `["out", "build"]`): every step artifact path must then stay
 inside it, also reads and watched files. Keep `["."]` unless the user limits where you may work. This validates declarations; it does not create a sandbox.
-
-## Install the controller
-
-Implementation: install the complete `scripts/` directory and root `VERSION`; the CLI requires the adjacent `mission_control/` Python package.

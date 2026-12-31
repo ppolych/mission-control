@@ -102,7 +102,7 @@ code, approval, denial, recovery, or budget behavior.
   stop reason or recovery flag is set, a dependency is unmet, or a refusal names
   missing evidence. Do not read the whole checkpoint merely to be sure.
 - **References:** open only the reference(s) the active operation needs, as the
-  SKILL.md reference map and Paths section point to. Do not preload every
+  SKILL.md reference map points to. Do not preload every
   reference at the start of a step.
 - **Recovery and approval are unchanged:** a compact or partial read never
   replaces inspecting authoritative state, a current approval digest, a

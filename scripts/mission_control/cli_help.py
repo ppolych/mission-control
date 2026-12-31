@@ -1,5 +1,6 @@
 """Short help: one line per command, and per command only the options it reads. An agent pays for every line it asks for."""
 from .cli_parser import COMMAND_GROUPS, FLAGS
+from .lifecycle_rules import OPERATOR_STOP_REASONS
 
 # Command -> what it does, then the options it reads besides --mission.
 ABOUT = {
@@ -12,7 +13,7 @@ ABOUT = {
     'assess': ('record the result of a manual check', 'step check verdict rationale'),
     'verify': ('run the checks of the active step', 'step fast already-satisfied rationale provenance'),
     'block': ('end the active attempt', 'step reason'),
-    'stop': ('stop the mission with a label', 'reason'),
+    'stop': ('stop the mission; --reason is one of: ' + ', '.join(OPERATOR_STOP_REASONS), 'reason'),
     'resume': ('reopen every step for checks after a stop', 'rationale workspace'),
     'criterion-review': ('record what the evidence shows for one criterion',
                          'criterion verdict rationale evidence-ref evidence-kind provenance'),

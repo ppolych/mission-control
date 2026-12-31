@@ -17,7 +17,8 @@ everything passes. So the contract keeps the user's words:
 - `text` is the user's message, copied and not summarized: every message that states a demand on the result. Leave out
   secrets and how to run the mission, such as "use this skill".
 - `sources` are workspace documents with rules for this work, not code files. A criterion or a reading quotes each of them.
-- `quotes` are the exact words a criterion stands for, about two whole words or more. The criterion must say the same as its
+- `quotes` are the exact words a criterion stands for, about two whole words or more; one word only where little else is said, as in
+  "Database: X". The criterion must say the same as its
   quotes, also about failures.
 - `background` lists sentences that ask for nothing, or only for how you work or word your final message: a criterion for
   that message could never be met before `finish`. A demand marked as background is a missing criterion.

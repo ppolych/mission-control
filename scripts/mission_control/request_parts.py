@@ -9,6 +9,8 @@ SENTENCE_END = re.compile('''[.!?;\u2026\u061f\u0964\u06d4][)"'\\]*_\u00bb\u201d
 LIST_ITEM = re.compile(r'\s*(?:[-*+\u2022\u2023\u25e6\u2013]|\(?\w{1,3}[.)])\s')
 ABBREVIATION = re.compile(r'(?:^|[\s(])(?:e\.g|i\.e|etc|vs|cf|approx)\.$', re.I)
 FENCE = re.compile(r'\s*```[^`]*$')
+# Blocks marked with one of these hold ordinary text, not code.
+TEXT_LABELS = ('', 'text', 'txt', 'plain', 'plaintext', 'quote', 'md', 'markdown')
 TABLE_RULE = re.compile(r'\|[\s|:-]+$')
 WRAPPED_LINE = 60
 # How much of a part the quotes must hold together, unless the part is shorter: two words of about three letters, or a few signs.
@@ -31,6 +33,11 @@ def shortened(part):
     return start if len(start) >= MAX_PART_TEXT // 2 else part
 
 
+def fence_label(line):
+    """The first word after the marks; what follows it, such as a title, says nothing about the language."""
+    return (line.strip().strip('`').split() or [''])[0].lower()
+
+
 def code_blocks(lines):
     """First and last line of each closed block of code; a block in no language, or a whole request in one, is ordinary text."""
     found, start = [], None
@@ -39,7 +46,7 @@ def code_blocks(lines):
             if start is None:
                 start = number
             else:
-                if lines[start].strip().strip('`').strip().lower() not in ('', 'text', 'txt', 'md', 'markdown'):
+                if fence_label(lines[start]) not in TEXT_LABELS:
                     found.append((start, number))
                 start = None
     if len(found) == 1 and not any(line.strip() for line in lines[:found[0][0]] + lines[found[0][1] + 1:]):
@@ -60,7 +67,9 @@ def joined_lines(text):
                      and (wraps and len(previous) >= WRAPPED_LINE or line.startswith('  ') and LIST_ITEM.match(rows[-1])))
         table_head = previous.startswith('|') and TABLE_RULE.match(line)
         if FENCE.match(line) and not any(number in block for block in blocks):
-            line = ''  # a mark around ordinary text
+            # A mark around ordinary text goes; words behind an unpaired mark may be a demand.
+            said = line.strip().strip('`').strip()
+            line = said if ' ' in said and fence_label(line) not in TEXT_LABELS else ''
         if number in inside or continues or table_head:
             rows[-1] += '\n' + line
         else:
@@ -107,9 +116,14 @@ def accounted_for(whole, letters, covered):
         return sum(at - 1 not in positions for at in positions)
     if len(held) < min(MIN_LETTERS, len(letters)):
         return False
-    # One longer word is enough when the request says it only once, such as a name.
-    alone = held[-1] - held[0] == len(held) - 1 and whole.lower().count(whole[held[0]:held[-1] + 1].lower()) == 1
-    return alone or words(set(held)) >= min(MIN_WORDS, words(set(letters)))
+    needed = min(MIN_WORDS, words(set(letters)))
+    if words(set(held)) >= needed:
+        return True
+    # One word is enough only when little else is said, as in "Database: X" or "Name it `x`", and the request says it once.
+    first, last = held[0], held[-1] + 1
+    marked = whole[first - 1:first] == '`' == whole[last:last + 1]
+    return (last - first == len(held) and words(set(letters)) <= (3 if marked else 2)
+            and whole.lower().count(whole[first:last].lower()) == 1)
 
 
 def unquoted_parts(text, quotes):

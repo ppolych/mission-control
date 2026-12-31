@@ -199,11 +199,14 @@ class Undeclared(Fixture):
         self.assertIn('open_scope_observation', self.refused('gate', '--commit', self.git('rev-parse', 'HEAD')))
 
     def test_a_directory_note_leaves_earlier_statements_alone(self):
-        self.verified('a.txt', 'b.txt')
+        self.verified('a.txt', 'b.txt', 'c.txt')
         self.ok('scope-note', '--path', 'out/a.txt', '--disposition', 'not_mine', '--rationale', 'A build tool')
+        self.ok('scope-note', '--path', 'out/b.txt', '--disposition', 'unknown', '--rationale', 'Nobody knows')
         self.ok('scope-note', '--path', '.', '--disposition', 'mine', '--rationale', 'Mine')
         records = json.loads(self.ok('status').stdout)['scope_observations']
-        self.assertEqual([records['out/' + name]['status'] for name in ('a.txt', 'b.txt')], ['stated_not_mine', 'stated_mine'])
+        self.assertEqual([records['out/' + name]['status'] for name in ('a.txt', 'b.txt', 'c.txt')],
+                         ['stated_not_mine', 'open', 'stated_mine'])
+        self.assertEqual(self.call('gate').returncode, 1)
 
     def test_a_deleted_tracked_file_still_needs_a_note(self):
         self.repository()
@@ -225,7 +228,11 @@ class Undeclared(Fixture):
         self.assertEqual(advice['action'], 'report_outcome')
         self.assertIn('unknown origin, which gate refuses: out/a.txt, out/b.txt', advice['note'])
         self.assertEqual(self.call('gate').returncode, 1)
-        self.ok('scope-note', '--path', 'out', '--disposition', 'not_mine', '--rationale', 'A build tool')
+        # Correcting a statement takes its exact path, so a note for the rest cannot settle an unknown one.
+        refused = self.refused('scope-note', '--path', 'out', '--disposition', 'not_mine', '--rationale', 'A build tool')
+        self.assertIn('already has a statement; to change one, name its exact path: out/a.txt, out/b.txt', refused)
+        for name in ('out/a.txt', 'out/b.txt'):
+            self.ok('scope-note', '--path', name, '--disposition', 'not_mine', '--rationale', 'A build tool')
         self.ok('gate')
 
     def test_many_undeclared_paths_stay_short(self):

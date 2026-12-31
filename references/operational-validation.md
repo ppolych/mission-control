@@ -49,12 +49,13 @@ external process monitor, permission system or measured autonomy benchmark.
 
 ## Unreleased changes after 0.4.2.29, checked on 2026-12-31
 
-`evals/check_all.sh` passed on WSL2: 1,135 tests, run twice, the second time with a symlinked `TMPDIR`. All 211 mutants
-were caught at the commit before the last one; the mutants touched by the last commit were run again and caught.
+`evals/check_all.sh` passed on WSL2: 1,146 tests in each of two passes, the second with a symlinked `TMPDIR`. All 211
+mutants were caught at commit `23a0cfc`; the 48 mutants of the modules changed after it were run again and caught.
 
-In a scripted three-step mission with an enforced panel, the commands print about 8.8 KB in all, without `status`. The
-documents such a mission reads are about 26 KB, down from about 45. This counts bytes; what a real agent saves was not
-measured, and no agent trials were run after these changes.
+In a scripted three-step mission with an enforced panel, the commands print about 8.6 KB in all, without `status`. The
+documents such a mission needs are about 25 KB. `--help` for one command went from 6.1 KB to under 1.6 KB. The strict
+discipline reference went from 19 to 12 KB and the lifecycle reference from 22 to 9 KB, because details moved to files of
+their own. This counts bytes; what a real agent saves was not measured, and no agent trials were run after these changes.
 
 ## Reliability patterns — same version, 2026-10-31
 Author explicitly requested no release bump. VERSION and skill metadata remain

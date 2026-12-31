@@ -1,4 +1,5 @@
 """Text that an agent pays for on every mission keeps a limit; raising one is a decision, not an accident."""
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -7,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from mission_control.brief import reviewer, skeptic  # noqa: E402
 from mission_control.request_text import review_brief  # noqa: E402
+from test_acceptance_panel import PanelFixture  # noqa: E402
 from test_next_step_advice import FIXED, Fixture  # noqa: E402
 
 CONTRACT = {'schema_version': 3, 'discipline': 'strict', 'mission': 'm', 'acceptance_panel': {'mode': 'enforce'},
@@ -28,12 +30,29 @@ class Briefs(unittest.TestCase):
         self.assertIn('Check as thoroughly as you need', skeptic(CONTRACT, STATE))
 
 
+class Votes(PanelFixture):
+    def test_the_first_vote_says_what_to_do_with_the_others(self):
+        self.finished()
+        self.assertIn('Give the printed prompt to 3 explore subagents', json.loads(self.ok('status').stdout)['next_action']['note'])
+        notes = [self.reply('skeptic-record', f'Skeptic {number}\nVERDICT: NOT_REFUTED').stderr for number in range(2)]
+        self.assertIn('Record every remaining reply before changing the work; print a brief only for a vote nobody was asked', notes[0])
+        self.assertNotIn('Record every remaining reply', notes[1])
+
+
+class StopLabels(Fixture):
+    def test_the_labels_are_named_where_they_are_needed(self):
+        self.begin()
+        for text in (self.ok('stop', '--help').stdout, self.refused('stop', '--reason', 'interrupted')):
+            for label in ('blocked', 'human_paused', 'human_abort', 'no_progress', 'budget_exhausted', 'max_iterations'):
+                self.assertIn(label, text)
+
+
 class SavedBrief(Fixture):
     def test_the_agent_is_told_not_to_read_the_file(self):
         self.begin()
         printed = self.ok('brief', '--role', 'worker', '--step', 'fix', '--save')
-        self.assertIn('do not read it yourself', printed.stderr)
-        self.assertNotIn('do not read it yourself', printed.stdout)
+        self.assertIn('do not read the file yourself', printed.stderr)
+        self.assertNotIn('do not read the file yourself', printed.stdout)
 
 
 class Reviews(Fixture):

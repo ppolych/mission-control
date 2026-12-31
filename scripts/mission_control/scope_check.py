@@ -252,6 +252,12 @@ def current_status(record, name, workspace):
     return record['status'] if path_digest(workspace, name) == record['digest'] else 'open'
 
 
+def unanswered(record, name, workspace):
+    """Open, and nobody has said anything about its present content; "unknown" is an answer too."""
+    return current_status(record, name, workspace) == 'open' and (
+        not record['notes'] or record['notes'][-1]['digest'] != path_digest(workspace, name))
+
+
 def scope_report(contract, state):
     workspace = state.get('workspace')
     records = state.get('scope_observations', {})
@@ -269,10 +275,13 @@ def record_note(contract, state, args):
     if not is_strict(contract):
         raise ValueError('scope-note requires discipline: strict')
     records = state.get('scope_observations', {})
-    # A directory stands for the paths below it that are still open; a statement already made keeps its own words.
-    names = [args.path] if args.path in records else sorted(
-        name for name, record in records.items() if args.path and (args.path == '.' or covered(name, [args.path]))
-        and current_status(record, name, state['workspace']) == 'open')
+    # A directory stands for the paths below it without a statement; a statement already made, also "unknown", keeps its words.
+    below = sorted(name for name in records if args.path and (args.path == '.' or covered(name, [args.path])))
+    names = [args.path] if args.path in records else [name for name in below if unanswered(records[name], name, state['workspace'])]
+    if below and not names:
+        from .discipline import first_names
+        raise ValueError('every observed path below ' + args.path + ' already has a statement; to change one, name its exact path: '
+                         + first_names(below))
     if not names:
         raise ValueError('scope-note applies only to an observed path; see the scope report')
     rationale = args.rationale if nonblank(args.rationale) else args.reason

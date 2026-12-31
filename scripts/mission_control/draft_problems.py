@@ -16,6 +16,14 @@ def with_quotes(contract):
     return dict(contract, acceptance=[dict(item, quotes=item.get('quotes') or []) for item in contract['acceptance']])
 
 
+def own_criteria(contract, step):
+    """The criteria a step names, so that rules about one step do not complain about the others; none when a type is wrong."""
+    rows, refs = contract.get('acceptance'), step.get('acceptance_refs') if isinstance(step, dict) else None
+    if not isinstance(rows, list) or not isinstance(refs, list):
+        return []
+    return [item for item in rows if isinstance(item, dict) and item.get('id') in refs]
+
+
 def separate(contract, workspace):
     """The same rules in small pieces, so that one failure does not hide the next."""
     from .contract import require_known_names, validate_advanced, validate_allowed_paths, validate_known_fields
@@ -32,8 +40,7 @@ def separate(contract, workspace):
             # Rules about one step see only that step.
             extra = (workspace,) if rule is validate_draft_fields else ()
             yield lambda rule=rule, extra=extra, step=step: rule(dict(contract, steps=[step]), *extra)
-        refs = step.get('acceptance_refs') if isinstance(step, dict) else None
-        own = [item for item in contract.get('acceptance') or [] if isinstance(item, dict) and item.get('id') in (refs or [])]
+        own = own_criteria(contract, step)
         if own:
             yield lambda step=step, own=own: validate_advanced(dict(contract, steps=[step], acceptance=own))
     yield lambda: validate_advanced(contract)

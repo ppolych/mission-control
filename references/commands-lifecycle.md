@@ -17,7 +17,7 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 
 - `validate --contract FILE`: validate schema-2/3 JSON without executing checks.
 - `init --contract FILE [--workspace PATH] [--contract-review REPLY_FILE]`: initialize a mission without replacing existing state.
-  A contract with a `request` and an enforced panel needs the review; the subagents reference has the format of `request`.
+  A contract with a `request` and an enforced panel needs the review; `references/acceptance-panel.md` has the format of `request`.
 - `status [--compact]`: print checkpoint JSON, or the same short report as `handoff --compact`.
 - `coverage [--compact]`: show schema-3 requirement mappings and current/stale verdicts; `--compact` details only open criteria.
 - `criterion-review --criterion ID --verdict supported|unmet|unverified --rationale TEXT [--evidence-ref REF ...]`: record an evidence-linked acceptance judgment.
@@ -39,7 +39,7 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 - `--provenance FILE` accepts bounded host JSON for schema-3 verification, criterion and goal reviews,
   skeptic and reviewer records and finding decisions. The shape is in `templates/provenance.json`.
 - `block --step ID --reason TEXT`: park the active step with a nonblank diagnosis.
-- `stop --reason LABEL`: record a non-success stop reason. It takes no `--rationale`; `resume` records one.
+- `stop --reason LABEL`: record a non-success stop reason: `blocked`, `human_paused`, `human_abort`, `no_progress`, `budget_exhausted` or `max_iterations`. It takes no `--rationale`; `resume` records one.
 - `resume`: invalidate completion, preserve counters, and allow revalidation.
   After a failed schema-3 checks-only run, use `recovery` and `recover` for `retry: inspect` before restarting.
   For `retry: safe`, restart with `--revalidate` to repeat the checks without spending an attempt.
@@ -112,4 +112,5 @@ are in the strict discipline reference. `test-first-note` also accepts `--ration
 subagent and change no mission state. `--save` keeps the prompt under `briefs/` in the mission directory and prints a short
 one that names the file; `skeptic-record --content FILE` and `review-record --content FILE` record a subagent's reply for a contract
 with `acceptance_panel`; `controller-adopt --rationale TEXT` acknowledges a controller the user changed during the
-mission. The subagents reference has their rules.
+mission. The rules for briefs are in `references/subagents.md`, those for the contract review, votes and reviews in
+`references/acceptance-panel.md`.

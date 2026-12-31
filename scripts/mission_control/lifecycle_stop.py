@@ -86,7 +86,7 @@ def stop_mission(state, args):
     if state.get('stop_reason'):
         raise ValueError('resume before changing stop reason')
     if args.reason not in OPERATOR_STOP_REASONS:
-        raise ValueError('invalid stop reason')
+        raise ValueError('stop needs --reason with one of: ' + ', '.join(OPERATOR_STOP_REASONS))
     state['stop_reason'] = args.reason
 
 

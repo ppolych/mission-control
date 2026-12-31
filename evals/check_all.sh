@@ -5,7 +5,14 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+second=
+# shellcheck disable=SC2329
+cleanup() {
+  # The second pass has its own process group, which an interrupt from the keyboard does not reach.
+  if [ -n "$second" ]; then kill -TERM -- "-$second" 2>/dev/null || true; wait; fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
 
 echo "== platform: $(uname -sr), $(python3 --version)"
 
@@ -17,11 +24,14 @@ linked() { TMPDIR="$work/link" python3 evals/run_tests.py; }
 echo "== unit tests, with more random lifecycle seeds, and again with a symlinked temp directory, as on macOS"
 # Each pass uses up to eight processes, and the two share no files.
 if [ "$(getconf _NPROCESSORS_ONLN)" -ge 16 ]; then
-  linked >"$work/linked.log" 2>&1 &
+  set -m
+  linked >"$work/linked.log" 2>&1 </dev/null &
   second=$!
+  set +m
   code=0
   seeds || code=$?
   wait "$second" || code=$?
+  second=
   cat "$work/linked.log"
   [ "$code" -eq 0 ] || exit "$code"
 else

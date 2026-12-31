@@ -229,11 +229,13 @@ def panel_step(contract, state, root):
         role = 'reviewer'
         note = 'Fix what the review names first, unless it is mistaken. ' if result['open_findings'] or result['incorrect'] else ''
     command = 'skeptic-record' if role == 'skeptic' else 'review-record'
+    asked = result['required_votes'] - result['current_votes'] if role == 'skeptic' else 1
+    receivers = 'an explore subagent, save its' if asked < 2 else str(asked) + ' explore subagents at the same time, save each'
     if role == 'skeptic' and 0 < result['current_votes'] < result['required_votes'] and not note:
         return _report('acceptance_panel', ['skeptic-record', '--content', 'REPLY_FILE'],
                        VOTE_NOTE + 'Panel needs: ' + needs + '.', root)
     return _report('acceptance_panel', ['brief', '--role', role, '--save'],
-                   note + 'Give the printed prompt to an explore subagent, save its whole reply verbatim under '
+                   note + 'Give the printed prompt to ' + receivers + ' whole reply verbatim under '
                    + str(root or DEFAULT_MISSION) + '/replies/, then ' + command
                    + ' --content THAT_FILE. Record every reply before changing the work, also one that refutes. Panel needs: ' + needs + '.', root)
 
@@ -261,12 +263,10 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
                                                                    else 'the original goal.')
                            + (' The panel accepted this version: report minor findings instead of fixing them, because any change '
                               'needs a new panel.' if contract.get('acceptance_panel', {}).get('mode') == 'enforce' else ''), root)
-        from .scope_check import current_status, path_digest
+        from .scope_check import current_status, unanswered
         records = state.get('scope_observations', {})
         unknown = sorted(name for name, record in records.items() if current_status(record, name, state.get('workspace')) == 'open')
-        # A note that says unknown is an answer too: asking again brings nothing new.
-        open_paths = [name for name in unknown
-                      if not records[name]['notes'] or records[name]['notes'][-1]['digest'] != path_digest(state['workspace'], name)]
+        open_paths = [name for name in unknown if unanswered(records[name], name, state['workspace'])]
         if open_paths:
             argv = ['scope-note', '--path', open_paths[0], '--disposition', 'mine|not_mine|unknown', '--rationale', 'TEXT']
             return _report('scope_note', argv, 'Inspect the observed change, then record a statement; it is not proof.'
@@ -339,9 +339,10 @@ def _shorter(note, contract, state, command):
     if command == 'criterion-review' and note.startswith(REVIEW_NOTE):
         return note[len(REVIEW_NOTE):].partition(JOIN_NOTE)[0].strip() or 'The last one that is ready.'
     if command == 'skeptic-record':
-        from .panel import gaps_text
+        from .panel import evaluate, gaps_text
         note = note.replace(gaps_text(contract, state), '')
-        return note.replace(VOTE_NOTE, '')
+        # The first vote is when the agent learns what to do with the others.
+        return note if evaluate(contract, state)['current_votes'] < 2 else note.replace(VOTE_NOTE, '')
     return note
 
 

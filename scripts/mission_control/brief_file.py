@@ -38,7 +38,7 @@ def save(root, role, text):
     path = (folder / (role + '-' + digest(text)[:12] + '.txt')).absolute()
     replace_atomically(path, text.encode('utf-8'))
     lines = text.count('\n') + 1
-    print('Pass this prompt on as it is; the file is for the subagent, so do not read it yourself.', file=sys.stderr)
+    print('Pass this on as it is; do not read the file yourself.', file=sys.stderr)
     return ('Your complete instructions are in this file. Read all ' + str(lines) + ' lines of it first, in several parts if your '
             'read tool shortens long files, then do exactly what they say. End with the answer in the form they ask for.\n'
             'FILE: ' + str(path))

@@ -72,6 +72,15 @@ class Problems(DraftFixture):
             self.setUp()
             self.refused(change)
 
+    def test_a_wrong_type_does_not_hide_the_other_problems(self):
+        for wrong in ({'acceptance_refs': 5}, {'acceptance_refs': True}):
+            self.setUp()
+            text = self.refused(lambda data, wrong=wrong: data['steps'][0].update(wrong, risk='huge'))
+            self.assertIn('risk must be low, medium or high', text)
+            self.assertNotIn('is not a container', text)
+        self.setUp()
+        self.assertIn('risk must be', self.refused(lambda data: (data.update(acceptance=5), data['steps'][0].update(risk='huge'))))
+
     def test_a_valid_draft_is_accepted_silently(self):
         self.repository()
         data = without_request(json.loads(decided('contract.json')))
