@@ -89,7 +89,7 @@ def completion_summary(contract, state, coverage=None, scope=None):
             limitations.append({'step': identifier, 'reason': tier + '_tests'})
 
     panel = None
-    if contract.get('acceptance_panel'):
+    if (contract.get('acceptance_panel') or {}).get('mode', 'none') != 'none':
         from .panel import evaluate
         result = evaluate(contract, state)
         panel = {key: result[key] for key in ('mode', 'satisfied', 'current_votes', 'required_votes')}

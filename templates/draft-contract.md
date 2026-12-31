@@ -7,7 +7,8 @@ a new CLI command, approval gate, or part of the frozen JSON schema.
 
 ## 1. What is the goal as the user will check it?
 
-- Original request and observable combined outcome:
+- Original request, word for word (`request.text`), and observable combined outcome:
+- Documents it relies on (`request.sources`), and words that allow two results (`request.readings`):
 - Explicit exclusions:
 
 ## 2. Which constraints apply?
@@ -66,7 +67,7 @@ approves or amends it; proceed under existing authorization where sufficient.
 
 ## Requirement-to-evidence map
 
-For each acceptance ID, fill a concrete GIVEN/WHEN/THEN scenario using
+For each acceptance ID, first copy the words it stands for (`quotes`), then fill a concrete GIVEN/WHEN/THEN scenario using
 [acceptance-scenarios.md](acceptance-scenarios.md). Include meaningful boundary
 or negative cases where they affect the requested behavior. Map the scenario to
 step IDs, zero-based check indices and expected evidence; explicitly identify

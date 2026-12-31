@@ -40,6 +40,9 @@ def preflight_init(contract, args, root):
     require_readable_size(contract)
     validate_allowed_paths(contract, workspace)
     require_mission_outside_outputs(contract, workspace, root)
+    if 'request' in contract or args.contract_review is not None:
+        from .request_text import read_review
+        read_review(contract, args.contract_review)
     lineage = None
     if contract['schema_version'] == 3 and 'revision' in contract:
         from .revisions import parent_snapshots
@@ -69,6 +72,9 @@ def init_mission(contract, state, args, root):
     if any('validation' in step for step in contract['steps']):
         from .scope_check import mission_relative
         state['validation_mission'] = mission_relative(root, workspace)
+    if args.contract_review is not None:
+        from .request_text import read_review
+        state['contract_review'] = read_review(contract, args.contract_review)
     state['approved_steps'] = {}
     if contract['schema_version'] == 3:
         from .guidance import installation_identity

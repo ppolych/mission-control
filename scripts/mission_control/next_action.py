@@ -157,17 +157,28 @@ def _panel_step(contract, state, root):
         argv = ['finding-record', '--finding', finding['id'], '--digest', result['evidence_digest'],
                 '--disposition', 'DISPOSITION', '--evidence-ref', 'check:STEP:INDEX', '--rationale', 'TEXT']
         return _report('acceptance_panel', argv, 'Inspect the finding and cite current evidence for the disposition. ' + needs, root)
-    if result['current_votes'] < result['required_votes']:
-        role, note = 'skeptic', ''
-    elif any('review' in text or 'finding' in text for text in result['missing']):
-        role, note = 'reviewer', ''
+    from .panel_rounds import MAX_REFUSED_VERSIONS
+    blocked = result['refuted'] or result['open_findings']
+    if blocked and result['refused_versions'] >= MAX_REFUSED_VERSIONS:
+        return _report('acceptance_panel', [], 'The panel refused ' + str(result['refused_versions']) + ' versions of this work. Stop '
+                       'changing it and report the open gaps to the user, who can accept them, change the contract or name a new '
+                       'approach. ' + needs + '.', root, requires_user=True)
+    if result['refuted']:
+        return _report('acceptance_panel', [], 'Fix what the refuting votes name now: change the files, run start --step ID '
+                       '--revalidate for the step that owns them, verify, review its criteria and finish, then print new briefs. '
+                       'More votes on the same work do not count. Do not break correct work for a vote that contradicts the '
+                       'request; report that vote instead. Panel needs: ' + needs + '.', root)
+    votes = result['votes']
+    if votes['not_refuted'] * 2 <= result['current_votes'] or result['current_votes'] < result['required_votes']:
+        role, note = 'skeptic', 'Replace each unreadable reply with a new vote. ' if votes['inconclusive'] else ''
     else:
-        role, note = 'skeptic', 'Fix what the refuting votes name first; any change makes the old votes stale. '
+        role = 'reviewer'
+        note = 'Fix what the finding names first, unless it is mistaken. ' if result['open_findings'] else ''
     command = 'skeptic-record' if role == 'skeptic' else 'review-record'
-    return _report('acceptance_panel', ['brief', '--role', role],
-                   note + 'Give the brief to an explore subagent, save its whole reply verbatim under '
+    return _report('acceptance_panel', ['brief', '--role', role, '--save'],
+                   note + 'Give the printed prompt to an explore subagent, save its whole reply verbatim under '
                    + str(root or DEFAULT_MISSION) + '/replies/, then ' + command
-                   + ' --content THAT_FILE. Panel needs: ' + needs + '.', root)
+                   + ' --content THAT_FILE. Record every reply before changing the work, also one that refutes. Panel needs: ' + needs + '.', root)
 
 
 def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
@@ -183,7 +194,10 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
                 return panel
         if goal_review_status(state) == 'missing':
             return _report('goal_review', ['goal-review', '--verdict', 'VERDICT', '--rationale', 'TEXT'],
-                           'Compare the combined outcome with the original goal.', root)
+                           'Compare the combined outcome with ' + ('each sentence of request.text in the contract.' if 'request' in contract
+                                                                   else 'the original goal.')
+                           + (' The panel accepted this version: report minor findings instead of fixing them, because any change '
+                              'needs a new panel.' if contract.get('acceptance_panel', {}).get('mode') == 'enforce' else ''), root)
         from .scope_check import current_status
         open_paths = sorted(name for name, record in state.get('scope_observations', {}).items()
                             if current_status(record, name, state.get('workspace')) == 'open')

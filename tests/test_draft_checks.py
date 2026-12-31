@@ -18,6 +18,13 @@ class DraftChecks(DraftBase):
         (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
         return self.call('validate', '--contract', DRAFT)
 
+    def edited(self, change):
+        data = json.loads(decided('small-fix-contract.json'))
+        change(data['steps'][0])
+        (self.work / '.mission').mkdir(exist_ok=True)
+        (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
+        return self.call('validate', '--contract', DRAFT)
+
     def test_a_check_program_missing_from_path_is_refused_with_an_example(self):
         refused = self.draft(lambda step: step['verify'].append(['exit0', 'build', './...']))
         self.assertEqual(refused.returncode, 2)
@@ -36,6 +43,23 @@ class DraftChecks(DraftBase):
         refused = self.draft(change)
         self.assertEqual(refused.returncode, 2)
         self.assertIn("check program 'pytestx' is not on PATH", refused.stderr)
+
+    def test_a_grep_check_that_can_never_pass_is_refused(self):
+        for kind in ('grep', 'not_grep'):
+            with self.subTest(kind):
+                (self.work / 'pkg').mkdir(exist_ok=True)
+                for pattern, path, expected in (('[', 'app.py', 'grep cannot read the pattern'), ('x', 'pkg', 'pkg is a directory')):
+                    refused = self.edited(lambda step: step['verify'].append([kind, pattern, path]))
+                    self.assertEqual(refused.returncode, 2)
+                    self.assertIn(expected, refused.stderr)
+                self.assertEqual(self.edited(lambda step: step['verify'].append([kind, '-x[ab]', 'later.py'])).returncode, 0)
+
+    def test_a_request_field_at_the_top_level_is_explained(self):
+        data = json.loads(decided('small-fix-contract.json'))
+        data['background'] = []
+        (self.work / '.mission').mkdir()
+        (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
+        self.assertIn('background belongs inside request', self.call('validate', '--contract', DRAFT).stderr)
 
     def test_a_directory_watch_is_refused(self):
         (self.work / 'pkg').mkdir()

@@ -73,6 +73,7 @@ def validate_draft_fields(contract, workspace=None):
         for step in contract['steps']:
             validate_checks_repeat_no_external_action(step)
             validate_programs_and_watch(step, workspace)
+            validate_grep_checks(step, workspace)
             validate_counted_runner(step)
 
 
@@ -93,12 +94,31 @@ def validate_programs_and_watch(step, workspace=None):
             raise ValueError(step['id'] + ': watch takes files, not directories: ' + name + '; list the files, or leave watch empty')
 
 
+def validate_grep_checks(step, workspace=None):
+    """grep exits 2 for a bad pattern or a directory, so such a check fails on every attempt until the mission stops."""
+    import os
+    from pathlib import Path
+    from .checks import run_check
+    for check in step['verify']:
+        if not isinstance(check, list) or check[0] not in ('grep', 'not_grep'):
+            continue
+        pattern, name = check[1:]
+        if (Path(workspace or '.') / name).is_dir():
+            raise ValueError(step['id'] + ': ' + check[0] + ' reads one file, and ' + name + ' is a directory; add one check per file, '
+                             'or use ["exit0", "grep", "-r", ...]')
+        if run_check(['grep', pattern, os.devnull], quiet=True, timeout=10)['error_type'] == 'grep_error':
+            raise ValueError(step['id'] + ': grep cannot read the pattern of ' + check[0] + ': ' + repr(pattern)
+                             + '; escape special characters, for example \\[ for a bracket')
+
+
 PLACEHOLDER_PREFIX = 'Replace with'
 
 
 def validate_decided(contract):
     """A draft still holding template text is not decided yet; the agent fills it before init."""
     texts = [('mission', contract['mission'])]
+    texts += [('request.text', (contract.get('request') or {}).get('text')),
+              ('acceptance_panel.mode', (contract.get('acceptance_panel') or {}).get('mode'))]
     texts += [(step['id'] + '.description', step.get('description', '')) for step in contract['steps']]
     texts += [(item.get('id', '?') + '.description', item.get('description', '')) for item in contract.get('acceptance', [])
               if isinstance(item, dict)]

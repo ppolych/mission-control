@@ -22,8 +22,10 @@ The command list, contract format, checks, initialization, goal review and migra
 the step's tests in a temporary copy with and without its implementation and exits 0 only for `red_against_base`. Their rules
 are in the strict discipline reference. `test-first-note` also accepts `--rationale`, and `scope-note` also accepts `--reason`.
 
-`brief --role researcher|tester|skeptic|reviewer [--step ID] [--query TOPIC]` prints a prompt for a subagent and changes
-nothing; `skeptic-record --content FILE` and `review-record --content FILE` record a subagent's reply for a contract
+`brief --role researcher|tester|skeptic|reviewer|worker [--step ID] [--query TOPIC] [--save]` and
+`brief --role contract --contract FILE [--save]`, which needs no mission yet, print a prompt for a
+subagent and change no mission state. `--save` keeps the prompt under `briefs/` in the mission directory and prints a short
+one that names the file; `skeptic-record --content FILE` and `review-record --content FILE` record a subagent's reply for a contract
 with `acceptance_panel`; `controller-adopt --rationale TEXT` acknowledges a controller the user changed during the
 mission. The subagents reference has their rules.
 
@@ -32,7 +34,8 @@ mission. The subagents reference has their rules.
 Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists every command and flag.
 
 - `validate --contract FILE`: validate schema-2/3 JSON without executing checks.
-- `init --contract FILE [--workspace PATH]`: initialize a mission without replacing existing state.
+- `init --contract FILE [--workspace PATH] [--contract-review REPLY_FILE]`: initialize a mission without replacing existing state.
+  A contract with a `request` and an enforced panel needs the review; the subagents reference has the format of `request`.
 - `status`: print checkpoint JSON.
 - `coverage [--compact]`: show schema-3 requirement mappings and current/stale verdicts; `--compact` details only open criteria.
 - `criterion-review --criterion ID --verdict supported|unmet|unverified --rationale TEXT [--evidence-ref REF ...]`: record an evidence-linked acceptance judgment.

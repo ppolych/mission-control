@@ -1,7 +1,11 @@
 {
   "schema_version": 3,
   "discipline": "strict",
-  "mission": "Replace with the user's request, in their words",
+  "mission": "Replace with the goal in one line",
+  "request": {
+    "text": "Replace with the user's whole request, word for word",
+    "sources": []
+  },
   "constraints": [],
   "steps": [
     {
@@ -35,8 +39,12 @@
     {
       "id": "AC-1",
       "description": "Replace with what the user will check: given this input, when run, then this result",
+      "quotes": ["Replace with the user's whole request"],
       "evidence_kinds": ["behavior"]
     }
   ],
-  "allowed_paths": ["."]
+  "allowed_paths": ["."],
+  "acceptance_panel": {"mode": "Replace with enforce if the user asked for a panel or an independent review or a mistake would be costly, else none"},
+  "_comment_request": "sources: workspace documents the request relies on. Each criterion quotes the exact words it stands for, from the request or a source. Sentences that ask for nothing, or only for how you work or word the final message, go to \"background\": [\"...\"]. Where words allow two results, state yours: \"readings\": [{\"quote\": \"...\", \"reading\": \"...\"}]. Reviewers judge against the request, not your summary.",
+  "_comment_acceptance_panel": "enforce: before init a subagent compares this contract with the request, and after finish others judge the work. observe: the same votes, without refusing. none: only you judge it. Optional: \"skeptics\": 1 to 5, \"review\": true. See references/subagents.md."
 }

@@ -7,6 +7,7 @@ not counted. It holds the detail behind `SKILL.md`, whose rules still apply.
 
 - [Subagents in Nestor](#subagents-in-nestor)
 - [Briefs](#briefs)
+- [The request and the contract review](#the-request-and-the-contract-review)
 - [The acceptance panel](#the-acceptance-panel)
 - [Counted tests](#counted-tests)
 - [More checks and evidence](#more-checks-and-evidence)
@@ -30,7 +31,9 @@ Rules for a mission:
 
 ## Briefs
 
-`brief --role ROLE` prints a complete prompt and changes nothing.
+`brief --role ROLE` prints a complete prompt and changes no mission state. Add `--save` to keep it in `briefs/` under the
+mission directory and print a short prompt that names the file. Give the short prompt to the subagent: you then neither
+read nor repeat up to 60 KiB of work for every voter.
 
 | Role | Use | Extra flags |
 | --- | --- | --- |
@@ -38,10 +41,60 @@ Rules for a mission:
 | `tester` | Tests for a step written from its criteria and sources, without opening its implementation | `--step ID` |
 | `skeptic` | One vote: does the work satisfy every criterion? | none |
 | `reviewer` | Bugs introduced by the work, by priority, as JSON | none |
+| `contract` | Compares a draft with the user's request, before `init` | `--contract FILE` |
+| `worker` | The active step, for a `general` subagent, with its limits, the work so far and the checks that failed last | `--step ID` |
 
 The skeptic and reviewer briefs include the git diff since the mission began and the content of declared files that git
 does not track yet, up to 60 KiB, and name the files they left out. Give each brief to its own subagent: separate
 subagents vote independently, and Nestor runs subagents started together at the same time.
+
+A step that you can finish in a few edits is cheaper to do yourself. Use a worker for a long step, or after an attempt
+that filled your context. Its last line says what comes next, and only `verify` completes the step:
+
+| Last line | What to do |
+| --- | --- |
+| `RESULT: DONE` | Read the change, then `verify`. |
+| `RESULT: PARTIAL - ...` | Continue yourself or print a new worker brief, which shows the work so far. |
+| `RESULT: BLOCKED - information ...` | Find the fact, with a researcher if needed, then print a new brief and add the fact. |
+| `RESULT: BLOCKED - scope ...` | Propose a `revise` to the user. Never widen the step in the prompt. |
+| `RESULT: BLOCKED - environment ...` | Report what is missing. |
+| anything else | Treat the work as unfinished. After two such replies, do the step yourself. |
+
+## The request and the contract review
+
+A criterion is your reading of the request. If you misread a sentence, the tests and the reviewers inherit the mistake and
+everything passes. So keep the user's words in the contract:
+
+```json
+"request": {"text": "An exception from probe counts as a failed try. ...", "sources": ["docs/firewall.md"],
+            "background": ["Changing rules remotely can lock everybody out."],
+            "readings": [{"quote": "a failed try", "reading": "The pause follows it as after any other failed try"}]},
+"acceptance": [{"id": "AC-2", "description": "...", "quotes": ["An exception from probe counts as a failed try."]}]
+```
+
+- `text` is the user's message, copied and not summarized. Leave out secrets. With several messages, copy each one that
+  states a demand on the result. Leave out how to run the mission, such as "use this skill".
+- `sources` are workspace documents that the request relies on. A quote may come from them.
+- `quotes` are the exact words a criterion stands for. Drafting refuses a quote that is in neither place; line breaks do not
+  matter. Write the criterion so that it says the same as its quotes, also about failures.
+- `background` lists sentences of the request that ask for nothing, or only for how you work or word your final message: a
+  criterion for that message could never be met before `finish`. Drafting refuses a sentence that no criterion, reading or
+  background entry touches, and a source that nothing quotes. A demand marked as background is a missing criterion.
+- `readings` state your choice where the words allow two results that the user would notice. Repeat them in the final report.
+
+`request` is optional, and a contract without it behaves as before. With it, all briefs show the request above the criteria,
+and reviewers follow the request where the two disagree. With an enforced panel, `init` also needs a review of the draft:
+
+```bash
+python3 "$SKILL/scripts/mission.py" brief --role contract --contract .mission/draft-contract.json --save
+python3 "$SKILL/scripts/mission.py" init --contract .mission/draft-contract.json --workspace "$PWD" \
+  --contract-review .mission/replies/contract-1.txt
+```
+
+Give the printed prompt to an explore subagent and save its whole reply. After `CONTRACT: FAITHFUL`,
+`init` accepts this exact draft. After `CONTRACT: DIFFERS`, correct the draft or state your reading, then run `init` with the
+same review. Do not ask for a second one: a reader who is asked again finds new details each time. Without an enforced panel the review
+is optional, and worth one subagent when a misreading would be costly.
 
 ## The acceptance panel
 
@@ -50,6 +103,8 @@ A strict contract may declare:
 ```json
 "acceptance_panel": {"mode": "observe", "skeptics": 3, "review": true}
 ```
+
+The templates leave `mode` open and `init` refuses it undecided. `{"mode": "none"}` records that only you judge the work.
 
 `skeptics` is 1 to 5 (default 3) and `review` defaults to true. After every step is complete, save each subagent's
 whole reply, verbatim and not summarized, under `.mission/replies/`, and record it. The mission root is outside the scope
@@ -68,6 +123,20 @@ The panel is satisfied when the current work has at least `skeptics` votes, more
 with `review`, a readable latest review with no finding of priority 0 or 1 at confidence 0.5 or more. A finding with an
 unknown priority or confidence counts as blocking. Each record is bound to the content of all declared writes, so any
 change after a vote makes it stale: fix what a refuting vote names, then ask again.
+
+A brief names the version of the work it shows, and the reply repeats it. A reply about another version is refused, so a
+change made while subagents were reading cannot collect their votes. A reply that leaves the name out still counts, with
+`work_named: false`.
+
+A majority that refutes is final for that version, and more votes on it are refused. A majority that does not refute can
+still be overturned by later objections. Replace an unreadable reply with a new vote. The brief for the next reviewer
+lists the blocking findings of the earlier version, and skeptics do not see them. After three refused versions the
+advice is to stop and report the gaps to the user. Record every reply before you change the work, also one that refutes it:
+rounds that are not recorded hide this limit, and `brief --save` warns about them.
+
+A vote refutes for a demand of the request, its documents or a criterion, with a case the demand covers. Cases that nobody
+asked about are remarks. Once the panel is satisfied, report minor findings instead of fixing them, because any change needs
+a new panel. If a vote contradicts the request, keep the work and report the vote.
 
 In `observe` mode, `goal-review --verdict pass` still succeeds and prints what the panel lacks. In `enforce` mode it is
 refused until the panel is satisfied. Start with `observe`, and use `enforce` once refusals have proved accurate.

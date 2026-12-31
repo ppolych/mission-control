@@ -1,6 +1,7 @@
 """The original review remains in history until explicit, evidence-backed disposition."""
 import json
 
+from decided_template import without_request
 from test_acceptance_panel import CLEAN, DRAFT, PanelFixture
 
 
@@ -9,6 +10,7 @@ class FindingFixture(PanelFixture):
         self.repository()
         draft = self.work / DRAFT
         data = json.loads(draft.read_text())
+        without_request(data)
         data['acceptance_panel'] = {'mode': mode, 'skeptics': 1, 'lifecycle': True}
         draft.write_text(json.dumps(data))
         self.ok('init', '--contract', DRAFT)

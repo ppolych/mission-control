@@ -4,6 +4,7 @@ import os
 import unittest
 
 from gate_fixture import GateBase
+from decided_template import without_request
 from test_acceptance_panel import DRAFT, PanelFixture
 from v3_fixture import V3Fixture
 
@@ -108,6 +109,7 @@ class PanelHint(PanelFixture):
     def test_replies_belong_to_the_selected_mission(self):
         self.repository()
         data = json.loads((self.work / DRAFT).read_text(encoding='utf-8'))
+        without_request(data)
         data['acceptance_panel'] = {'mode': 'enforce', 'skeptics': 1}
         (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
         root = ('--mission', os.path.join('runs', 'my mission'))

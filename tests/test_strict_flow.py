@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 import unittest
 
+from decided_template import decided
+
 ROOT = Path(__file__).resolve().parents[1]
 CLI = str(ROOT / 'scripts/mission.py')
 IDENTITY = {'GIT_AUTHOR_NAME': 'Test', 'GIT_AUTHOR_EMAIL': 't@example.invalid', 'GIT_COMMITTER_NAME': 'Test',
@@ -44,7 +46,7 @@ class TemplateFlow(unittest.TestCase):
         hook = self.work / '.git/hooks/pre-push'
         shutil.copyfile(ROOT / 'templates/pre-push-gate.sh', hook)
         hook.chmod(hook.stat().st_mode | stat.S_IXUSR)
-        contract = json.loads((ROOT / 'templates/contract.json').read_text(encoding='utf-8'))
+        contract = json.loads(decided('contract.json'))
         command = ['python3', '-B', 'check_app.py']
         step = contract['steps'][0]
         del step['test_first_exempt']

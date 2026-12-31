@@ -216,7 +216,7 @@ It changes no file, verification or stop reason, and accepts only an observed pa
 The latest statement applies, and every note stays in history and the journal.
 
 A link is observed by its target, never through it. Bytecode in `__pycache__` is not work and is left out of a
-declared directory.
+declared directory. The scope check ignores it too, unless git tracks it or a commit adds it.
 
 **Limits.** Ignored files, changes outside the workspace, and a write undone within the step are not seen.
 Outside git nothing is observed. Repository configuration such as a clean filter can still run during

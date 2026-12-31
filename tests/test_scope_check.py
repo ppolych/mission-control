@@ -2,10 +2,14 @@
 import json
 import os
 from pathlib import Path
+import sys
 import unittest
 from unittest.mock import patch
 
 from strict_fixture import StrictFixture
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+from mission_control.scope_check import compare  # noqa: E402
 
 
 class ScopeBase(StrictFixture):
@@ -93,6 +97,28 @@ class Observation(ScopeBase):
         self.write('ignored.txt')
         self.verify()
         self.assertEqual(self.scope()['observed'], [])
+
+    def test_untracked_bytecode_is_not_work_but_everything_else_beside_it_is(self):
+        self.begin()
+        self.write('pkg/__pycache__/a.cpython-314.pyc')
+        self.write('pkg/__pycache__/notes.txt')
+        self.write('pkg/b.pyc')
+        self.verify()
+        self.assertEqual(sorted(self.observed()), ['pkg/__pycache__/notes.txt', 'pkg/b.pyc'])
+
+    def test_committed_bytecode_is_observed(self):
+        self.begin()
+        self.write('pkg/__pycache__/a.cpython-314.pyc')
+        self.git('add', '-f', 'pkg')
+        self.git('commit', '-q', '-m', 'bytecode')
+        self.verify()
+        self.assertIn('pkg/__pycache__/a.cpython-314.pyc', self.observed())
+
+    def test_bytecode_in_a_snapshot_of_an_older_release_is_not_observed(self):
+        name = 'pkg/__pycache__/a.cpython-314.pyc'
+        start = {'status': 'available', 'head': None, 'prefix': '', 'paths': {name: 'x', 'pkg/a.py': 'x'}}
+        result = compare(start, dict(start, paths={}), [], '.', None)
+        self.assertEqual([item['path'] for item in result['observed']], ['pkg/a.py'])
 
     def test_repository_fsmonitor_command_does_not_run(self):
         marker = self.root / 'fsmonitor-ran'

@@ -2,7 +2,7 @@ from pathlib import Path
 
 
 CONTRACT_FIELDS = {'schema_version', 'mission', 'constraints', 'budget', 'steps', 'mode', 'acceptance_panel',
-                   'acceptance', 'allowed_paths', 'revision', 'discipline', 'workspace_isolation'}
+                   'acceptance', 'allowed_paths', 'revision', 'discipline', 'workspace_isolation', 'request'}
 STEP_FIELDS = {'id', 'description', 'depends_on', 'verify', 'verify_timeout', 'risk', 'needs_approval',
                'commands', 'acceptance_refs', 'watch', 'retry', 'effects', 'legacy_passes',
                'test_first', 'test_first_exempt', 'manual_only', 'validation'}
@@ -31,10 +31,17 @@ def validate_known_fields(contract, workspace=None):
             raise ValueError('validation requires schema 3')
         names.extend(step['id'] + '.' + key for key in unknown(step, STEP_FIELDS))
     if names:
-        raise ValueError('unknown contract fields: ' + ', '.join(names) + '; check spelling or prefix comments with _')
+        nested = [name for name in ('sources', 'background', 'readings') if name in names]
+        raise ValueError('unknown contract fields: ' + ', '.join(names) + '; check spelling or prefix comments with _'
+                         + (''.join('; ' + name + ' belongs inside request' for name in nested)))
     if any('validation' in step for step in contract['steps']):
         from .validation_policy import validate_exact_inputs
         validate_exact_inputs(contract, workspace)
+    if 'request' in contract:
+        if contract['schema_version'] != 3:
+            raise ValueError('request requires schema 3')
+        from .request_text import validate_draft
+        validate_draft(contract, Path(workspace or Path.cwd()).resolve())
     from .discipline import validate_draft_fields
     validate_draft_fields(contract, workspace)
 
@@ -73,12 +80,15 @@ def validate_advanced(contract):
         raise ValueError('schema 3 requires 1..128 acceptance items')
     ids = []
     for item in acceptance:
-        if (not isinstance(item, dict) or not {'id','description'}<=set(item) or set(item)-{'id','description','evidence_kinds'}
+        if (not isinstance(item, dict) or not {'id','description'}<=set(item) or set(item)-{'id','description','evidence_kinds','quotes'}
                 or not all(isinstance(item.get(k), str) and item[k].strip() for k in ('id','description'))):
             raise ValueError('invalid acceptance item')
         evidence_kinds(item.get('evidence_kinds',[]))
         ids.append(item['id'])
     if len(ids) != len(set(ids)):raise ValueError('duplicate acceptance ID')
+    if 'request' in contract or any('quotes' in item for item in acceptance):
+        from .request_text import validate_structure
+        validate_structure(contract)
     mapped = set()
     for step in contract['steps']:
         if 'validation' in step:

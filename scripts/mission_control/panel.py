@@ -20,7 +20,7 @@ VERDICT_LINE = re.compile(r'^\s*VERDICT:\s*(NOT_REFUTED|REFUTED)\b\s*(?:[-—:]+
 def settings(contract):
     """The declared panel, or None. Validated structurally by validate_panel."""
     value = contract.get('acceptance_panel')
-    if not value:
+    if not value or value['mode'] == 'none':
         return None
     return {'mode': value['mode'], 'skeptics': value.get('skeptics', DEFAULT_SKEPTICS), 'review': value.get('review', True)}
 
@@ -32,11 +32,15 @@ def validate_panel(contract):
     value = contract['acceptance_panel']
     if not is_strict(contract):
         raise ValueError('acceptance_panel requires discipline: strict')
+    # 'none' records the decision that nobody else judges the work; init refuses the undecided template text.
+    if isinstance(value, dict) and set(value) == {'mode'} and isinstance(value['mode'], str) and (
+            value['mode'] == 'none' or value['mode'].startswith('Replace with')):
+        return
     if (not isinstance(value, dict) or set(value) - {'mode', 'skeptics', 'review', 'lifecycle'} or value.get('mode') not in MODES
             or type(value.get('lifecycle', False)) is not bool or (value.get('lifecycle') and not value.get('review', True))
             or type(value.get('skeptics', DEFAULT_SKEPTICS)) is not int or not 1 <= value.get('skeptics', DEFAULT_SKEPTICS) <= 5
             or type(value.get('review', True)) is not bool):
-        raise ValueError('acceptance_panel needs mode observe or enforce, optional skeptics 1..5 (default 3) '
+        raise ValueError('acceptance_panel needs mode observe or enforce (or only mode none), optional skeptics 1..5 (default 3) '
                          'and optional review true or false (default true). lifecycle requires review')
 
 
@@ -166,6 +170,11 @@ def record(contract, state, args):
     require_current(contract, state)
     reply = read_reply(args)
     lifecycle = contract['acceptance_panel'].get('lifecycle', False)
+    from .panel_rounds import require_open_vote, require_same_work
+    work = work_digest(contract, state)
+    work_named = require_same_work(args.command, reply, work)
+    if args.command == 'skeptic-record':
+        require_open_vote(contract, state, work)
     parsed = parse_vote(reply) if args.command == 'skeptic-record' else parse_review(reply, lifecycle)
     if lifecycle:
         from .findings import check_references
@@ -179,7 +188,7 @@ def record(contract, state, args):
                 finding['evidence_refs'] = []
                 finding['invalid_evidence'] = True
                 parsed['status'] = 'inconclusive'
-    entry = dict(parsed, reply_digest=digest(reply), work_digest=work_digest(contract, state), timestamp=now())
+    entry = dict(parsed, reply_digest=digest(reply), work_digest=work, work_named=work_named, timestamp=now())
     if lifecycle:
         entry['content_digest'] = content_digest(contract, state)
     attach(entry, getattr(args, 'host_metadata', None), entry['work_digest'])
@@ -201,7 +210,8 @@ def evaluate(contract, state):
         return None
     current = work_digest(contract, state)
     records = state.get('acceptance_panel', {'votes': [], 'reviews': []})
-    votes = list({vote['reply_digest']: vote for vote in records['votes'] if vote['work_digest'] == current}.values())
+    from .panel_rounds import counted_votes, refused_versions
+    votes, refuted = counted_votes(records, current, declared['skeptics'])
     counts = {name: sum(vote['verdict'] == name for vote in votes) for name in ('not_refuted', 'refuted', 'inconclusive')}
     missing = []
     if len(votes) < declared['skeptics']:
@@ -229,6 +239,7 @@ def evaluate(contract, state):
             missing.append(str(len(open_findings)) + ' open P0/P1 finding(s): '
                            + ' | '.join(item['title'] for item in open_findings[:3]))
     result = {'mode': declared['mode'], 'votes': counts, 'current_votes': len(votes), 'required_votes': declared['skeptics'],
+              'refuted': refuted, 'refused_versions': refused_versions(records, declared['skeptics']),
               'open_findings': open_findings, 'satisfied': not missing, 'missing': missing}
     if lifecycle:
         from .publication import digest

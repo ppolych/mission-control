@@ -5,12 +5,12 @@ the work itself, never the parent agent's conclusions. The work is the git diff 
 began plus the declared files git does not track yet, bounded; the brief says what it left out.
 """
 
-ROLES = ('researcher', 'tester', 'skeptic', 'reviewer')
+ROLES = ('researcher', 'tester', 'skeptic', 'reviewer', 'worker')  # and 'contract', in request_text.py
 DIFF_BYTES = 60 * 1024
 MAX_IGNORED = 20
 RUBRIC = """Flag a finding only when all hold: it is a discrete, actionable bug introduced by this work; it would affect
 correctness, security, data or the stated requirements; it does not rest on unstated assumptions; and you can name
-the inputs or conditions that trigger it and the code that is provably affected. Do not flag style, naming,
+the inputs or conditions that trigger it in the described use, and the code that is provably affected. Do not flag style, naming,
 missing comments or speculative risks. Priority: 0 drop everything, 1 urgent, 2 normal, 3 low. Use 0 or 1 only for
 a bug that breaks the requested behavior or security."""
 REVIEW_SCHEMA = """{"findings": [{"title": "[P1] short statement", "body": "one paragraph: why, and when it happens",
@@ -31,7 +31,7 @@ def criteria_text(contract, ids=None):
                      for item in items) or '- (no acceptance criteria declared)'
 
 
-def checks_text(contract, state):
+def checks_text(contract, state, prefix=''):
     lines = []
     for step in contract['steps']:
         for index, check in enumerate(step['verify']):
@@ -41,7 +41,7 @@ def checks_text(contract, state):
             result = 'not run' if not evidence else ('passed' if evidence[-1]['code'] == 0 else 'failed')
             grade = evidence[-1].get('grade', {}) if evidence else {}
             counted = ', ' + str(grade['passed']) + ' ' + grade['unit'] + ' passed' if 'passed' in grade else ''
-            lines.append('- ' + step['id'] + ':' + str(index) + ' ' + ' '.join(check) + ' -> ' + result + counted)
+            lines.append('- ' + prefix + step['id'] + ':' + str(index) + ' ' + ' '.join(check) + ' -> ' + result + counted)
     return '\n'.join(lines) or '- (no automated checks)'
 
 
@@ -133,20 +133,48 @@ def work_text(contract, state):
     return ('\n'.join(parts) or '(no changes found in the declared files)') + note
 
 
+def request_block(contract):
+    if 'request' not in contract:
+        return ''
+    from .request_text import block
+    return block(contract)
+
+
 def header(contract, state, role):
     return ('You are an independent ' + role + ' for a software mission. You see nothing of the conversation that '
             'produced it, and you cannot ask questions. Do not edit any file.\n\nWorkspace: ' + state['workspace']
-            + '\nMission: ' + contract['mission'] + '\n\nAcceptance criteria:\n' + criteria_text(contract) + '\n')
+            + '\nMission: ' + contract['mission'] + '\n\n' + request_block(contract) + 'Acceptance criteria:\n' + criteria_text(contract) + '\n')
+
+
+def ticket_text(contract, state, form):
+    from .panel_rounds import ticket
+    name = ticket(contract, state)
+    return form.replace('NAME', name) if name else ''
+
+
+def unchanged_text(state):
+    """How to check what had to stay the same; tests written with the change rarely compare it with the old code."""
+    base = state.get('mission_base', {})
+    if base.get('status') != 'commit':
+        return ''
+    return ('For everything that was asked to stay as it is, such as an order, a format or existing callers, compare the old code '
+            'with the new one: `git show ' + base['commit'][:12] + ':PATH` prints a file from before the work. Think of an ordinary input '
+            'where the change could show, for example mixed kinds of data in one list, and work out both results. ')
 
 
 def skeptic(contract, state):
     return (header(contract, state, 'skeptic') + '\nChecks the controller ran:\n' + checks_text(contract, state)
             + '\n\nThe work:\n```\n' + work_text(contract, state) + '\n```\n\n'
-            'You are the requirement skeptic. Judge the work against the acceptance criteria, not its description. '
+            'You are the requirement skeptic. Judge the work against what was asked, not against its description. '
             'Look only for: a criterion the work does not satisfy; a claim the work makes that its own output does not '
             'support; or an integration the work leaves incomplete (a criterion met in isolation but not end to end). '
-            'Do not flag style, naming, missing comments, or improvements beyond the stated criteria. On any concrete '
-            'doubt about a criterion, refute it. End your reply with exactly one of these lines:\n'
+            + unchanged_text(state) +
+            'Do not flag style, naming, missing comments, or improvements beyond what was asked. Refute when you can name '
+            'the demand in its own words, a case it covers, what should happen and what the work does instead. The case must be '
+            'able to happen in the use that was described, or be named by the demand. Contrived values, limits nobody set and '
+            'cases that no demand covers are no gaps: mention them, but do not refute for them. Say in a few lines what you checked. '
+            + ticket_text(contract, state, 'Then repeat this line, which names the version you judged:\nWORK: NAME\n')
+            + 'End your reply with exactly one of these lines:\n'
             'VERDICT: NOT_REFUTED\nVERDICT: REFUTED - <the criterion that is not met, and why>\n')
 
 
@@ -157,10 +185,17 @@ works but is unreachable or undocumented), never a general complaint about the p
 
 
 def reviewer(contract, state):
-    schema = REVIEW_SCHEMA
+    schema, checks = REVIEW_SCHEMA, ''
     if contract.get('acceptance_panel', {}).get('lifecycle'):
         schema = schema.replace('"title":', '"finding_id": "stable-label", "evidence_refs": ["check:STEP:INDEX"], "title":')
-    return (header(contract, state, 'bug reviewer') + '\nThe work:\n```\n' + work_text(contract, state) + '\n```\n\n'
+        checks = '\nChecks you can cite in evidence_refs, with their results:\n' + checks_text(contract, state, 'check:') + '\n'
+    named = ticket_text(contract, state, '{"work": "NAME",\n ')
+    schema = named + schema[1:] if named else schema
+    from .panel_rounds import earlier_findings
+    earlier = earlier_findings(contract, state)
+    known = ('Earlier reviewers reported these problems in an earlier version. Check each one first, and report it again under '
+             'the same title if it is still there:\n- ' + '\n- '.join(earlier) + '\n\n') if earlier else ''
+    return (header(contract, state, 'bug reviewer') + checks + '\nThe work:\n```\n' + work_text(contract, state) + '\n```\n\n' + known
             + RUBRIC + '\n\n' + USER_PERSPECTIVE + '\n\n'
             'For each finding, name the requirement it breaks, the affected artifact, the expected and observed behavior, '
             'its impact, and how to verify it, using the fields below.\n\n'
@@ -186,12 +221,40 @@ def tester(contract, state, step):
     ids = step.get('acceptance_refs', [])
     return ('You write tests for one step of a software mission, before its implementation exists. You see nothing of '
             'the conversation and cannot ask questions.\n\nWorkspace: ' + state['workspace'] + '\nMission: '
-            + contract['mission'] + '\nStep ' + step['id'] + ': ' + step.get('description', '') + '\n\nCriteria:\n'
+            + contract['mission'] + '\nStep ' + step['id'] + ': ' + step.get('description', '') + '\n\n' + request_block(contract) + 'Criteria:\n'
             + criteria_text(contract, ids) + '\n\nWrite only these test files: ' + ', '.join(value['test_paths'])
             + '\nDo not open these implementation files: ' + ', '.join(implementation_paths(step))
             + '\nThe tests run with: ' + ' '.join(value['command']) + '\n\nBase expected values and API shapes on the '
             'criteria and on official sources, never on how the code happens to work. Each test must fail until the '
             'step is implemented. Report the files you wrote and what each test checks.\n')
+
+
+def last_failures(step, entry):
+    """Failed checks of the latest attempt that ran any; start moves them into the history."""
+    attempts = [entry.get('evidence', [])] + [row.get('evidence', []) for row in reversed(entry.get('history', []))]
+    rows = next((rows for rows in attempts if rows), [])
+    return [step['id'] + ':' + str(row['check']) + ' ' + ' '.join(step['verify'][row['check']]) + ' -> exit code ' + str(row['code'])
+            for row in rows if row.get('code') and isinstance(step['verify'][row['check']], list)]
+
+
+def worker(contract, state, step):
+    entry = state['steps'].get(step['id'], {})
+    if entry.get('status') != 'in_progress':
+        raise ValueError('brief --role worker is for the active step; run start --step ' + step['id'] + ' first')
+    effects = step.get('effects', {})
+    failures = last_failures(step, entry)
+    checks = [' '.join(check) for check in step['verify'] if isinstance(check, list)]
+    return ('You do one step of a software mission. You see nothing of the conversation and cannot ask questions.\n\nWorkspace: '
+            + state['workspace'] + '\nMission: ' + contract['mission'] + '\nStep ' + step['id'] + ': ' + step.get('description', '')
+            + '\n\n' + request_block(contract) + 'Criteria:\n' + criteria_text(contract, step.get('acceptance_refs', []))
+            + '\n\nChange only these files: ' + (', '.join(effects.get('writes', [])) or '(none)')
+            + '\nRead first: ' + (', '.join(effects.get('reads', [])) or '(nothing declared)')
+            + '\nThe step is checked with:\n- ' + ('\n- '.join(checks) or '(no automated checks)')
+            + ('\n\nThe latest attempt failed these checks:\n- ' + '\n- '.join(failures) if failures else '')
+            + '\n\nThe work so far, which you keep and continue:\n```\n' + work_text(contract, state) + '\n```\n\n'
+            'Never run mission.py, commit, or undo work you did not write. Run the checks yourself before you answer. '
+            'Report what you changed, what you ran and its result, and anything you doubt. End with exactly one line:\n'
+            'RESULT: DONE\nRESULT: PARTIAL - <what is left>\nRESULT: BLOCKED - <information, scope or environment: what is missing>\n')
 
 
 def brief(contract, state, args):
@@ -206,6 +269,10 @@ def brief(contract, state, args):
         if not args.step:
             raise ValueError('brief --role tester requires --step')
         return tester(contract, state, find_step(contract, args.step))
+    if role == 'worker':
+        if not args.step:
+            raise ValueError('brief --role worker requires --step')
+        return worker(contract, state, find_step(contract, args.step))
     if role == 'researcher':
         return researcher(contract, state, ' '.join(args.query or []))
     return skeptic(contract, state) if role == 'skeptic' else reviewer(contract, state)

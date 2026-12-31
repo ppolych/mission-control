@@ -14,6 +14,9 @@ apply. The rules for carrying the mission out are in `references/running-mission
 Inspect the workspace FIRST: relevant source, conventions, tests, existing
 artifacts, and constraints. Before drafting, read lessons from similar prior
 missions and the applicable `references/skill-learnings.md`.
+Copy the user's request word for word into `request.text`, name the documents it relies on in `request.sources`, and quote
+the exact words in each criterion: a paraphrase is where a requirement changes its meaning. State your reading where the
+words allow two results. `references/subagents.md` has the format and the review of a draft before `init`.
 Turn relevant lessons into observable acceptance criteria, not extra ceremony.
 Use `lessons-search` on a known store for bounded, source-linked retrieval;
 recheck current sources before applying history. Use optional `--diverse` for

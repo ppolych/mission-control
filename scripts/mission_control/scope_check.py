@@ -46,6 +46,11 @@ def excluded(name, mission):
     return bool(mission) and (name.rstrip('/') == mission or name.startswith(mission + '/'))
 
 
+def bytecode(name):
+    """What Python writes by itself when a module is imported."""
+    return name.endswith('.pyc') and name.split('/')[-2:-1] == ['__pycache__']
+
+
 def snapshot(workspace, root):
     """Dirty paths and HEAD now; any failure is reported as unavailable, never as clean."""
     try:
@@ -61,7 +66,7 @@ def snapshot(workspace, root):
     for item in items:
         name = item[3:]
         name = name[len(prefix):] if name.startswith(prefix) else name
-        if not excluded(name, mission):
+        if not excluded(name, mission) and not (item.startswith('??') and bytecode(name)):
             paths[name] = path_digest(workspace, name)
     return {'status': 'available', 'head': head, 'prefix': prefix, 'paths': paths}
 
@@ -95,6 +100,8 @@ def compare(start, end, declared, workspace, root):
         if covered(name, declared) or excluded(name, mission):
             continue
         in_commit = name in extra
+        if bytecode(name) and not in_commit and name not in end['paths']:
+            continue  # a snapshot from an older release lists bytecode that nobody has to explain
         if start['paths'].get(name) == end['paths'].get(name) and not in_commit:
             continue
         if not start['head'] and in_commit and start['paths'].get(name) == path_digest(workspace, name):

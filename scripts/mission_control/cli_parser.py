@@ -19,6 +19,7 @@ COMMANDS = [command for _, group in COMMAND_GROUPS for command in group]
 FLAGS = (
     ('--mission', {'default': '.mission', 'help': 'mission directory (default: .mission)'}),
     ('--contract', {'help': 'contract file for validate, init, revise or revision-diff'}),
+    ('--contract-review', {'help': 'init: file with the whole reply to brief --role contract'}),
     ('--step', {'help': 'step ID from the contract'}),
     ('--destination', {'help': 'new directory for migrate or revise'}),
     ('--reason', {'help': 'stop label, block diagnosis or revision reason'}),
@@ -54,6 +55,7 @@ FLAGS = (
     ('--offset', {'type': int, 'default': 0, 'help': 'search results to skip'}),
     ('--diverse', {'action': 'store_true', 'help': 'prefer nonredundant search results'}),
     ('--store', {'help': 'shared store file'}),
+    ('--save', {'action': 'store_true', 'help': 'brief: keep the prompt in the mission directory and print a short one that points to it'}),
     ('--content', {'help': 'file holding content to publish'}),
     ('--base-hash', {'help': 'store digest read before editing'}),
     ('--health-file', {'help': 'service health record file'}),
@@ -73,7 +75,7 @@ FLAGS = (
     ('--redacted', {'action': 'store_true', 'help': 'assert the cached report holds no raw payloads'}),
     ('--max-age', {'type': int, 'default': 86400, 'help': 'cache age limit in seconds'}),
     ('--compact', {'action': 'store_true', 'help': 'handoff: at most five step rows; coverage: detail for open criteria only'}),
-    ('--role', {'choices': ['researcher', 'tester', 'skeptic', 'reviewer'], 'help': 'brief: the subagent role to write a prompt for'}),
+    ('--role', {'choices': ['researcher', 'tester', 'skeptic', 'reviewer', 'worker', 'contract'], 'help': 'brief: the subagent role to write a prompt for'}),
     ('--advisory', {'action': 'store_true', 'help': 'validate only: emit deterministic structural warnings without changing validation'}),
 )
 
@@ -111,6 +113,8 @@ def reject_misplaced_flags(args):
         raise ValueError('--context is only for start; it labels the whole attempt')
     if args.command == 'stop' and args.rationale:
         raise ValueError('stop records only --reason LABEL; put the explanation in resume --rationale or a decision log')
+    if args.save and args.command != 'brief':
+        raise ValueError('--save is only for brief')
     if args.role and args.command != 'brief':
         raise ValueError('--role is only for brief')
     if args.compact and args.command not in ('handoff', 'coverage'):
@@ -123,11 +127,13 @@ def reject_misplaced_flags(args):
         raise ValueError('--remote-sha is only for gate --commit and must be a full commit hash')
     if args.digest and args.command not in ('approve', 'deny', 'recover', 'finding-record'):
         raise ValueError('--digest is only for approve, deny, recover or finding-record')
-    if args.contract and args.command not in ('init', 'validate', 'revise', 'revision-diff'):
+    if args.contract_review is not None and args.command != 'init':
+        raise ValueError('--contract-review is only for init')
+    if args.contract and args.command not in ('init', 'validate', 'revise', 'revision-diff') and args.role != 'contract':
         raise ValueError('--contract is only for init, validate or revision commands; lifecycle uses the stored contract')
     if args.advisory and args.command != 'validate':
         raise ValueError('--advisory is only for validate')
-    if args.workspace and args.command not in ('init', 'resume'):
+    if args.workspace and args.command not in ('init', 'resume') and args.role != 'contract':
         raise ValueError('--workspace is only for init or legacy resume')
     if args.command == 'assess' and args.verdict not in ('pass', 'fail', 'unverified'):
         raise ValueError('assess requires pass, fail or unverified')

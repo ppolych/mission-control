@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sys
 
+from decided_template import without_request
 from test_draft_in_mission import DraftFixture
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
@@ -33,6 +34,7 @@ class PanelFixture(DraftFixture):
     def finished(self, mode='enforce'):
         self.repository()
         data = json.loads((self.work / DRAFT).read_text(encoding='utf-8'))
+        without_request(data)
         data['acceptance_panel'] = {'mode': mode, 'skeptics': 3}
         (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
         self.ok('init', '--contract', DRAFT, '--workspace', str(self.work))
@@ -103,7 +105,7 @@ class Panel(PanelFixture):
         self.assertIn('brief --role skeptic', refused.stderr)
         self.assertEqual(self.checkpoint(), before)
         advice = json.loads(self.ok('status').stdout)['next_action']
-        self.assertEqual(advice['argv'], ['brief', '--role', 'skeptic'])
+        self.assertEqual(advice['argv'], ['brief', '--role', 'skeptic', '--save'])
 
     def test_the_skeptic_brief_carries_the_work_and_changes_nothing(self):
         self.finished()
@@ -209,6 +211,7 @@ class SourceEvidence(DraftFixture):
     def test_a_source_criterion_needs_a_source_url(self):
         self.repository()
         data = json.loads((self.work / DRAFT).read_text(encoding='utf-8'))
+        without_request(data)
         data['acceptance'].append({'id': 'AC-2', 'description': 'Paths follow the published API specification',
                                    'evidence_kinds': ['source']})
         data['steps'][0]['acceptance_refs'].append('AC-2')

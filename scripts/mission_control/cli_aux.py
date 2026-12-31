@@ -90,6 +90,22 @@ def run_migrate(args, root):
     return 0
 
 
+def run_contract_brief(args, root):
+    """The draft is reviewed before init, so this brief needs no checkpoint."""
+    from .contract import read_draft, validate_known_fields
+    from .request_text import review_brief
+    from .validation import validate
+    contract = read_draft(args.contract or root / 'contract.json')
+    validate(contract)
+    validate_known_fields(contract, args.workspace)
+    text = review_brief(contract)
+    if args.save:
+        from .brief_file import save
+        text = save(root, args.role, text)
+    print(text)
+    return 0
+
+
 def run_helper(args, root):
     """Run a command needing no mission checkpoint; None means not a helper."""
     command = args.command
@@ -145,6 +161,8 @@ def run_helper(args, root):
         return 0
     if command == 'migrate':
         return run_migrate(args, root)
+    if command == 'brief' and args.role == 'contract':
+        return run_contract_brief(args, root)
     if command == 'validate':
         from .contract import read_draft, validate_allowed_paths, validate_known_fields
         from .validation import advisory_diagnostics, validate
@@ -152,6 +170,8 @@ def run_helper(args, root):
         validate(contract)
         validate_known_fields(contract)
         validate_allowed_paths(contract, Path.cwd())
+        from .request_text import print_draft_notes
+        print_draft_notes(contract, args.contract or root / 'contract.json')
         if getattr(args, 'advisory', False):
             warnings = advisory_diagnostics(contract)
             print(json.dumps({'advisory_warnings': warnings}, indent=2))

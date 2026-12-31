@@ -2,6 +2,26 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## Unreleased
+
+- Refuse further skeptic votes on work that a majority already refuted. Before, votes on unchanged work could be added until they passed. Later objections still count.
+- Refuse a panel reply that judges another version of the work. Briefs name the version and replies repeat it.
+- `brief --save` keeps a long brief in the mission directory and prints a short prompt that names the file.
+- `brief --role worker --step ID` writes the prompt for a subagent that does the active step, with its limits, the work so far and the checks that failed last.
+- A reviewer sees the blocking findings of the previous version, and with `lifecycle` the checks that it can cite.
+- After a refuted vote, the next action is to fix the work instead of asking for more votes. After three refused versions it is to report to the user.
+- A schema-3 contract can hold the user's `request` word for word, and each criterion then quotes the words it stands for. Drafting refuses a quote that is not in the request or its documents, and a sentence or document that nothing accounts for. A criterion that misread the request used to pass its own tests.
+- `brief --role contract` lets a subagent compare the draft with the request before `init`. With an enforced panel, `init` needs that review (`--contract-review`). There is one review: after a difference the agent corrects the draft and goes on.
+- Every brief shows the request, and it wins over a criterion that disagrees with it. A skeptic refutes only for something that was asked, with a case it covers.
+- The advice after a refuted vote names the commands that reopen the step. After an accepted version it is to report minor findings instead of starting another round.
+- A skeptic compares what was asked to stay the same with the code from before the mission.
+- `brief --save` warns when earlier versions got a brief but no recorded reply, because rounds that are not recorded never reach the limit.
+- The scope check no longer reports the untracked bytecode that Python writes in `__pycache__`. A repository without a `.gitignore` made agents explain each file.
+- Both contract templates leave the acceptance panel to decide, and `init` refuses the undecided text. `{"mode": "none"}` records that nobody else judges the work. Agents asked for a panel had finished without one.
+- `init` also refuses template text in `request.text`.
+- Refuse in new strict drafts a `grep` or `not_grep` check that can never pass, because grep cannot read its pattern or its path is a directory.
+- Add trials that compare an agent with and without Mission Control on six tasks with hidden tests (`evals/agent_trials/`).
+
 ## 0.4.2.29
 
 - `gate` certifies a declared directory, such as one that replaced a file, when every file in it is also a declared write. Each file keeps its own result.

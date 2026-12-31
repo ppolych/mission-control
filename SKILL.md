@@ -77,8 +77,8 @@ a step's reviews and the next `start`, but never a review with the `verify` it j
 
 ## Small changes
 
-For one small change with a test, this is the flow; read nothing else unless a
-command refuses. Fill in [the template](templates/small-fix-contract.json) as
+This is the flow for one small change; read nothing else unless a command refuses.
+If the user asks for a panel or an independent review, use [larger missions](#larger-missions). Fill in [the template](templates/small-fix-contract.json) as
 `.mission/draft-contract.json`; use `test_first_exempt` only if no test can apply.
 
 ```bash
@@ -106,7 +106,7 @@ run `python3 "$M" gate --commit SHA`, and push only on exit 0.
 
 ## Larger missions
 
-For larger work, read the [mission guide](references/mission-guide.md) to draft and [running missions](references/running-missions.md) only after `init`. Inspect the workspace, then self-answer [the draft template](templates/draft-contract.md) and present a COMPLETE contract from [the template](templates/contract.json), read again just before drafting; ask only about consequential gaps. Run `validate`, then `init`. Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate destination. Existing schema-2 missions stay compatible. A strict mission stops before a push: after `finish` and a passing `goal-review` commit, run `gate --commit SHA` and push only if it exits 0; never remove a needed file to make `gate` pass — report what it refused instead.
+Read the [mission guide](references/mission-guide.md) to draft and [running missions](references/running-missions.md) only after `init`. Inspect the workspace, then self-answer [the draft template](templates/draft-contract.md) and present a COMPLETE contract from [the template](templates/contract.json), read again just before drafting. Copy the user's request word for word into `request.text`, quote it in each criterion, and state your reading of ambiguous words; ask only about consequential gaps. Run `validate`, then `init`. Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate destination. A strict mission stops before a push: after `finish` and a passing `goal-review` commit, run `gate --commit SHA` and push only if it exits 0; never remove a needed file to make `gate` pass — report what it refused instead.
 
 ## Rules while running
 
@@ -144,8 +144,8 @@ new mission.
 
 After `finish`, re-read the ORIGINAL user goal and constraints, inspect the
 combined artifacts, and verify that the completed steps together answer it.
-With `acceptance_panel`, first give `brief --role skeptic` and `brief --role reviewer` to explore subagents and record
-each whole reply verbatim under `.mission/replies/`, with `skeptic-record` or `review-record --content FILE`.
+With `acceptance_panel`, first give `brief --role skeptic --save` and `brief --role reviewer --save` to explore subagents;
+record each whole reply, saved under `.mission/replies/`, with `skeptic-record` or `review-record --content FILE`.
 Record the assessment with `goal-review --verdict pass|fail --rationale TEXT`,
 citing artifact/check evidence and any gap; step completion alone is
 insufficient. If the goal is unmet or uncertain, record `fail`, which changes
@@ -155,12 +155,11 @@ Do not silently report `done_verified`, weaken criteria, or override a stop.
 mission is not yet reportable as done.
 
 Report the final label, verified step count, goal-review evidence, and unresolved
-work, including every step whose red/green stayed `unconfirmed` and why. Existing
-labels remain unchanged; manual review is an assessment, not a guarantee.
+work, including every step whose red/green stayed `unconfirmed` and why.
 
 ## After the mission
 
-Write at most two reusable lessons to `.mission/lessons.md`, and export `metrics` after goal review. Unknown host usage and human intervention counts stay null. Use one runtime root, `.mission/` by default; `handoff` and `diagnose` grant no permission.
+Write at most two reusable lessons to `.mission/lessons.md`, and export `metrics` after goal review. Use one runtime root, `.mission/` by default; `handoff` and `diagnose` grant no permission.
 
 ## Reference map
 

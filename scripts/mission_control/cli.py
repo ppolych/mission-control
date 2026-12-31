@@ -23,7 +23,13 @@ def run_report(contract, state, args, root):
         return code
     if command == 'brief':
         from .brief import brief
-        print(brief(contract, state, args))
+        text = brief(contract, state, args)
+        if args.save:
+            from .brief_file import print_unrecorded, save
+            if args.role in ('skeptic', 'reviewer'):
+                print_unrecorded(root, args.role, text, state)
+            text = save(root, args.role, text)
+        print(text)
         return 0
     if command == 'evidence-audit':
         from .quality import evidence_audit
