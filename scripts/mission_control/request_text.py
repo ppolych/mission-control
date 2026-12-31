@@ -182,14 +182,14 @@ def read_review(contract, path):
     same, differs = named[-1] == draft_name(contract), verdict.group(2) == 'DIFFERS'
     gap = bounded_label(verdict.group(3).strip() or 'see the reply', 500) if differs else None
     if named[-1][:6] != draft_name(contract)[:6]:
-        raise ValueError('the contract review compared a draft with another request text (' + named[-1] + ', current '
-                         + draft_name(contract) + '); print a new brief and ask again')
+        raise ValueError('the contract review compared a draft with another request text (' + named[-1] + '); print a '
+                         'new brief and ask again')
     if same and differs:
         raise ValueError('the contract differs from the request: ' + gap + '. Correct the criteria, or state your reading under '
                          'request.readings when the words allow it. Then init with this same review; a second one is not needed')
     if not same and not differs:
-        raise ValueError('the contract review judged another version of the draft (' + named[-1] + ', current ' + draft_name(contract)
-                         + '); print a new brief and ask again')
+        raise ValueError('the contract review judged another version of the draft (' + named[-1] + ') than the one init reads: --contract FILE, '
+                         'or contract.json in the mission directory. Name the draft that was judged, or print a new brief and ask again')
     return {'verdict': 'corrected' if differs else 'faithful', 'gap': gap, 'draft': named[-1], 'reply_digest': digest(reply), 'timestamp': now()}
 
 

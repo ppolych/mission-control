@@ -162,6 +162,8 @@
   "red_accepts_a_pass": "test_test_first.py",
   "red_after_implementation": "test_test_first.py",
   "red_ignores_failure_reason": "test_small_fix.py",
+  "refusal_shows_expected_draft": "test_every_case.py",
+  "refusal_shows_expected_work": "test_every_case.py",
   "relative_diff_hides_paths": "test_git_settings.py",
   "repeat_without_lock": "test_bug_fixes.py",
   "repeated_contract_field": "test_draft_limits.py",

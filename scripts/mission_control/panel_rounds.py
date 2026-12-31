@@ -30,11 +30,13 @@ def named_work(command, reply):
 
 
 def require_same_work(command, reply, current):
-    """Whether the reply names the current work; a reply about another version is refused."""
+    """Whether the reply names the current work; a reply about another version is refused.
+
+    The refusal does not print the expected name: with it, the reply could be edited until it fits."""
     named = named_work(command, reply)
     if named is not None and named != current[:TICKET_LENGTH]:
-        raise ValueError('the reply judges another version of the work or its checks (' + named + ', current '
-                         + current[:TICKET_LENGTH] + '); print a new brief and ask again')
+        raise ValueError('the reply judges another version of the work or its checks (' + named + '); print a new '
+                         'brief and ask again')
     return named is not None
 
 

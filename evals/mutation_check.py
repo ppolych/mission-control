@@ -183,6 +183,8 @@ MUTANTS = (
     ('panel_votes_never_stale', 'panel_rounds.py', "if vote['work_digest'] == work}", 'if True}'),
     ('panel_votes_shopped', 'panel_rounds.py', "            return readable[:count], True", '            pass'),
     ('panel_reply_for_other_work', 'panel_rounds.py', "    if named is not None and named != current[:TICKET_LENGTH]:", '    if False:'),
+    ('refusal_shows_expected_work', 'panel_rounds.py', "(' + named + '); print a new '", "(' + named + ', current ' + current[:TICKET_LENGTH] + '); print a new '"),
+    ('refusal_shows_expected_draft', 'request_text.py', "(' + named[-1] + ') than", "(' + named[-1] + ', current ' + draft_name(contract) + ') than"),
     ('panel_rounds_unlimited', 'next_action.py', "    if blocked and result['refused_versions'] >= MAX_REFUSED_VERSIONS:", '    if False:'),
     ('quote_not_compared', 'request_text.py', "for owner, quote in rows if not any(plain(quote) in text for text in texts)]", 'for owner, quote in rows if False]'),
     ('request_part_dropped', 'request_text.py', "    if parts:\n        more", '    if False:\n        more'),
