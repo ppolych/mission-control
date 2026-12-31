@@ -46,7 +46,11 @@ can refuse verification. A change and reversal between observations can escape
 detection. Checks that generate files should keep disposable output outside the
 observed scope. The controller does not sandbox commands or authenticate receipts.
 
-Coverage, finish and goal review recheck the evidence. Use checks-only revalidation
+Coverage, finish and goal review recheck the evidence. Each coverage report reads
+the workspace, tools and commit once and judges every exact receipt against that
+reading, so all its steps describe the same content. A file changed while the
+report runs may appear only in the next report. Verification still reads
+everything again before and after each check. Use checks-only revalidation
 when a later step changes the workspace. A verification on uncommitted content
 records the starting HEAD. After commit, the new HEAD can match the verified tree.
 `gate --commit SHA` also compares the requested commit subtree with the receipt

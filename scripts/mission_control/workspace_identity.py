@@ -121,16 +121,50 @@ def declared_paths(step):
     return paths
 
 
-def measure(workspace, mission, step):
-    fmt, head = git_context(workspace)
-    paths = set(workspace_files(workspace, mission, fmt))
+class Observation:
+    """One reading of the workspace, its tools and its commit, for a single binding or a single coverage report.
+
+    Never keep one across commands or across a check: a new Observation is the only way to see a later change."""
+
+    def __init__(self, workspace, mission):
+        self.workspace = workspace
+        self.mission = mission
+        self.executables = {}
+        self._listing = None
+        self._files = {}
+        self._committed = None
+
+    def listing(self):
+        if self._listing is None:
+            fmt, head = git_context(self.workspace)
+            self._listing = fmt, head, frozenset(workspace_files(self.workspace, self.mission, fmt))
+        return self._listing
+
+    def file(self, name, fmt, remaining):
+        """Read a file once; the byte limit still applies to each step that includes it."""
+        if name not in self._files:
+            self._files[name] = file_identity(self.workspace, name, fmt, remaining)
+        if self._files[name][2] > remaining:
+            raise ValueError('validation requires bounded regular files: ' + name)
+        return self._files[name]
+
+    def committed_tree(self, head):
+        if self._committed is None:
+            from .git_read import repository_prefix
+            self._committed = commit_tree(self.workspace, head, repository_prefix(self.workspace))
+        return self._committed
+
+
+def measure(observed, step):
+    fmt, head, paths = observed.listing()
+    mission = observed.mission
     declared = declared_paths(step)
     tree, content = {}, {}
     remaining = MAX_BYTES
     for name in sorted(paths | declared):
         if excluded(name, mission):
             raise ValueError('validation input inside the mission directory')
-        blob, raw, size = file_identity(workspace, name, fmt, remaining)
+        blob, raw, size = observed.file(name, fmt, remaining)
         remaining -= size
         if name in paths and blob:
             tree[name] = blob

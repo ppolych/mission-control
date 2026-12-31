@@ -29,13 +29,13 @@ def verification_artifacts(step, workspace):
     return artifacts
 
 
-def verification_issue(step, state):
+def verification_issue(step, state, observed=None):
     entry = state['steps'].get(step['id'], {})
     if entry.get('status') != 'completed':
         return {'reason': 'incomplete_step', 'fields': []}
     if 'validation' in step:
         from .validation_identity import issue
-        problem = issue(step, state, entry)
+        problem = issue(step, state, entry, observed)
         if problem:
             return problem
     current = verification_artifacts(step, state['workspace'])
@@ -50,6 +50,14 @@ def verification_issue(step, state):
 
 def verification_is_current(step, state):
     return verification_issue(step, state) is None
+
+
+def shared_observation(contract, state):
+    """One reading for one pass over the steps; None when no step needs exact validation."""
+    if not any('validation' in step for step in contract['steps']):
+        return None
+    from .validation_identity import observation
+    return observation(state)
 
 
 def stale_steps(contract, state):
@@ -94,12 +102,14 @@ def coverage_report(contract, state, index=None, *, include_stale=False):
                          stale=bool(review and not current), review=review))
     issues = {}
     exact = []
+    # All exact receipts of one report are judged against one reading, taken after the reviews above.
+    observed = shared_observation(contract, state)
     for step in contract['steps']:
         name = step['id']
         if 'validation' in step:
             exact.append(name)
         if include_stale or name in needed or 'validation' in step:
-            problem = verification_issue(step, state)
+            problem = verification_issue(step, state, observed)
             if problem:
                 issues[name] = problem
     for row in rows:

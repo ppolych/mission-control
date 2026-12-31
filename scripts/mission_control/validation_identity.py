@@ -63,7 +63,7 @@ def executable_identity(path, *, include_interpreter=True):
     return result
 
 
-def toolchain(root, step):
+def toolchain(root, step, identities=None):
     names = set(step['validation'].get('tools', []))
     names.add(sys.executable)
     for check in step['verify']:
@@ -72,8 +72,8 @@ def toolchain(root, step):
                 names.add(check[1])
             elif check[0] in PROGRAMS:
                 names.add(PROGRAMS[check[0]])
-    # Preserve every search candidate and its order, but read each resolved executable once per binding.
-    identities = {}
+    # Preserve every search candidate and its order, but read each resolved executable once per observation.
+    identities = {} if identities is None else identities
     tools = {name: executable(root, name, identities) for name in sorted(names)}
     for name in step['validation'].get('tools', []):
         if tools[name] is None:
@@ -81,11 +81,18 @@ def toolchain(root, step):
     return digest(tools)
 
 
-def snapshot(step, state):
+def observation(state):
+    from .workspace_identity import Observation
+    return Observation(state['workspace'], state.get('validation_mission'))
+
+
+def snapshot(step, state, observed=None):
+    """Bind one step to a fresh reading, or to the reading a coverage report shares between its steps."""
     from .approvals import validate_approval_workspace
     from .controller_identity import current_identity
     from .workspace_identity import measure
     validate_approval_workspace(state)
+    observed = observed or observation(state)
     root = state['workspace']
     controller = current_identity()
     from .fsio import read_bounded
@@ -94,8 +101,8 @@ def snapshot(step, state):
         raise ControllerChanged('controller identity changed; adopt the installed controller before revalidation')
     env = set(DEFAULT_ENV) | set(step['validation'].get('env', []))
     environment = digest([sys.version, sys.platform, os.uname().machine, {name: os.environ.get(name) for name in sorted(env)}])
-    return dict(measure(root, state.get('validation_mission'), step), workspace=root, controller=controller,
-                environment=environment, toolchain=toolchain(root, step), checks=digest(step),
+    return dict(measure(observed, step), workspace=root, controller=controller,
+                environment=environment, toolchain=toolchain(root, step, observed.executables), checks=digest(step),
                 contract_hash=state['contract_hash'])
 
 
@@ -109,7 +116,7 @@ def difference(expected, actual):
     return {'reason': 'changed', 'fields': fields} if fields else None
 
 
-def issue(step, state, entry):
+def issue(step, state, entry, observed=None):
     """Allow a post-commit HEAD change only when the committed tree matches."""
     recorded = entry.get('validation_receipt')
     if not isinstance(recorded, dict) or recorded.get('tier') != 'full':
@@ -119,11 +126,10 @@ def issue(step, state, entry):
             or {e.get('check') for e in evidence} != set(range(len(step['verify'])))):
         return {'reason': 'incomplete_evidence', 'fields': []}
     try:
-        binding = snapshot(step, state)
+        observed = observed or observation(state)
+        binding = snapshot(step, state, observed)
         if recorded.get('head') != binding['head'] and binding['head']:
-            from .git_read import repository_prefix
-            from .workspace_identity import commit_tree
-            if commit_tree(state['workspace'], binding['head'], repository_prefix(state['workspace'])) == binding['tree']:
+            if observed.committed_tree(binding['head']) == binding['tree']:
                 binding['head'] = recorded.get('head')
         expected = receipt(binding, 'full', evidence)
         if recorded == expected:

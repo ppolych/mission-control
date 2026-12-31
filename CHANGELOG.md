@@ -7,6 +7,8 @@ Test results for each release are in [the validation record](references/operatio
 - Run test files in parallel in `check_all.sh`, and fail if a test did not run.
 - Read large checkpoints without copying the earlier parts again.
 - Look up all declared paths of a commit in one bounded git listing in `gate`.
+- Read the workspace, tools and commit once per coverage report and judge every
+  exact receipt against that reading. Checks still read everything again.
 
 ## 0.4.2.26
 

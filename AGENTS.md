@@ -317,11 +317,14 @@ missing review through `goal_review_status` instead of moving the label.
 ## Report and Review Freshness
 
 A coverage report checks each required step receipt once. Handoff uses the
-same report for its advice and summary. Recheck evidence on every new command
-and at lifecycle boundaries. Resolve executable aliases within one toolchain
+same report for its advice and summary. All exact receipts of one coverage
+report share one `Observation` of the workspace, tools and commit. Never keep
+an `Observation` across commands, reports or check boundaries: `verify` takes a
+new one around each check. Recheck evidence on every new command
+and at lifecycle boundaries. Resolve executable aliases within one
 observation only. Cited files must be present in the review basis. Keep distinct
 host observations separate and reject ambiguous Go events. Regressions live in
-tests/test_report_freshness.py, test_provenance.py, test_request_lineage.py and
+tests/test_shared_observation.py, tests/test_report_freshness.py, test_provenance.py, test_request_lineage.py and
 test_validation_census.py.
 
 ## Request Identity and Evidence Diagnostics
