@@ -9,6 +9,7 @@ DOES_NOT_CERTIFY = (
 MISMATCH_DETAIL = 'Commit content differs from the verified receipt; git filters or line-ending conversion can also cause this.'
 # Paths per git command, so many declared writes cannot exceed the argument limit.
 LISTED_PATHS = 500
+BATCH_BYTES = 16 * 1024 * 1024
 UNPROVABLE = {'directory': 'unverified_directory', 'metadata': 'unverified_metadata_only'}
 
 
@@ -93,17 +94,35 @@ def tree_entry(entries, full_path):
     return None
 
 
-def blob_result(workspace, entry, receipt):
+def blob_digests(workspace, entries, prefix, writes, receipts):
+    """SHA-256 of each committed blob that a receipt can prove, read once per object in bounded batches."""
     import hashlib
+    from .git_read import blobs
+    from .settings import MAX_OBSERVED_BYTES
+    wanted = {}
+    for name in writes:
+        entry = tree_entry(entries, commit_path(prefix, name))
+        if entry and entry[0] in ('100644', '100755') and entry[2] <= MAX_OBSERVED_BYTES and 'sha256' in (receipts.get(name) or {}):
+            wanted[entry[1]] = entry[2]
+    digests, batch, size = {}, [], 0
+    for index, (identity, length) in enumerate(wanted.items(), 1):
+        batch.append(identity)
+        size += length
+        if size >= BATCH_BYTES or index == len(wanted):
+            digests.update((name, hashlib.sha256(content).hexdigest()) for name, content in blobs(workspace, batch))
+            batch, size = [], 0
+    return digests
+
+
+def blob_result(workspace, entry, receipt, digests):
     from .git_read import ignores_file_mode
     from .settings import MAX_OBSERVED_BYTES
     mode, identity, size = entry
     if size > MAX_OBSERVED_BYTES:
         return 'unverified_oversized'
-    content = run_git(workspace, 'cat-file', 'blob', identity).stdout
     executable = mode == '100755'
     same_mode = executable == bool(receipt['mode'] & 0o100) or ignores_file_mode(workspace)
-    same = hashlib.sha256(content).hexdigest() == receipt['sha256'] and same_mode
+    same = digests[identity] == receipt['sha256'] and same_mode
     return 'content_match' if same else 'content_mismatch'
 
 
@@ -118,7 +137,7 @@ def commit_path(prefix, name):
     return posixpath.normpath(prefix + name)
 
 
-def artifact_result(workspace, prefix, entries, name, receipt, uncommitted):
+def artifact_result(workspace, prefix, entries, name, receipt, uncommitted, digests):
     """Exactly one result per declared path; only what the receipt can prove may pass."""
     entry = tree_entry(entries, commit_path(prefix, name))
     if entry and entry[0] == '120000':
@@ -137,7 +156,7 @@ def artifact_result(workspace, prefix, entries, name, receipt, uncommitted):
         return absent_result(workspace, name)
     if entry[0] not in ('100644', '100755'):
         return 'content_mismatch'
-    return blob_result(workspace, entry, receipt)
+    return blob_result(workspace, entry, receipt, digests)
 
 
 def files_all_declared(workspace, prefix, commit, name, writes, changed):
@@ -336,8 +355,9 @@ def gate_report(contract, state, commit_value, root, remote_sha=None):
     artifacts = []
     writes = declared_writes(contract)
     entries = commit_entries(workspace, commit, [commit_path(prefix, name) for name in writes])
+    digests = blob_digests(workspace, entries, prefix, writes, receipts)
     for name in writes:
-        result = artifact_result(workspace, prefix, entries, name, receipts.get(name), uncommitted)
+        result = artifact_result(workspace, prefix, entries, name, receipts.get(name), uncommitted, digests)
         item = {'path': name, 'result': result}
         if result == 'unverified_directory':
             if files_all_declared(workspace, prefix, commit, name, writes, changed):

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from strict_fixture import StrictFixture
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from mission_control import coverage, panel, validation_identity, workspace_identity  # noqa: E402
+from mission_control import coverage, loader, panel, validation_identity, workspace_identity  # noqa: E402
 
 
 class SharedObservation(StrictFixture):
@@ -158,3 +158,41 @@ class SharedObservation(StrictFixture):
         self.assertTrue(coverage.verification_is_current(step, state))
         self.write('input', 'changed!')
         self.assertFalse(coverage.verification_is_current(step, state))
+
+
+class ReadTogether(StrictFixture):
+    """On a slow drive files are read in parallel; the binding and every refusal stay the same."""
+
+    def setUp(self):
+        super().setUp()
+        self.init_repo()
+        for index in range(20):
+            self.write('d%d/f%d' % (index % 3, index), str(index))
+        self.step = {'effects': {'writes': ['d0/f0', 'missing'], 'reads': []}, 'verify': []}
+
+    def measure(self, slow, MAX_FILE=workspace_identity.MAX_FILE, MAX_BYTES=workspace_identity.MAX_BYTES):
+        observed = workspace_identity.Observation(self.root, None)
+        with patch.object(loader, 'on_slow_filesystem', return_value=slow), \
+                patch.multiple(workspace_identity, MAX_FILE=MAX_FILE, MAX_BYTES=MAX_BYTES):
+            return workspace_identity.measure(observed, self.step)
+
+    def test_the_binding_is_the_same(self):
+        with patch.object(loader, 'read_all', wraps=loader.read_all) as together:
+            self.assertEqual(self.measure(True), self.measure(False))
+        self.assertEqual(together.call_count, 1)
+
+    def test_refusals_are_the_same(self):
+        (self.root / 'd1/link').symlink_to('f1')
+        (self.root / 'd2/big').write_text('x' * 200)
+        for limits in ({}, {'MAX_FILE': 100}, {'MAX_BYTES': 20}):
+            refusals = []
+            for slow in (True, False):
+                with self.assertRaises(ValueError) as caught:
+                    self.measure(slow, **limits)
+                refusals.append(str(caught.exception))
+            self.assertEqual(refusals[0], refusals[1])
+
+    def test_a_later_reading_sees_a_change(self):
+        before = self.measure(True)
+        self.write('d1/f1', 'changed')
+        self.assertNotEqual(before, self.measure(True))

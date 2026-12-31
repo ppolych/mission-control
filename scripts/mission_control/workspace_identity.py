@@ -13,15 +13,14 @@ MAX_BYTES = 128 * 1024 * 1024
 
 
 def git_context(workspace):
-    from .git_read import run_git, text
+    from .git_read import head_with
     root = Path(workspace)
     if not any(os.path.lexists(parent / '.git') for parent in (root, *root.parents)):
         return None, None
-    fmt = text(run_git(root, 'rev-parse', '--show-object-format'))
+    fmt, head = head_with(root, '--show-object-format')
     if fmt not in ('sha1', 'sha256'):
         raise ValueError('unsupported Git object format')
-    head = text(run_git(root, 'rev-parse', '--verify', '-q', 'HEAD', ok=(0, 1)))
-    return fmt, head or None
+    return fmt, head
 
 
 def excluded(name, mission):
@@ -149,6 +148,28 @@ class Observation:
             raise ValueError('validation requires bounded regular files: ' + name)
         return self._files[name]
 
+    def read_together(self, names, fmt):
+        """On a slow file system read the files not seen yet in parallel, each exactly as file() reads it.
+
+        A file that cannot be read, or that comes after the byte limit, is left to file(), which names the problem."""
+        from .loader import WORKERS, on_slow_filesystem, read_all
+        missing = [name for name in names if name not in self._files]
+        if len(missing) < 2 or not on_slow_filesystem(self.workspace):
+            return
+        sizes = []
+
+        def read(name):
+            if sum(sizes) > MAX_BYTES:
+                return None
+            try:
+                found = file_identity(self.workspace, name, fmt, MAX_FILE)
+            except (OSError, ValueError):
+                return None
+            sizes.append(found[2])
+            return found
+        found = zip(missing, read_all(missing, read, min(WORKERS, len(missing))))
+        self._files.update((name, value) for name, value in found if value is not None)
+
     def mode(self, name, seen):
         """The mode git would commit: its index decides when core.fileMode is false."""
         from .git_read import ignores_file_mode, null_separated, run_git
@@ -175,6 +196,7 @@ def measure(observed, step):
         relative_path(name)
     tree, content = {}, {}
     remaining = MAX_BYTES
+    observed.read_together(sorted(name for name in paths | declared if not excluded(name, mission)), fmt)
     for name in sorted(paths | declared):
         if excluded(name, mission):
             raise ValueError('validation input inside the mission directory')

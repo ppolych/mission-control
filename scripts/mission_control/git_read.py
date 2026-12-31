@@ -8,19 +8,19 @@ class GitError(ValueError):
     """Git could not answer; callers must not treat this as a clean result."""
 
 
-def run_git(workspace, *args, ok=(0,), literal=True):
+def run_git(workspace, *args, ok=(0,), literal=True, given=None):
     # core.fsmonitor can name a command to run from repository configuration.
     command = ['git', '-C', str(workspace), *(['--literal-pathspecs'] if literal else []), '-c', 'core.fsmonitor=false',
                # A relative diff would name paths from the workspace and leave out the rest of the repository.
                '-c', 'diff.relative=false',
                '-c', 'status.submoduleSummary=false', *args]
-    result = _run(command, filter_overrides(workspace))
+    result = _run(command, filter_overrides(workspace), given)
     if result.returncode not in ok:
         raise GitError('git ' + args[0] + ' failed: ' + os.fsdecode(result.stderr).strip()[:200])
     return result
 
 
-def _run(command, overrides=()):
+def _run(command, overrides=(), given=None):
     import subprocess
     # A hook sets GIT_DIR and similar variables that would redirect these reads.
     environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
@@ -34,7 +34,8 @@ def _run(command, overrides=()):
     if overrides:
         environment['GIT_CONFIG_COUNT'] = str(len(overrides))
     try:
-        return subprocess.run(command, capture_output=True, env=environment, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT_SECONDS)
+        source = {'stdin': subprocess.DEVNULL} if given is None else {'input': given}
+        return subprocess.run(command, capture_output=True, env=environment, timeout=GIT_TIMEOUT_SECONDS, **source)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise GitError('git could not run: ' + type(error).__name__) from error
 
@@ -85,3 +86,27 @@ def null_separated(result):
 def repository_prefix(workspace):
     """Path of the workspace inside its repository, ending in / unless it is the top."""
     return os.fsdecode(run_git(workspace, 'rev-parse', '--show-prefix').stdout).removesuffix('\n')
+
+
+def blobs(workspace, identities):
+    """Yield (object ID, raw content) for blobs of one repository, read by one git process."""
+    data = run_git(workspace, 'cat-file', '--batch', given=''.join(name + '\n' for name in identities).encode()).stdout
+    position = 0
+    for name in identities:
+        end = data.find(b'\n', position)
+        header = data[position:max(end, position)].split()
+        if len(header) != 3 or header[0] != name.encode() or header[1] != b'blob':
+            raise GitError('git cat-file did not return the blob ' + name)
+        position = end + 1 + int(header[2])
+        if data[position:position + 1] != b'\n':
+            raise GitError('git cat-file returned an incomplete blob ' + name)
+        yield name, data[end + 1:position]
+        position += 1
+
+
+def head_with(workspace, option):
+    """One rev-parse answer and the HEAD commit, or None before the first commit, from one process."""
+    result = run_git(workspace, 'rev-parse', option, '-q', '--verify', 'HEAD', ok=(0, 1))
+    lines = os.fsdecode(result.stdout).removesuffix('\n').split('\n')
+    head = lines.pop() if result.returncode == 0 else None
+    return '\n'.join(lines), head

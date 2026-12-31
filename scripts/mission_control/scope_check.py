@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 
-from .git_read import GitError, null_separated, repository_prefix, run_git, text
+from .git_read import GitError, head_with, null_separated, run_git, text
 from .settings import MAX_SCOPE_PATHS
 
 STATUSES = ('open', 'stated_mine', 'stated_not_mine')
@@ -49,8 +49,7 @@ def excluded(name, mission):
 def snapshot(workspace, root):
     """Dirty paths and HEAD now; any failure is reported as unavailable, never as clean."""
     try:
-        prefix = repository_prefix(workspace)
-        head = text(run_git(workspace, 'rev-parse', '--verify', '-q', 'HEAD', ok=(0, 1))) or None
+        prefix, head = head_with(workspace, '--show-prefix')
         items = null_separated(run_git(workspace, 'status', '--porcelain=v1', '-z', '--untracked-files=all',
                                        '--no-renames', '--ignore-submodules=dirty', '--', '.'))
     except GitError as error:

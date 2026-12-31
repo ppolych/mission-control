@@ -4,108 +4,70 @@ Test results for each release are in [the validation record](references/operatio
 
 ## Unreleased
 
-- `gate` certifies a declared directory, such as one that replaced a file, when
-  every file in it is also a declared write. Each file keeps its own result.
-- Count the tests a unittest run passed when skipped subtests outnumber them,
-  and explain the refusal when every test skipped something.
-- Look up a draft's `watch` paths in the mission workspace, not in the current
-  directory.
-- Read test output line by line at newlines only, so a printed U+0085 no longer
-  breaks a Go census.
+- `gate` certifies a declared directory, such as one that replaced a file, when every file in it is also a declared write. Each file keeps its own result.
+- Count the tests a unittest run passed when skipped subtests outnumber them, and explain the refusal when every test skipped something.
+- Look up a draft's `watch` paths in the mission workspace, not in the current directory.
+- Read test output line by line at newlines only, so a printed U+0085 no longer breaks a Go census.
+- Read the files of an exact validation in parallel when the workspace is on a slow drive. Each file is still read again at every boundary.
+- Start fewer git processes in `start`, `verify` and `gate`, which now reads all committed files through one process.
+- Print reports as JSON with one line per top-level field, without the nested indentation. The fields are unchanged.
 
 ## 0.4.2.28
 
-- Read all controller modules together when the skill is installed on a slow
-  drive, such as a Windows drive under WSL, and stop searching the skill
-  directory for standard-library modules. Other installations load as before.
-- Measure a copy of the skill on another drive with `evals/benchmark.py
-  --install-root`.
-- Name the criteria a finished step made ready for review in the next hint,
-  before the next `start`, with the step filled in the evidence reference.
-  Reviews and the following command can share one shell call.
-- Add `coverage --compact`: counts for every criterion, detail only for open
-  ones, and every stale step. Hints now point to it.
-- Split the mission guide: `mission-guide.md` covers drafting and the new
-  `running-missions.md` is read after `init`.
-- Restore a mission with `handoff --compact` alone, without printing the whole
-  checkpoint through `status` first.
-- Record strict evidence when checks alone complete a step that was interrupted
-  before its first pass. It could reach `certified` with no red/green label and
-  no scope check.
-- Keep undeclared changes of an attempt that ended in `block` or `resume`, also
-  across a revision. The next attempt's snapshot used to hide them.
-- Keep a panel finding whose title, key or references are redacted or malformed
-  instead of refusing the whole review.
-- Let a `retry: safe` step interrupted before it ever passed start again within
-  its budget.
-- Schema 2: record a failed check whatever `effects` holds, and stop advising
-  the schema-3 `recovery` command.
-- Judge the whole repository when git is set to `diff.relative=true`. `gate`
-  could certify a commit that also changed files outside the workspace.
-- Leave `__pycache__` out of declared directories, so running the tests no
-  longer counts as an implementation. After an upgrade, a step that declares a
-  directory needs its checks run once more.
-- Notice a retargeted link and a changed file with a backslash in its name in
-  the scope check, and support a repository's first commit during a step.
-- Read `Tests:` lines only, so a Jest run with nothing but `todo` tests no
-  longer counts; accept cargo `should_panic` and doc tests and unusual names of
-  other tests in a census; search the end of a long `red` output too.
+- Read all controller modules together when the skill is installed on a slow drive, such as a Windows drive under WSL, and stop searching the skill directory for standard-library modules. Other installations load as before.
+- Measure a copy of the skill on another drive with `evals/benchmark.py --install-root`.
+- Name the criteria a finished step made ready for review in the next hint, before the next `start`, with the step filled in the evidence reference. Reviews and the following command can share one shell call.
+- Add `coverage --compact`: counts for every criterion, detail only for open ones, and every stale step. Hints now point to it.
+- Split the mission guide: `mission-guide.md` covers drafting and the new `running-missions.md` is read after `init`.
+- Restore a mission with `handoff --compact` alone, without printing the whole checkpoint through `status` first.
+- Record strict evidence when checks alone complete a step that was interrupted before its first pass. It could reach `certified` with no red/green label and no scope check.
+- Keep undeclared changes of an attempt that ended in `block` or `resume`, also across a revision. The next attempt's snapshot used to hide them.
+- Keep a panel finding whose title, key or references are redacted or malformed instead of refusing the whole review.
+- Let a `retry: safe` step interrupted before it ever passed start again within its budget.
+- Schema 2: record a failed check whatever `effects` holds, and stop advising the schema-3 `recovery` command.
+- Judge the whole repository when git is set to `diff.relative=true`. `gate` could certify a commit that also changed files outside the workspace.
+- Leave `__pycache__` out of declared directories, so running the tests no longer counts as an implementation. After an upgrade, a step that declares a directory needs its checks run once more.
+- Notice a retargeted link and a changed file with a backslash in its name in the scope check, and support a repository's first commit during a step.
+- Read `Tests:` lines only, so a Jest run with nothing but `todo` tests no longer counts; accept cargo `should_panic` and doc tests and unusual names of other tests in a census; search the end of a long `red` output too.
 - Certify with `core.fileMode=false`, and verify a directory that became a file.
-- Name a changed controller, a missing workspace, a source reference and the
-  selected mission's replies directory in the next hint.
-- Refuse `--context` outside `start` and `--rationale` with `stop`, which were
-  dropped without a word.
-- Keep a fresh `unmet` verdict on unfinished work from showing as stale, list
-  ignored declared files in `brief`, continue an `impact` scan past an unreadable
-  file, and return no `lessons-search` offset that would be refused.
-- Count a mutant as caught by the whole suite only if the failing test file also
-  fails alone; a failure left by an earlier test proves nothing.
-- Offer reviews only for steps whose evidence is still current, and keep the goal
-  and constraints in `handoff --compact`.
+- Name a changed controller, a missing workspace, a source reference and the selected mission's replies directory in the next hint.
+- Refuse `--context` outside `start` and `--rationale` with `stop`, which were dropped without a word.
+- Keep a fresh `unmet` verdict on unfinished work from showing as stale, list ignored declared files in `brief`, continue an `impact` scan past an unreadable file, and return no `lessons-search` offset that would be refused.
+- Count a mutant as caught by the whole suite only if the failing test file also fails alone; a failure left by an earlier test proves nothing.
+- Offer reviews only for steps whose evidence is still current, and keep the goal and constraints in `handoff --compact`.
 
 ## 0.4.2.27
 
 - Run test files in parallel in `check_all.sh`, and fail if a test did not run.
 - Read large checkpoints without copying the earlier parts again.
 - Look up all declared paths of a commit in one bounded git listing in `gate`.
-- Read the workspace, tools and commit once per coverage report and judge every
-  exact receipt against that reading. Checks still read everything again.
+- Read the workspace, tools and commit once per coverage report and judge every exact receipt against that reading. Checks still read everything again.
 - Share one reading in the stale-step list and in each panel digest too.
 - Search `PATH` once per tool name in each reading.
-- Recommend exact validation on the last step only, and `handoff --compact` for
-  restoring a mission.
-- Leave finished steps out of the compact handoff and add the panel evidence
-  digest and open findings, so a finding can be decided without `status`.
-- Run the test file that last caught a mutant first in the mutation check. The
-  whole suite still decides when that file does not catch it.
+- Recommend exact validation on the last step only, and `handoff --compact` for restoring a mission.
+- Leave finished steps out of the compact handoff and add the panel evidence digest and open findings, so a finding can be decided without `status`.
+- Run the test file that last caught a mutant first in the mutation check. The whole suite still decides when that file does not catch it.
 
 ## 0.4.2.26
 
-- Check each required step receipt once per coverage report and derive handoff
-  advice and completion counts from the same observation.
-- Fingerprint executable aliases once per toolchain observation while preserving
-  the search order and fresh checks at every verification boundary.
-- Reject missing cited files and changed outputs at review. Require inspection
-  when continuation advice cannot read evidence.
+- Check each required step receipt once per coverage report and derive handoff advice and completion counts from the same observation.
+- Fingerprint executable aliases once per toolchain observation while preserving the search order and fresh checks at every verification boundary.
+- Reject missing cited files and changed outputs at review. Require inspection when continuation advice cannot read evidence.
 - Validate pending request types, workspace and watch declarations.
 - Preserve distinct host observations and reject ambiguous or failed Go events.
 
 ## 0.4.2.25
 
-- Bind controlled decisions to individual requests and keep checks-only approvals
-  from authorizing a fresh work attempt.
-- Verify parent snapshots at revision initialization and preserve strict history
-  across intermediate revisions.
+- Bind controlled decisions to individual requests and keep checks-only approvals from authorizing a fresh work attempt.
+- Verify parent snapshots at revision initialization and preserve strict history across intermediate revisions.
 - Report uncertain durability after publication and distinguish staging failures.
-- Explain validation drift, unavailable observations and stale assessments.
-  Fingerprint executable candidates along the search path.
+- Explain validation drift, unavailable observations and stale assessments. Fingerprint executable candidates along the search path.
 - Record optional combined output digests, byte counts and tail truncation.
 - Use the transition hint for continuous work and compact handoff after interruption.
 
 ## 0.4.2.24
 
-- Add opt-in validation receipts for workspace content, checks, controller,
-  tools and environment. Compare the verified tree at the Git gate.
+- Add opt-in validation receipts for workspace content, checks, controller, tools and environment. Compare the verified tree at the Git gate.
 - Reconcile expected tests with named outcomes and explicit skips.
 - Track review findings through evidence-linked dispositions and history.
 - Run fast prerequisites first and reuse eligible, current fast results.
@@ -113,18 +75,14 @@ Test results for each release are in [the validation record](references/operatio
 
 ## 0.4.2.23
 
-- Require reconciliation after a failed checks-only run under `retry: inspect`.
-  Safe retries stay checks-only and preserve the attempt count.
-- Refresh test counts and red/green evidence on revalidation. Changed tests
-  can invalidate an earlier red or base proof.
+- Require reconciliation after a failed checks-only run under `retry: inspect`. Safe retries stay checks-only and preserve the attempt count.
+- Refresh test counts and red/green evidence on revalidation. Changed tests can invalidate an earlier red or base proof.
 - Require individual Go test results for counted verification and base proofs.
-- Archive a passing goal review when a later panel record blocks approval.
-  The commit gate checks the current enforced panel, including older checkpoints.
+- Archive a passing goal review when a later panel record blocks approval. The commit gate checks the current enforced panel, including older checkpoints.
 
 ## 0.4.2.22
 
-- Flag cited acceptance evidence that changes after finish, even when the
-  mapped steps' verification receipts remain current.
+- Flag cited acceptance evidence that changes after finish, even when the mapped steps' verification receipts remain current.
 - Treat unknown finding priority or confidence as blocking in an enforced panel.
 - Keep advisory validation compatible with schema-2 drafts.
 - Reject impossible partial acceptance counts and out-of-range trial counters.
@@ -132,14 +90,9 @@ Test results for each release are in [the validation record](references/operatio
 
 ## 0.4.2.21
 
-- Use current acceptance coverage in handoff and evidence audit. Show recorded
-  regression, base-proof and test outcomes alongside open scope and panel status.
-- Separate product trial inputs from operator materials. Prepare paired workspaces,
-  require distinct sessions and retained evidence, and summarize independently
-  graded outcomes with missing measurements preserved. Keep legacy behavior
-  review imports readable.
-- Base draft advisories on declared evidence kinds and flag source-file writes
-  covered by documentation or configuration exemptions for review.
+- Use current acceptance coverage in handoff and evidence audit. Show recorded regression, base-proof and test outcomes alongside open scope and panel status.
+- Separate product trial inputs from operator materials. Prepare paired workspaces, require distinct sessions and retained evidence, and summarize independently graded outcomes with missing measurements preserved. Keep legacy behavior review imports readable.
+- Base draft advisories on declared evidence kinds and flag source-file writes covered by documentation or configuration exemptions for review.
 - Synchronize version references and document the release verification procedure.
 
 ## 0.4.2.20
@@ -147,43 +100,17 @@ Test results for each release are in [the validation record](references/operatio
 Reduce the instruction and context an agent must load to run a mission. No
 controller behavior, exit code, or checkpoint format changes.
 
-- `SKILL.md` is reorganized around three documented paths (small fix, standard,
-  strict) in a new Paths table, each linking to its detail. The controlled-mode
-  approval procedure and other long paragraphs are condensed, with operational
-  detail deferred to `references/agentic-workflow.md`. `SKILL.md` stays under the
-  13,000-byte limit with no net growth.
-- `references/continuation-and-observability.md` gains an advisory
-  "Reduced context loading" section: prefer `handoff --compact` for routine
-  re-orientation, pull detailed `status`/`diagnose` only for exceptions, and open
-  only the reference(s) the active operation needs. It is advisory and changes no
-  exit code, approval, denial, recovery, or budget behavior.
+- `SKILL.md` is reorganized around three documented paths (small fix, standard, strict) in a new Paths table, each linking to its detail. The controlled-mode approval procedure and other long paragraphs are condensed, with operational detail deferred to `references/agentic-workflow.md`. `SKILL.md` stays under the 13,000-byte limit with no net growth.
+- `references/continuation-and-observability.md` gains an advisory "Reduced context loading" section: prefer `handoff --compact` for routine re-orientation, pull detailed `status`/`diagnose` only for exceptions, and open only the reference(s) the active operation needs. It is advisory and changes no exit code, approval, denial, recovery, or budget behavior.
 
 ## 0.4.2.19
 
 Fix the mission base a fresh mission inherits, and make contract drafting and
 independent review more useful.
 
-- A fresh contract in a reused mission root now captures the current HEAD as
-  its `mission_base` instead of inheriting a stale parent base from
-  `lineage/parent-progress.json`. Only a genuine revision (a contract with a
-  `revision` field) inherits the parent base. This is why `gate` had been
-  rejecting release commits that contained work from an earlier release: it
-  was diffing against the wrong base.
-- `validate --advisory` (opt-in; default `validate` and its exit codes are
-  unchanged) reports deterministic structural warnings: `existence_only`
-  (a behavior/integration criterion mapped only to existence checks),
-  `manual_only`, `shared_output`, `duplicate_check`, and
-  `missing_behavior_expectation`. Each names the affected identifiers, the
-  observed condition, and a suggested improvement; legitimate shared checks
-  stay valid.
-- The skeptic and reviewer briefs now cover complementary perspectives: the
-  skeptic is the requirement skeptic (missing requirements, unsupported
-  claims, incomplete integration) and the reviewer integrates the user
-  perspective (usable and observable the way the request asked) into the
-  engineering rubric, without an additional subagent. Actionable findings now
-  carry `requirement`, `expected`, `observed`, `impact` and `verification`.
-  Reply parsing, content binding, and the `observe`/`enforce` panel modes are
-  unchanged.
+- A fresh contract in a reused mission root now captures the current HEAD as its `mission_base` instead of inheriting a stale parent base from `lineage/parent-progress.json`. Only a genuine revision (a contract with a `revision` field) inherits the parent base. This is why `gate` had been rejecting release commits that contained work from an earlier release: it was diffing against the wrong base.
+- `validate --advisory` (opt-in; default `validate` and its exit codes are unchanged) reports deterministic structural warnings: `existence_only` (a behavior/integration criterion mapped only to existence checks), `manual_only`, `shared_output`, `duplicate_check`, and `missing_behavior_expectation`. Each names the affected identifiers, the observed condition, and a suggested improvement; legitimate shared checks stay valid.
+- The skeptic and reviewer briefs now cover complementary perspectives: the skeptic is the requirement skeptic (missing requirements, unsupported claims, incomplete integration) and the reviewer integrates the user perspective (usable and observable the way the request asked) into the engineering rubric, without an additional subagent. Actionable findings now carry `requirement`, `expected`, `observed`, `impact` and `verification`. Reply parsing, content binding, and the `observe`/`enforce` panel modes are unchanged.
 
 ## 0.4.2.18
 

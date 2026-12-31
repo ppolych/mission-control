@@ -1,4 +1,5 @@
 """The gate reads commit entries in one bounded listing, with the same answer for every kind of entry."""
+import hashlib
 from pathlib import Path
 import sys
 from unittest.mock import patch
@@ -68,7 +69,38 @@ class CommitEntries(StrictFixture):
         commit = self.commit()
         entries = gate.commit_entries(self.root, commit, ['big'])
         receipt = {'status': 'present', 'sha256': '0' * 64, 'mode': 0o644}
-        with patch.object(settings, 'MAX_OBSERVED_BYTES', 63), patch.object(gate, 'run_git') as run:
-            result = gate.artifact_result(self.root, '', entries, 'big', receipt, set())
+        with patch.object(settings, 'MAX_OBSERVED_BYTES', 63), patch.object(git_read, 'run_git') as run:
+            digests = gate.blob_digests(self.root, entries, '', ['big'], {'big': receipt})
+            result = gate.artifact_result(self.root, '', entries, 'big', receipt, set(), digests)
         self.assertEqual(result, 'unverified_oversized')
         run.assert_not_called()
+
+    def test_contents_are_read_once_per_object_in_bounded_batches(self):
+        contents = {'empty': b'', 'same': b'x\n', 'again': b'x\n', 'lines': b'\n\nblob 3\n', 'binary': bytes(range(256)) * 9}
+        for name, content in contents.items():
+            (self.root / name).write_bytes(content)
+        commit = self.commit()
+        entries = gate.commit_entries(self.root, commit, list(contents))
+        receipts = {name: {'sha256': ''} for name in contents}
+        for limit, calls in ((gate.BATCH_BYTES, 1), (1, 3)):
+            with patch.object(gate, 'BATCH_BYTES', limit), patch.object(git_read, '_run', wraps=git_read._run) as run:
+                digests = gate.blob_digests(self.root, entries, '', list(contents), receipts)
+            self.assertEqual(sum('cat-file' in call.args[0] for call in run.call_args_list), calls)
+            self.assertEqual({name: digests[entries[name][1]] for name in contents},
+                             {name: hashlib.sha256(content).hexdigest() for name, content in contents.items()})
+
+    def test_an_object_that_is_not_a_blob_is_never_taken_as_content(self):
+        self.write('d/file')
+        commit = self.commit()
+        for name in (self.git('rev-parse', commit + ':d'), '0' * 40):
+            with self.assertRaises(git_read.GitError):
+                list(git_read.blobs(self.root, [name]))
+
+    def test_head_and_prefix_come_from_one_answer(self):
+        place = self.root / 'odd\nname'
+        place.mkdir()
+        commit = self.commit() if self.write('any') else None
+        self.assertEqual(git_read.head_with(place, '--show-prefix'), ('odd\nname/', commit))
+        self.git('checkout', '-q', '--orphan', 'new')
+        self.assertEqual(git_read.head_with(self.root, '--show-prefix'), ('', None))
+        self.assertEqual(git_read.head_with(self.root, '--show-object-format'), ('sha1', None))

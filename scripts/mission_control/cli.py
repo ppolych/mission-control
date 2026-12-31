@@ -13,12 +13,13 @@ def run_report(contract, state, args, root):
     """Print one report that never mutates mission state."""
     from .approvals import validate_approval_workspace
     from .next_action import next_action
+    from .publication import report_text
     from .reports import goal_review_status
     command = args.command
     if command == 'gate':
         from .gate import gate_report
         code, report = gate_report(contract, state, args.commit, root, args.remote_sha)
-        print(json.dumps(report, indent=2))
+        print(report_text(report))
         return code
     if command == 'brief':
         from .brief import brief
@@ -74,7 +75,7 @@ def run_report(contract, state, args, root):
         validate(proposed)
         validate_known_fields(proposed, state.get('workspace'))
         report = revision_diff(contract, proposed)
-    print(json.dumps(report, indent=2))
+    print(report_text(report))
     return 0
 
 
@@ -249,6 +250,7 @@ def main(argv):
         return code
     if args.command == 'gate' and not (root / 'state/progress.json').exists():
         from .gate import no_mission_report
-        print(json.dumps(no_mission_report(), indent=2))
+        from .publication import report_text
+        print(report_text(no_mission_report()))
         return 1
     return run_mission_command(args, root)

@@ -9,6 +9,13 @@ def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
 
 
+def report_text(report):
+    """JSON with one line per top-level field: a report is read by an agent, and deep indentation is a third of its size."""
+    if not isinstance(report, dict) or not report:
+        return json.dumps(report)
+    return '{\n' + ',\n'.join(json.dumps(key) + ': ' + json.dumps(value) for key, value in report.items()) + '\n}'
+
+
 def unique_fields(pairs):
     result = dict(pairs)
     if len(result) != len(pairs):
