@@ -199,16 +199,31 @@ def command(root, *argv):
     return shlex.join([*argv, *(['--mission', str(root)] if str(root) != '.mission' else [])])
 
 
-def asked_before(root, contract, path):
-    """What to do when a review was asked for an earlier version of the draft; empty for a first one."""
+def drafts_named(root, directory, pattern, limit):
+    """(draft, text, path) of each file below the mission directory that names a draft in its last DRAFT line, oldest first."""
     from .brief import read_new_file
-    from .brief_file import DIRECTORY, MAX_BRIEF_BYTES, MAX_BRIEFS
-    names, given, root = set(), root, root.resolve()
-    for brief in sorted((root / DIRECTORY).glob('contract-*.txt'))[:MAX_BRIEFS]:
-        data = read_new_file(root, DIRECTORY + '/' + brief.name, MAX_BRIEF_BYTES)
-        names.update(DRAFT_LINE.findall((data or b'').decode('utf-8', 'replace'))[-1:])
-    current = draft_name(contract)
-    if current in names or not any(name[:6] == current[:6] for name in names):
+    from .brief_file import MAX_BRIEFS
+    found = []
+    for path in sorted((root / directory).glob(pattern))[:MAX_BRIEFS]:
+        text = (read_new_file(root, directory + '/' + path.name, limit) or b'').decode('utf-8', 'replace')
+        found += [(path.lstat().st_mtime_ns, name, text, path) for name in DRAFT_LINE.findall(text)[-1:]]
+    return [row[1:] for row in sorted(found, key=lambda row: (row[0], str(row[3])))]
+
+
+def may_ask_again(root, draft):
+    """A saved reply about this draft that passed it, or that cannot be read, leaves a later draft without a review."""
+    from .panel import MAX_REPLY_BYTES
+    replies = [text for name, text, _ in drafts_named(root, 'replies', '*', MAX_REPLY_BYTES) if name == draft]
+    verdicts = [VERDICT_LINE.match([line for line in text.splitlines() if line.strip('`~ \t')][-1]) for text in replies]
+    return bool(replies) and not any(verdict and verdict.group(2) for verdict in verdicts)
+
+
+def asked_before(root, contract, path):
+    """What to do when a review was asked for an earlier version of the draft; empty when a new one may be asked for."""
+    from .brief_file import DIRECTORY, MAX_BRIEF_BYTES
+    given, root, current = root, root.resolve(), draft_name(contract)
+    asked = [row for row in drafts_named(root, DIRECTORY, 'contract-*.txt', MAX_BRIEF_BYTES) if row[0][:6] == current[:6]]
+    if not asked or current in [name for name, _, _ in asked] or may_ask_again(root, asked[-1][0]):
         return ''
     if (root / 'state/progress.json').exists():
         # This mission is frozen, so the draft becomes a revision with its own directory.
@@ -219,7 +234,15 @@ def asked_before(root, contract, path):
         first = command(given, 'init', '--contract', str(path), '--contract-review', 'REPLY_FILE')
         note = 'init with --contract-review and that same reply'
     return ('next (advisory): ' + first + ' -- The draft changed after a review was asked for. If that reply says DIFFERS, '
-            + note + '; do not ask again. Only a change after FAITHFUL needs a new brief.\n')
+            + note + '; do not ask again. Only a change after FAITHFUL needs a new brief: save that reply under replies/ in the '
+            'mission directory first. If no reply came, let a subagent follow ' + str(asked[-1][2]) + '\n')
+
+
+def refuse_second_review(root, contract, path):
+    """Before init, one reader judges the draft once: agents that only read this as advice asked up to five times."""
+    note = '' if (root / 'state/progress.json').exists() else asked_before(root, contract, path)
+    if note:
+        raise ValueError('this request already has its contract review, so no new brief is printed\n' + note.rstrip('\n'))
 
 
 def print_draft_notes(contract, path, root):

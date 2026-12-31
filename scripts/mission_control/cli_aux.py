@@ -104,13 +104,14 @@ def run_contract_brief(args, root):
     """The draft is reviewed before init, so this brief needs no checkpoint."""
     from .contract import read_draft
     from .draft_problems import require_valid
-    from .request_text import review_brief
+    from .request_text import refuse_second_review, review_brief
     contract = read_draft(args.contract or root / 'contract.json')
     require_valid(contract, Path(args.workspace or Path.cwd()))
     from .discipline import require_decided
     # init would refuse the draft after the review, and the review would be spent.
     require_decided(contract)
     text = review_brief(contract, Path(args.workspace or Path.cwd()).resolve())
+    refuse_second_review(root, contract, args.contract or root / 'contract.json')
     if args.save:
         import sys
         from .brief_file import save
@@ -180,11 +181,13 @@ def run_helper(args, root):
         return run_contract_brief(args, root)
     if command == 'validate':
         from .contract import read_draft
-        from .draft_problems import require_valid
+        import sys
+        from .draft_problems import require_valid, source_note
         from .validation import advisory_diagnostics
         contract = read_draft(args.contract or root / 'contract.json')
         require_valid(contract, Path.cwd())
         print_undecided(contract)
+        print(source_note(contract), end='', file=sys.stderr)
         from .request_text import print_draft_notes
         print_draft_notes(contract, args.contract or root / 'contract.json', root)
         if getattr(args, 'advisory', False):

@@ -71,7 +71,9 @@ class RequestText(PanelFixture):
         self.assertNotIn('next (advisory)', self.ok(*brief, self.save()).stderr)
         self.assertIn('brief --role contract', self.validate().stderr)
         self.draft['mission'] += ' as asked'
-        for note in (self.validate().stderr, self.ok(*brief, self.save()).stderr):
+        refusal = self.call(*brief, self.save())
+        self.assertEqual(refusal.returncode, 2)
+        for note in (self.validate().stderr, refusal.stderr):
             self.assertIn('init with --contract-review and that same reply', note)
             self.assertNotIn('brief --role contract', note)
 

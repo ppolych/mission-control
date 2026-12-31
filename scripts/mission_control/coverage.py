@@ -1,5 +1,10 @@
 
 
+# A project file as the source of a fact has no address, and the frozen contract still asks for one.
+NO_SOURCE = ('. When the fact comes from a file of this project, cite no unrelated page: revise the contract without this kind, or '
+             'record the criterion as unverified and report it')
+
+
 def coverage_basis(contract, state, criterion, evidence_refs, declared_steps=None):
     from .observations import artifact_observations, observations
     if declared_steps is None:
@@ -166,12 +171,12 @@ def record_criterion_review(contract, state, args):
                              + example + ' for the first check of a mapped step (references/evidence-recovery.md)')
     if 'source' in kinds and not any(ref.startswith('source:') for ref in refs):
         raise ValueError('source evidence needs --evidence-ref source:URL naming the official page, specification or '
-                         'upstream file the fact comes from')
+                         'upstream file the fact comes from' + NO_SOURCE)
     for ref in refs:
         if ref.startswith('source:'):
             import re
             if not re.fullmatch(r'source:https?://[^\s]+', ref):
-                raise ValueError('source evidence must be source:https://... naming where the fact comes from')
+                raise ValueError('source evidence must be source:https://... naming where the fact comes from' + NO_SOURCE)
         elif ref.startswith('file:'):
             value = observe_artifact(state['workspace'], ref[5:])
             if value['status'] != 'present':raise ValueError('evidence file is not readable and present')

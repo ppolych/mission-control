@@ -35,7 +35,8 @@ python3 "$SKILL/scripts/mission.py" init --contract .mission/draft-contract.json
 
 Give the printed prompt to an explore subagent and save its whole reply. After `CONTRACT: FAITHFUL`, `init` accepts this
 exact draft. After `CONTRACT: DIFFERS`, correct the draft or state your reading, then run `init` with the same review. Do not
-ask for a second one: a reader who is asked again finds new details each time.
+ask for a second one: a reader who is asked again finds new details each time. Before `init`, `brief --role contract` therefore
+refuses a changed draft, unless the saved reply passed the earlier one or cannot be read. Save each reply before you change the draft.
 
 ## The panel
 

@@ -1,4 +1,5 @@
 """Name every problem of a draft in one refusal. Each refusal costs the agent a turn that carries its whole context."""
+import re
 
 MAX_PROBLEMS = 20
 
@@ -50,6 +51,16 @@ def separate(contract, workspace):
         yield lambda: validate_draft(with_quotes(contract), workspace.resolve())
     yield lambda: validate_known_fields(contract, workspace)
     yield lambda: validate_allowed_paths(contract, workspace)
+
+
+def source_note(contract):
+    """Agents asked for `source` about files of the project, could not meet it after init and cited unrelated pages."""
+    named = [item['id'] for item in contract.get('acceptance') or () if isinstance(item, dict) and 'source' in item.get('evidence_kinds', ())
+             and not re.search('https?://', ' '.join([item['description'], *item.get('quotes', ())]))]
+    if not named:
+        return ''
+    return (', '.join(named) + ': the evidence kind `source` only accepts a web address, such as an official specification. For '
+            'files of this project use `behavior` or `content`; after init, changing it takes a revision.\n')
 
 
 def require_valid(contract, workspace):

@@ -41,7 +41,8 @@ not add an implicit execution retry or alter inspect/approval/budget rules.
 - `criterion-review ... --evidence-kind KIND` (repeatable): required when an
   acceptance item opts into evidence_kinds. Kinds: existence/content/behavior/
   integration/manual/source. Labels require real inspection; they are not proof.
-  `source` needs `--evidence-ref source:https://...` naming where the fact comes from.
+  `source` needs `--evidence-ref source:https://...` naming where the fact comes from, and
+  never accepts a project file; `validate` says so before the contract freezes.
 - `diagnose`: recorded-fact failure classes and recovery-first next checks.
 - `lesson-audit --record FILE [--as-of ISO]`: advisory validity/age/contradictions.
 

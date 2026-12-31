@@ -52,6 +52,8 @@ Test results for each release are in [the validation record](references/operatio
 - The contract brief names the workspace, and the advised commands work before the mission directory exists and with another `--mission`.
 - Refuse in new strict drafts a `grep` or `not_grep` check that can never pass, because grep cannot read its pattern or its path is a directory.
 - Add trials that compare an agent with and without Mission Control on six tasks with hidden tests (`evals/agent_trials/`).
+- `brief --role contract` refuses a second review of a corrected draft before `init`. Advice alone did not stop agents from asking again. A change after `FAITHFUL`, or after an unreadable reply, still gets a new brief.
+- `validate` explains that the evidence kind `source` only accepts a web address, and the refusals of `criterion-review` name the way out. Agents had required it for files of the project and could then not finish honestly.
 
 ## 0.4.2.29
 

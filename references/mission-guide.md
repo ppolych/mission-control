@@ -40,7 +40,8 @@ separate destination. Existing schema-2 missions stay compatible.
 A check is `{"manual": "..."}`, which needs an `assess` before each `verify`, or an exact argv array whose first item is its kind: `["exit0", "PROGRAM", "ARG"]`,
 `["file", "PATH"]`, `["not_file", "PATH"]`, `["grep", "PATTERN", "FILE"]`, `["not_grep", "PATTERN", "FILE"]` to prove an old
 call or parameter is gone, `["test", "-x", "PATH"]` or `["exec", "BASH TEXT"]`. `grep` checks read one file, never a
-directory. Evidence kinds are `existence`, `content`, `behavior`, `integration`, `manual` and `source`.
+directory. Evidence kinds are `existence`, `content`, `behavior`, `integration`, `manual` and `source`; `source` only accepts
+a web address outside the project, never a project file.
 
 A step that writes declares `test_first`, or `test_first_exempt` with a `reason` and a `kind`: `docs`, `config`,
 `exploratory`, `low_impact`, `not_reproducible` or `not_applicable`. A step with no automated check needs

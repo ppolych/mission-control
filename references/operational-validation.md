@@ -49,13 +49,25 @@ external process monitor, permission system or measured autonomy benchmark.
 
 ## Unreleased changes after 0.4.2.29, checked on 2026-12-31
 
-`evals/check_all.sh` passed on WSL2: 1,146 tests in each of two passes, the second with a symlinked `TMPDIR`. All 211
-mutants were caught at commit `23a0cfc`; the 48 mutants of the modules changed after it were run again and caught.
+`evals/check_all.sh` passed on WSL2: 1,153 tests in each of two passes, the second with a symlinked `TMPDIR`. All 211
+mutants of that time were caught at commit `23a0cfc`. Those of the modules changed later were run again after each change,
+with four new ones, and all were caught.
 
 In a scripted three-step mission with an enforced panel, the commands print about 8.6 KB in all, without `status`. The
 documents such a mission needs are about 25 KB. `--help` for one command went from 6.1 KB to under 1.6 KB. The strict
 discipline reference went from 19 to 12 KB and the lifecycle reference from 22 to 9 KB, because details moved to files of
-their own. This counts bytes; what a real agent saves was not measured, and no agent trials were run after these changes.
+their own. This counts bytes.
+
+Six agent trials then ran at the same time with `haiku` and an enforced panel: `container_tools`, `guarded_change` and
+`money_units`, once each at `82798a3` and once at `9fc2d2a`. The main thread's context at turn 15 averaged 52 thousand
+tokens before and 46 thousand after, at turn 30 73 and 61 thousand, lower in every pair. Skeptic replies averaged 1,840
+and 890 characters. The sessions still cost more in all, $0.36 before and $0.47 after, because two of the later ones
+needed a second panel round and one asked for five contract reviews. Correct results were 1 of 3 before and 2 of 3 after;
+`guarded_change` failed the same hidden test in both and was reported as complete. One session per task and version shows
+no general saving or improvement. Three of the six drafts asked for `source` evidence about project files, which only
+accepts a web address; one of them therefore ended PARTIAL and the other two cited the Python documentation instead.
+The refusal of a second contract review and the explanation of `source` were added after these trials and were not tried
+with agents.
 
 ## Reliability patterns — same version, 2026-10-31
 Author explicitly requested no release bump. VERSION and skill metadata remain
