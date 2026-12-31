@@ -7,6 +7,8 @@ DOES_NOT_CERTIFY = (
     'A local mission does not prove who wrote a commit: certification covers content, not who wrote it.',
     'Local hooks can be bypassed; this is not a sandbox.')
 MISMATCH_DETAIL = 'Commit content differs from the verified receipt; git filters or line-ending conversion can also cause this.'
+# Paths per git command, so many declared writes cannot exceed the argument limit.
+LISTED_PATHS = 500
 UNPROVABLE = {'directory': 'unverified_directory', 'metadata': 'unverified_metadata_only'}
 
 
@@ -62,24 +64,36 @@ def latest_receipts(contract, state):
     return {name: value for name, (_, value) in receipts.items()}
 
 
-def tree_entry(workspace, commit, full_path):
-    """Return (mode, object) or None, refusing to look through a link in any parent."""
+def commit_entries(workspace, commit, paths):
+    """Map each path and its parents to (mode, object, size) in one immutable commit; absent paths are left out."""
+    wanted = sorted({'/'.join(parts[:depth]) for parts in (path.split('/') for path in paths) for depth in range(1, len(parts) + 1)})
+    entries = {}
+    for start in range(0, len(wanted), LISTED_PATHS):
+        listed = run_git(workspace, 'ls-tree', '-t', '-l', '-z', '--full-tree', commit, '--', *wanted[start:start + LISTED_PATHS])
+        for row in null_separated(listed):
+            meta, name = row.split('\t', 1)
+            mode, _, identity, size = meta.split()
+            entries[name] = (mode, identity, None if size == '-' else int(size))
+    return entries
+
+
+def tree_entry(entries, full_path):
+    """Return the entry or None, refusing to look through a link in any parent."""
     parts = full_path.split('/')
     for depth in range(1, len(parts) + 1):
-        partial = '/'.join(parts[:depth])
-        output = null_separated(run_git(workspace, 'ls-tree', '-z', '--full-tree', commit, '--', partial))
-        if not output:
+        entry = entries.get('/'.join(parts[:depth]))
+        if not entry:
             return None
-        mode, _, identity = output[0].split('\t')[0].split(' ')
+        mode = entry[0]
         if mode in ('120000', '160000') or depth == len(parts):
-            return mode, identity
+            return entry
     return None
 
 
-def blob_result(workspace, identity, mode, receipt):
+def blob_result(workspace, entry, receipt):
     import hashlib
     from .settings import MAX_OBSERVED_BYTES
-    size = int(text(run_git(workspace, 'cat-file', '-s', identity)))
+    mode, identity, size = entry
     if size > MAX_OBSERVED_BYTES:
         return 'unverified_oversized'
     content = run_git(workspace, 'cat-file', 'blob', identity).stdout
@@ -93,11 +107,15 @@ def absent_result(workspace, name):
     return 'ignored_not_in_commit' if ignored else 'not_in_commit'
 
 
-def artifact_result(workspace, prefix, commit, name, receipt, uncommitted):
-    """Exactly one result per declared path; only what the receipt can prove may pass."""
+def commit_path(prefix, name):
+    """'./app.py' would otherwise be looked up as the tree entry '.', whatever its first entry is."""
     import posixpath
-    # './app.py' would otherwise be looked up as the tree entry '.', whatever its first entry is.
-    entry = tree_entry(workspace, commit, posixpath.normpath(prefix + name))
+    return posixpath.normpath(prefix + name)
+
+
+def artifact_result(workspace, prefix, entries, name, receipt, uncommitted):
+    """Exactly one result per declared path; only what the receipt can prove may pass."""
+    entry = tree_entry(entries, commit_path(prefix, name))
     if entry and entry[0] == '120000':
         return 'unverified_symlink'
     if entry and entry[0] == '160000':
@@ -114,7 +132,7 @@ def artifact_result(workspace, prefix, commit, name, receipt, uncommitted):
         return absent_result(workspace, name)
     if entry[0] not in ('100644', '100755'):
         return 'content_mismatch'
-    return blob_result(workspace, entry[1], entry[0], receipt)
+    return blob_result(workspace, entry, receipt)
 
 
 PASSING_ARTIFACTS = ('content_match', 'deletion_match', 'out_of_commit_not_certified')
@@ -295,8 +313,10 @@ def gate_report(contract, state, commit_value, root, remote_sha=None):
     receipts = latest_receipts(contract, state)
     uncommitted = declared_uncommitted(contract)
     artifacts = []
-    for name in declared_writes(contract):
-        result = artifact_result(workspace, prefix, commit, name, receipts.get(name), uncommitted)
+    writes = declared_writes(contract)
+    entries = commit_entries(workspace, commit, [commit_path(prefix, name) for name in writes])
+    for name in writes:
+        result = artifact_result(workspace, prefix, entries, name, receipts.get(name), uncommitted)
         item = {'path': name, 'result': result}
         if result == 'content_mismatch':
             item['detail'] = MISMATCH_DETAIL
