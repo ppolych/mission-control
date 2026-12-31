@@ -69,8 +69,6 @@ a step's reviews and the next `start`, but never a review with the `verify` it j
 
 ## Paths
 
-Three paths cover the workflow; read the one you need.
-
 | Path | Use | Detail |
 | --- | --- | --- |
 | Small fix | One localized, reversible change with a test | [Small changes](#small-changes) |
@@ -108,7 +106,7 @@ run `python3 "$M" gate --commit SHA`, and push only on exit 0.
 
 ## Larger missions
 
-For larger work, read the [mission guide](references/mission-guide.md) first. Inspect the workspace, then self-answer [the draft template](templates/draft-contract.md) and present a COMPLETE contract from [the template](templates/contract.json), read again just before drafting; ask only about consequential gaps. Run `validate`, then `init`. Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate destination. Existing schema-2 missions stay compatible. A strict mission stops before a push: after `finish` and a passing `goal-review` commit, run `gate --commit SHA` and push only if it exits 0; never remove a needed file to make `gate` pass — report what it refused instead.
+For larger work, read the [mission guide](references/mission-guide.md) to draft and [running missions](references/running-missions.md) only after `init`. Inspect the workspace, then self-answer [the draft template](templates/draft-contract.md) and present a COMPLETE contract from [the template](templates/contract.json), read again just before drafting; ask only about consequential gaps. Run `validate`, then `init`. Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate destination. Existing schema-2 missions stay compatible. A strict mission stops before a push: after `finish` and a passing `goal-review` commit, run `gate --commit SHA` and push only if it exits 0; never remove a needed file to make `gate` pass — report what it refused instead.
 
 ## Rules while running
 
@@ -166,7 +164,7 @@ Write at most two reusable lessons to `.mission/lessons.md`, and export `metrics
 
 ## Reference map
 
-Read only the file a task needs. Each one is linked from here directly.
+Read only the file a task needs.
 
 | Need | Reference |
 | --- | --- |
@@ -177,7 +175,8 @@ Read only the file a task needs. Each one is linked from here directly.
 | Schema-3 evidence, recovery, effects, revisions | [evidence and recovery](references/evidence-recovery.md) |
 | `discipline: strict`, `red`, `scope-note`, `gate`, pre-push hook | [strict discipline](references/strict-discipline.md) |
 | Splitting steps, choosing tests, review in proportion to risk | [development method](references/development-method.md) |
-| Drafting detail, running rules, lessons, stores, install paths | [mission guide](references/mission-guide.md) |
+| Drafting a larger mission | [mission guide](references/mission-guide.md) |
+| Running rules, lessons, stores | [running missions](references/running-missions.md) |
 | Panels, counted tests | [subagents](references/subagents.md) |
 | Exact checks, findings, provenance | [evidence](references/validation-evidence.md) |
 | Starting safely before project changes | [controller activation](references/controller-activation.md) |
@@ -192,4 +191,4 @@ Read only the file a task needs. Each one is linked from here directly.
 | Design sources and limits | [research](references/research.md) |
 | Recorded test results | [operational validation](references/operational-validation.md) |
 
-Read [Nestor integration](references/nestor-integration.md) when installing or assessing host enforcement. The inspected Nestor build exposes no supported configurable pre-tool hook: no adapter/guard is installed. Shell writes remain outside enforcement; a hook alone would not prevent self-approval.
+Read [Nestor integration](references/nestor-integration.md) when installing or assessing host enforcement. The inspected Nestor build has no configurable pre-tool hook, so no guard is installed. Shell writes remain outside enforcement; a hook alone would not prevent self-approval.

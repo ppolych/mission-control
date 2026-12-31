@@ -90,11 +90,23 @@ class ApprovalReplyRules(unittest.TestCase):
 
 
 class SkillSize(unittest.TestCase):
-    def test_moved_rules_stay_in_the_guide(self):
-        text = ' '.join((ROOT / 'references/mission-guide.md').read_text(encoding='utf-8').split())
-        for phrase in ('never reset counters', 'never replay uncertain side effects', 'Never self-approve',
-                       'at most two reusable lessons', 'allowed_paths'):
-            self.assertIn(phrase, text)
+    def test_moved_rules_stay_in_the_guides(self):
+        for name, phrases in (('mission-guide', ('allowed_paths', 'verify_timeout', 'Create no project file before `start`',
+                                                 'mission root out of git')),
+                              ('running-missions', ('never reset counters', 'never replay uncertain side effects',
+                                                    'Never self-approve', 'at most two reusable lessons'))):
+            text = ' '.join((ROOT / 'references' / (name + '.md')).read_text(encoding='utf-8').split())
+            for phrase in phrases:
+                self.assertIn(phrase, text)
+
+    def test_drafting_needs_only_the_drafting_guide(self):
+        skill = ' '.join((ROOT / 'SKILL.md').read_text(encoding='utf-8').split())
+        self.assertIn('[running missions](references/running-missions.md) only after `init`', skill)
+        self.assertLess((ROOT / 'references/mission-guide.md').stat().st_size, 10000)
+
+    def test_no_document_restores_a_mission_with_the_whole_checkpoint(self):
+        for path in [ROOT / 'SKILL.md', *REFERENCES]:
+            self.assertNotIn('mission.py" status', path.read_text(encoding='utf-8'), path.name)
 
     def test_skill_stays_under_the_size_kept_after_compaction(self):
         self.assertLess((ROOT / 'SKILL.md').stat().st_size, 13000)

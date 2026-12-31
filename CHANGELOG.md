@@ -14,6 +14,10 @@ Test results for each release are in [the validation record](references/operatio
   Reviews and the following command can share one shell call.
 - Add `coverage --compact`: counts for every criterion, detail only for open
   ones, and every stale step. Hints now point to it.
+- Split the mission guide: `mission-guide.md` covers drafting and the new
+  `running-missions.md` is read after `init`.
+- Restore a mission with `handoff --compact` alone, without printing the whole
+  checkpoint through `status` first.
 
 ## 0.4.2.27
 

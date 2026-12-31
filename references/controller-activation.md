@@ -39,13 +39,13 @@ or unexpected file type is not permission to replace data.
 If a checkpoint exists, use the selected root explicitly:
 
 ```bash
-python3 "$SKILL/scripts/mission.py" status --mission "$MISSION"
 python3 "$SKILL/scripts/mission.py" handoff --mission "$MISSION" --compact
 ```
 
-Require successful tool results and check the frozen goal, workspace, contract
+Require a successful result and check the frozen goal, workspace, contract
 identity, active step and stop/recovery/approval state. If compact output omits
-needed details, request full handoff. Notes and earlier statements are not proof.
+needed details, request the full handoff. `status` prints the whole checkpoint with its
+journal: read it only for a detail no report gives. Notes and earlier statements are not proof.
 
 Reuse a valid active step for its existing scope. Pending work needs start before
 execution. Interrupted uncertain work needs existing recovery handling; completed
@@ -107,7 +107,7 @@ step completion until verification succeeds and live state records completed.
 In the optional execution brief, retain the selected mission/contract identity,
 step ID, operation/result, journal head when available and current evidence refs.
 Do not copy entire state or secret-bearing command output. If a result is lost or
-uncertain, inspect status/handoff and existing recovery rules before repeating an
+uncertain, inspect `handoff --compact` and existing recovery rules before repeating an
 action; prose such as “using Mission Control” is never controller evidence.
 
 Finish through the existing acceptance review, finish and goal-review lifecycle.

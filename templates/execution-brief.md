@@ -8,7 +8,7 @@ not live evidence, approval or a replacement for the checkpoint.
 - **Mission directory**: absolute selected path; default `<workspace>/.mission`.
 - **Workspace**: canonical workspace from current checkpoint.
 - **Contract hash**: current frozen contract identity.
-- **Controller evidence**: successful status/handoff or init/start result, selected root,
+- **Controller evidence**: successful handoff or init/start result, selected root,
   operation/exit status and journal head when available; skill loading alone is not proof.
 - **Active step**: ID, current status and execution versus checks-only revalidation.
 - **Requirement**: acceptance IDs and the relevant scenario.

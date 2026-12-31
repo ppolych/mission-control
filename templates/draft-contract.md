@@ -88,7 +88,7 @@ selected mission's decision log with rationale, cost if wrong and revisit trigge
 ## Controller activation path
 
 - Selected absolute workspace and mission root:
-- Existing checkpoint: restore status/handoff and the current attempt; draft only
+- Existing checkpoint: restore `handoff --compact` and the current attempt; draft only
   necessary separate revisions, not a competing mission.
 - New mission or contract-only interrupted initialization: preserve existing data,
   validate the complete draft and initialize successfully before project changes.
