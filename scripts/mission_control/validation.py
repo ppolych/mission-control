@@ -8,7 +8,8 @@ def check_args(check):
     if any('\x00' in arg for arg in check):raise ValueError('check arguments cannot contain NUL')
     kind,*args=check
     arity={'file':1,'not_file':1,'grep':2,'not_grep':2,'exec':1}
-    if kind not in (*arity,'exit0','test'):raise ValueError('unknown check: '+kind)
+    if kind not in (*arity,'exit0','test'):raise ValueError(
+        'unknown check: '+kind+'; a check starts with its kind: exit0 to run a program, or file, not_file, grep, not_grep, test, exec')
     if kind in arity and len(args)!=arity[kind]:raise ValueError('invalid check arity: '+kind)
     if kind in ('exit0','test') and not args:raise ValueError('missing command or expression')
     if kind=='exit0' and not args[0]:raise ValueError('empty executable')

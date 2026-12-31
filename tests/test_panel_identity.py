@@ -1,0 +1,114 @@
+"""What names a version of the work or of a draft, and what the advice says when a panel cannot be satisfied."""
+import json
+import re
+
+from decided_template import without_request
+from test_acceptance_panel import BLOCKING, CLEAN, DRAFT, PanelFixture
+
+YES, NO = 'VERDICT: NOT_REFUTED', 'VERDICT: REFUTED - AC-1 returns 1'
+
+
+class Identity(PanelFixture):
+    def begin(self, change, writes=True):
+        self.repository()
+        data = without_request(json.loads((self.work / DRAFT).read_text(encoding='utf-8')))
+        change(data)
+        (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
+        self.ok('init', '--contract', DRAFT, '--workspace', str(self.work))
+        self.ok('start', '--step', 'fix')
+        if writes:
+            self.ok('red', '--step', 'fix')
+            (self.work / 'app.py').write_text('def value():\n    return 2\n', encoding='utf-8')
+        self.complete()
+
+    def complete(self):
+        self.ok('verify', '--step', 'fix')
+        self.ok('criterion-review', '--criterion', 'AC-1', '--verdict', 'supported', '--rationale', 'The test passes',
+                '--evidence-ref', 'check:fix:0', '--evidence-kind', 'behavior')
+        self.ok('finish')
+
+    def change(self, number):
+        (self.work / 'app.py').write_text(f'def value():\n    return 2  # version {number}\n', encoding='utf-8')
+        self.ok('start', '--step', 'fix', '--revalidate')
+        self.complete()
+
+    def votes(self, text, count=3):
+        return [self.reply('skeptic-record', f'Voter {number} {text[-9:]}\n{text}') for number in range(count)]
+
+    def advice(self):
+        return json.loads(self.ok('status').stdout)['next_action']
+
+    def test_running_the_checks_again_does_not_reopen_a_refutation(self):
+        for lifecycle in (False, True):
+            with self.subTest(lifecycle=lifecycle):
+                self.setUp()
+
+                def change(data):
+                    data['acceptance_panel'] = {'mode': 'enforce', **({'lifecycle': True} if lifecycle else {'review': False})}
+                    data['steps'][0]['validation'] = {'tools': ['python3'], 'output_digest': [0]}
+                self.begin(change)
+                self.votes(NO)
+                self.ok('resume')
+                self.ok('start', '--step', 'fix', '--revalidate')
+                self.complete()
+                refused = self.votes(YES, 1)[0]
+                self.assertEqual(refused.returncode, 2)
+                self.assertIn('already decided', refused.stderr)
+
+    def test_a_stale_reply_is_refused_however_it_writes_the_name(self):
+        self.finished()
+        old = re.search(r'WORK: ([0-9a-f]{12})', self.ok('brief', '--role', 'skeptic').stdout).group(1)
+        self.change(1)
+        for line in (f'WORK: {old} (the version I judged)', f'Work: `{old}`.'):
+            self.assertEqual(self.reply('skeptic-record', f'{line}\n{YES}').returncode, 2, line)
+
+    def test_three_refused_versions_end_in_a_report_with_open_findings_too(self):
+        self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'lifecycle': True}))
+        for number in range(1, 4):
+            self.votes(NO)
+            self.reply('review-record', BLOCKING)
+            if number < 3:
+                self.assertIn('Fix what the refuting votes name', self.advice()['note'])
+                self.change(number)
+        self.assertTrue(self.advice()['requires_user'])
+
+    def test_an_incorrect_verdict_without_a_blocking_finding_does_not_loop(self):
+        self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'skeptics': 1}))
+        for number in range(1, 4):
+            self.votes(YES + ' ' * number, 1)
+            review = {'overall_correctness': 'patch is incorrect',
+                      'findings': [{'title': f'[P2] small {number}', 'priority': 2, 'confidence_score': 0.9, 'location': 'app.py:2'}]}
+            self.reply('review-record', json.dumps(review))
+            if number < 3:
+                self.assertIn('Fix what the review names', self.advice()['note'])
+                self.change(number)
+        self.assertTrue(self.advice()['requires_user'])
+
+    def test_refuted_work_without_declared_writes_goes_to_the_user(self):
+        def change(data):
+            data['acceptance_panel'] = {'mode': 'enforce', 'review': False}
+            step = data['steps'][0]
+            for name in ('test_first', 'test_first_exempt'):
+                step.pop(name, None)
+            step['effects']['writes'] = []
+            step['verify'] = [['exit0', 'python3', '-c', 'import app']]
+            data['acceptance'][0]['evidence_kinds'] = ['content']
+        self.repository()
+        data = without_request(json.loads((self.work / DRAFT).read_text(encoding='utf-8')))
+        change(data)
+        (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
+        self.ok('init', '--contract', DRAFT, '--workspace', str(self.work))
+        self.ok('start', '--step', 'fix')
+        self.ok('verify', '--step', 'fix')
+        self.ok('criterion-review', '--criterion', 'AC-1', '--verdict', 'supported', '--rationale', 'It imports',
+                '--evidence-ref', 'check:fix:0', '--evidence-kind', 'content')
+        self.ok('finish')
+        self.votes(NO)
+        self.assertTrue(self.advice()['requires_user'])
+        self.assertIn('declares no writes', self.advice()['note'])
+
+    def test_the_old_code_can_be_shown_from_a_workspace_below_the_repository_root(self):
+        self.finished()
+        name = re.search(r'git show ([0-9a-f]{12}):\./PATH', self.ok('brief', '--role', 'skeptic').stdout).group(1)
+        self.assertIn('return 1', self.git('show', name + ':./app.py'))
+        self.assertEqual(self.reply('review-record', CLEAN).returncode, 0)

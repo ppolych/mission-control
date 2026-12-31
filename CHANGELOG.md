@@ -19,6 +19,15 @@ Test results for each release are in [the validation record](references/operatio
 - The scope check no longer reports the untracked bytecode that Python writes in `__pycache__`. A repository without a `.gitignore` made agents explain each file.
 - Both contract templates leave the acceptance panel to decide, and `init` refuses the undecided text. `{"mode": "none"}` records that nobody else judges the work. Agents asked for a panel had finished without one.
 - `init` also refuses template text in `request.text`.
+- The mission guide and the contract template are now enough to draft a mission, and both drafting documents are shorter. Agents had read up to 45 KB of references before starting.
+- After a draft was sent to its contract review, `validate` and `brief` say to `init` with that reply instead of asking for another review.
+- Name the valid check kinds and evidence kinds when a contract uses an unknown one, and name `handoff --compact` when `status` gets `--compact`.
+- Running the same checks again no longer gives unchanged work a new version name, which had reopened a settled refutation on steps with `validation`.
+- A contract review counts only for the same request text and for a real change of the draft, also when it was made before `revise`. `FAITHFUL` with a reservation is unreadable.
+- Drafting splits lists, lines and Chinese or Japanese sentences into parts, and a letter or a short word no longer accounts for a sentence. `init` checks a contract placed by hand too.
+- Panel advice stops after three refused versions with open findings too, no longer repeats after an incorrect verdict without a blocking finding, and goes to the user when the contract declares no writes.
+- `revise` keeps undeclared changes that an attempt of a release before 0.4.2.29 left, and more than 1000 untracked bytecode files no longer stop the scope check.
+- The contract brief names the workspace, and the advised commands work before the mission directory exists and with another `--mission`.
 - Refuse in new strict drafts a `grep` or `not_grep` check that can never pass, because grep cannot read its pattern or its path is a directory.
 - Add trials that compare an agent with and without Mission Control on six tasks with hidden tests (`evals/agent_trials/`).
 

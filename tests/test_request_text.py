@@ -65,6 +65,16 @@ class RequestText(PanelFixture):
         del self.draft['acceptance'][0]['quotes']
         self.refused('AC-1 needs quotes')
 
+    def test_a_corrected_draft_is_not_sent_to_a_second_review(self):
+        brief = ('brief', '--role', 'contract', '--save', '--contract')
+        self.assertIn('brief --role contract', self.validate().stderr)
+        self.assertEqual(self.ok(*brief, self.save()).stderr, '')
+        self.assertIn('brief --role contract', self.validate().stderr)
+        self.draft['mission'] += ' as asked'
+        for note in (self.validate().stderr, self.ok(*brief, self.save()).stderr):
+            self.assertIn('init with --contract-review and that same reply', note)
+            self.assertNotIn('brief --role contract', note)
+
     def test_quotes_need_a_request(self):
         del self.draft['request']
         self.refused('quotes need a request')
@@ -120,8 +130,8 @@ class RequestText(PanelFixture):
         refused = self.init()
         self.assertEqual(refused.returncode, 2)
         self.assertIn('acceptance_panel.mode', refused.stderr)
-        self.draft['request']['text'] = 'Replace with the request ' + TEXT
-        self.draft['request']['background'].append('Replace with the request')
+        self.draft['request']['text'] = 'Replace with the user\'s whole request ' + TEXT
+        self.draft['request']['background'].append('Replace with the user\'s whole request')
         self.assertIn('request.text', self.init().stderr)
 
     def test_a_decision_for_no_panel_is_kept_and_asks_for_nothing(self):

@@ -98,7 +98,7 @@ def validate_grep_checks(step, workspace=None):
     """grep exits 2 for a bad pattern or a directory, so such a check fails on every attempt until the mission stops."""
     import os
     from pathlib import Path
-    from .checks import run_check
+    from .processes import supervised_process
     for check in step['verify']:
         if not isinstance(check, list) or check[0] not in ('grep', 'not_grep'):
             continue
@@ -106,7 +106,7 @@ def validate_grep_checks(step, workspace=None):
         if (Path(workspace or '.') / name).is_dir():
             raise ValueError(step['id'] + ': ' + check[0] + ' reads one file, and ' + name + ' is a directory; add one check per file, '
                              'or use ["exit0", "grep", "-r", ...]')
-        if run_check(['grep', pattern, os.devnull], quiet=True, timeout=10)['error_type'] == 'grep_error':
+        if supervised_process(['grep', '-q', '--', pattern, os.devnull], None, True, 10).returncode > 1:
             raise ValueError(step['id'] + ': grep cannot read the pattern of ' + check[0] + ': ' + repr(pattern)
                              + '; escape special characters, for example \\[ for a bracket')
 
@@ -124,7 +124,9 @@ def validate_decided(contract):
               if isinstance(item, dict)]
     texts += [(step['id'] + '.test_first_exempt.reason', step.get('test_first_exempt', {}).get('reason', ''))
               for step in contract['steps'] if isinstance(step.get('test_first_exempt'), dict)]
-    open_fields = [name for name, text in texts if isinstance(text, str) and text.strip().startswith(PLACEHOLDER_PREFIX)]
+    # A real request may ask to replace something, so only the template's own sentence counts there.
+    prefixes = {'request.text': PLACEHOLDER_PREFIX + " the user's"}
+    open_fields = [name for name, text in texts if isinstance(text, str) and text.strip().startswith(prefixes.get(name, PLACEHOLDER_PREFIX))]
     if open_fields:
         raise ValueError('template text is still in ' + ', '.join(open_fields) + '; write the decided content '
                          'before init, so nothing is left for the implementer to decide')

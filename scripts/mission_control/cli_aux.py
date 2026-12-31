@@ -98,9 +98,12 @@ def run_contract_brief(args, root):
     contract = read_draft(args.contract or root / 'contract.json')
     validate(contract)
     validate_known_fields(contract, args.workspace)
-    text = review_brief(contract)
+    text = review_brief(contract, Path(args.workspace or Path.cwd()).resolve())
     if args.save:
+        import sys
         from .brief_file import save
+        from .request_text import asked_before
+        print(asked_before(root, contract), end='', file=sys.stderr)
         text = save(root, args.role, text)
     print(text)
     return 0
@@ -171,7 +174,7 @@ def run_helper(args, root):
         validate_known_fields(contract)
         validate_allowed_paths(contract, Path.cwd())
         from .request_text import print_draft_notes
-        print_draft_notes(contract, args.contract or root / 'contract.json')
+        print_draft_notes(contract, args.contract or root / 'contract.json', root)
         if getattr(args, 'advisory', False):
             warnings = advisory_diagnostics(contract)
             print(json.dumps({'advisory_warnings': warnings}, indent=2))

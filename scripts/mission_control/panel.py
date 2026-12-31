@@ -14,6 +14,7 @@ BLOCKING_PRIORITY = 1
 BLOCKING_CONFIDENCE = 0.5
 MAX_REPLY_BYTES = 256 * 1024
 MAX_FINDINGS = 200
+RESULT_KEYS = ('check', 'code', 'command_exit_status', 'signal', 'error_type', 'grade', 'identity', 'census')
 VERDICT_LINE = re.compile(r'^\s*VERDICT:\s*(NOT_REFUTED|REFUTED)\b\s*(?:[-—:]+\s*(.*))?$', re.M)
 
 
@@ -82,9 +83,16 @@ def work_digest(contract, state):
     if contract.get('acceptance_panel', {}).get('lifecycle') or any('validation' in step for step in contract['steps']):
         from .coverage import shared_observation, verification_is_current
         observed = shared_observation(contract, state)
-        checks = {step['id']: [verification_is_current(step, state, observed), state['steps'].get(step['id'], {}).get('evidence', [])]
-                  for step in contract['steps']}
-        return digest([content, checks])
+        evidence = {step['id']: state['steps'].get(step['id'], {}).get('evidence', []) for step in contract['steps']}
+        current = {step['id']: verification_is_current(step, state, observed) for step in contract['steps']}
+        # Earlier releases hashed the time of each check too; their records keep the name they were made under.
+        records = state.get('acceptance_panel', {})
+        earlier = digest([content, {name: [current[name], rows] for name, rows in evidence.items()}])
+        if any(row['work_digest'] == earlier for row in records.get('votes', []) + records.get('reviews', [])):
+            return earlier
+        # Running the same checks again on the same work is no new version: it would reopen a settled refutation.
+        return digest([content, {name: [current[name], [{key: row[key] for key in RESULT_KEYS if key in row} for row in rows]]
+                                 for name, rows in evidence.items()}])
     return content
 
 
@@ -138,7 +146,7 @@ def parse_review(text, lifecycle=False):
 
 def blocking(finding):
     """P0/P1 with confidence at or above the threshold; an unknown priority or confidence blocks, never passes."""
-    priority, confidence = finding['priority'], finding['confidence']
+    priority, confidence = finding.get('priority'), finding.get('confidence')
     return (priority is None or confidence is None
             or (priority <= BLOCKING_PRIORITY and confidence >= BLOCKING_CONFIDENCE))
 
@@ -238,7 +246,8 @@ def evaluate(contract, state):
         if open_findings:
             missing.append(str(len(open_findings)) + ' open P0/P1 finding(s): '
                            + ' | '.join(item['title'] for item in open_findings[:3]))
-    result = {'mode': declared['mode'], 'votes': counts, 'current_votes': len(votes), 'required_votes': declared['skeptics'],
+    result = {'mode': declared['mode'], 'incorrect': bool(reviews) and reviews[-1].get('correct') is False,
+              'votes': counts, 'current_votes': len(votes), 'required_votes': declared['skeptics'],
               'refuted': refuted, 'refused_versions': refused_versions(records, declared['skeptics']),
               'open_findings': open_findings, 'satisfied': not missing, 'missing': missing}
     if lifecycle:

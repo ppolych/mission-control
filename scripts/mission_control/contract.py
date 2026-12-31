@@ -59,7 +59,7 @@ def text_list(value, label, paths=False):
     if (not isinstance(value, list) or len(value) > 256
             or not all(isinstance(v, str) and v.strip() and '\x00' not in v for v in value)
             or len(value) != len(set(value))):
-        raise ValueError('invalid ' + label)
+        raise ValueError('invalid ' + label + ': a list of nonblank strings, each entry once')
     if paths:
         for value in value:relative_path(value)
 

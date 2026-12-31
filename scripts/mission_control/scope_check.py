@@ -59,6 +59,7 @@ def snapshot(workspace, root):
                                        '--no-renames', '--ignore-submodules=dirty', '--', '.'))
     except GitError as error:
         return {'status': 'unavailable', 'reason': str(error)}
+    items = [item for item in items if not (item.startswith('??') and bytecode(item[3:]))]
     if len(items) > MAX_SCOPE_PATHS:
         return {'status': 'unavailable', 'reason': 'more than ' + str(MAX_SCOPE_PATHS) + ' changed paths'}
     mission = mission_relative(root, workspace)
@@ -66,7 +67,7 @@ def snapshot(workspace, root):
     for item in items:
         name = item[3:]
         name = name[len(prefix):] if name.startswith(prefix) else name
-        if not excluded(name, mission) and not (item.startswith('??') and bytecode(name)):
+        if not excluded(name, mission):
             paths[name] = path_digest(workspace, name)
     return {'status': 'available', 'head': head, 'prefix': prefix, 'paths': paths}
 
@@ -196,7 +197,11 @@ def inherit_observations(parent_contract, parent, parent_root, state, root):
     mission = mission_relative(root, state['workspace'])
     unobserved = dict(parent.get('scope_unobserved', {}))
     for step in parent_contract['steps']:
-        entry = parent.get('steps', {}).get(step['id'], {})
+        entry = dict(parent.get('steps', {}).get(step['id'], {}))
+        if 'scope_start' in entry and entry.get('status') not in ('in_progress', 'completed') and 'scope_carried' not in entry:
+            # Left by a release before 0.4.2.29; other steps have worked since, so their writes do not count.
+            carry(entry, {'workspace': state['workspace']}, parent_root,
+                  sorted({name for other in parent_contract['steps'] for name in other['effects']['writes']}))
         active = entry.get('status') == 'in_progress' and 'scope_start' in entry
         result = entry.get('scope_check', {'status': 'performed'})
         if active or entry.get('scope_carried'):

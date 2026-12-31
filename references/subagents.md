@@ -75,8 +75,8 @@ everything passes. So keep the user's words in the contract:
 - `text` is the user's message, copied and not summarized. Leave out secrets. With several messages, copy each one that
   states a demand on the result. Leave out how to run the mission, such as "use this skill".
 - `sources` are workspace documents that the request relies on. A quote may come from them.
-- `quotes` are the exact words a criterion stands for. Drafting refuses a quote that is in neither place; line breaks do not
-  matter. Write the criterion so that it says the same as its quotes, also about failures.
+- `quotes` are the exact words a criterion stands for, whole words and more than a fragment. Drafting refuses a quote that
+  is in neither place; line breaks do not matter. Write the criterion so that it says the same as its quotes, also about failures.
 - `background` lists sentences of the request that ask for nothing, or only for how you work or word your final message: a
   criterion for that message could never be met before `finish`. Drafting refuses a sentence that no criterion, reading or
   background entry touches, and a source that nothing quotes. A demand marked as background is a missing criterion.
@@ -93,7 +93,7 @@ python3 "$SKILL/scripts/mission.py" init --contract .mission/draft-contract.json
 
 Give the printed prompt to an explore subagent and save its whole reply. After `CONTRACT: FAITHFUL`,
 `init` accepts this exact draft. After `CONTRACT: DIFFERS`, correct the draft or state your reading, then run `init` with the
-same review. Do not ask for a second one: a reader who is asked again finds new details each time. Without an enforced panel the review
+same review; `validate` says so too. Do not ask for a second one: a reader who is asked again finds new details each time. Without an enforced panel the review
 is optional, and worth one subagent when a misreading would be costly.
 
 ## The acceptance panel
@@ -124,7 +124,7 @@ with `review`, a readable latest review with no finding of priority 0 or 1 at co
 unknown priority or confidence counts as blocking. Each record is bound to the content of all declared writes, so any
 change after a vote makes it stale: fix what a refuting vote names, then ask again.
 
-A brief names the version of the work it shows, and the reply repeats it. A reply about another version is refused, so a
+A brief names the version of the work it shows, and the reply repeats it. Running the same checks again is no new version. A reply about another version is refused, so a
 change made while subagents were reading cannot collect their votes. A reply that leaves the name out still counts, with
 `work_named: false`.
 

@@ -130,7 +130,7 @@ class Rounds(PanelFixture):
 
     def test_a_skeptic_compares_what_had_to_stay_the_same_with_the_old_code(self):
         self.finished()
-        name = re.search(r'git show ([0-9a-f]{12}):PATH', self.brief()).group(1)
+        name = re.search(r'git show ([0-9a-f]{12}):\./PATH', self.brief()).group(1)
         self.assertIn('return 1', self.git('show', name + ':app.py'))
 
     def test_rounds_without_a_recorded_reply_are_named(self):

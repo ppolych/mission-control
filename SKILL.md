@@ -29,8 +29,8 @@ After work, supply evidence-based `assess` when required and run `verify`; repor
 completion only from successful controller results/current state, never from skill
 loading or narration. Existing authority applies without extra routine approvals.
 Never delete the mission root. Report every refusal in your final message.
-Follow [controller activation](references/controller-activation.md) for branching,
-failures and proof. These are agent rules, not a host enforcement hook.
+Read [controller activation](references/controller-activation.md) only for an interrupted
+or malformed mission. These are agent rules, not a host enforcement hook.
 
 When the user asks for this skill by name, a project change goes through a mission,
 however small. Urgency does not waive this: use [the short path](#small-changes).
@@ -106,7 +106,7 @@ run `python3 "$M" gate --commit SHA`, and push only on exit 0.
 
 ## Larger missions
 
-Read the [mission guide](references/mission-guide.md) to draft and [running missions](references/running-missions.md) only after `init`. Inspect the workspace, then self-answer [the draft template](templates/draft-contract.md) and present a COMPLETE contract from [the template](templates/contract.json), read again just before drafting. Copy the user's request word for word into `request.text`, quote it in each criterion, and state your reading of ambiguous words; ask only about consequential gaps. Run `validate`, then `init`. Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate destination. A strict mission stops before a push: after `finish` and a passing `goal-review` commit, run `gate --commit SHA` and push only if it exits 0; never remove a needed file to make `gate` pass — report what it refused instead.
+The [mission guide](references/mission-guide.md) and [the template](templates/contract.json) are enough to draft; read [running missions](references/running-missions.md) only after `init`. Inspect the workspace, then present a COMPLETE contract; [questions](templates/draft-contract.md) help with unfamiliar work. Copy the user's request word for word into `request.text`, quote it in each criterion, and state your reading of ambiguous words; ask only about consequential gaps. Run `validate`, then `init`. Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate destination. A strict mission stops before a push: after `finish` and a passing `goal-review` commit, run `gate --commit SHA` and push only if it exits 0; never remove a needed file to make `gate` pass — report what it refused instead.
 
 ## Rules while running
 

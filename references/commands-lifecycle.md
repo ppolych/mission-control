@@ -86,8 +86,8 @@ array of exact nonempty command argv arrays, or `[]` for no work commands.
 Invalid recognized mode/risk/boolean/commands values are rejected by both validate and init.
 Manual objects contain only `manual`; argv checks must use a supported type
 and valid arity. `exit0` requires a nonempty executable; `test` requires an
-expression. Shell/regex semantics are checked at execution, not by running
-commands during validation. Each check is either an argv
+expression. Shell semantics are checked at execution, not by running commands during validation; only a new strict
+draft tests that grep can read the pattern of a `grep` or `not_grep` check and that its path is not a directory. Each check is either an argv
 array such as `["file", "report.txt"]` or `{"manual": "Assess accuracy"}`.
 
 ## Checkpoint and wrappers

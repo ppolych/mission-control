@@ -56,7 +56,7 @@ class CompactCoverage(V3Fixture):
     def test_other_commands_still_refuse_the_flag(self):
         result = self.call('status', '--compact')
         self.assertEqual(result.returncode, 2)
-        self.assertIn('--compact is only for handoff and coverage', result.stderr)
+        self.assertIn('--compact is only for handoff and coverage; for a short state use handoff --compact', result.stderr)
 
 
 class Projection(unittest.TestCase):

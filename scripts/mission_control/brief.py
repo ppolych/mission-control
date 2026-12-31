@@ -158,7 +158,7 @@ def unchanged_text(state):
     if base.get('status') != 'commit':
         return ''
     return ('For everything that was asked to stay as it is, such as an order, a format or existing callers, compare the old code '
-            'with the new one: `git show ' + base['commit'][:12] + ':PATH` prints a file from before the work. Think of an ordinary input '
+            'with the new one: `git show ' + base['commit'][:12] + ':./PATH` prints a file from before the work. Think of an ordinary input '
             'where the change could show, for example mixed kinds of data in one list, and work out both results. ')
 
 

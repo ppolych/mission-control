@@ -4,14 +4,18 @@ A criterion is the agent's reading of the request. When only that reading reache
 misreading passes every check. The request therefore stays in the contract word for word, each criterion quotes
 the words it stands for, and reviewers judge against the request. The controller compares text: it cannot know
 whether the request was copied faithfully from the conversation, or whether a criterion means what it quotes."""
+from pathlib import Path
 import re
 
 MAX_TEXT = 20_000
 MAX_SOURCE_BYTES = 256 * 1024
 MAX_PARTS = 20
-SENTENCE_END = re.compile(r'(?<=[.!?;])\s+|\n\s*\n|\n(?=\s*(?:[-*+]|\d+[.)])\s)')
+# An end mark may be followed by closing quotes or emphasis; full-width marks need no space after them.
+SENTENCE_END = re.compile('''[.!?;\u2026\u061f][)"'\\]*_\u00bb\u201d\u2019]*(?=\\s)|[\u3002\uff01\uff1f\uff1b][\u300d\u300f\uff09\u201d]*''')
+LIST_ITEM = re.compile(r'\s*(?:[-*+\u2022\u2023\u25e6\u2013]|\(?\w{1,3}[.)])\s')
+MIN_OVERLAP = 10
 DRAFT_LINE = re.compile(r'^\W*DRAFT:\W*([0-9a-f]{12})\W*$', re.M)
-VERDICT_LINE = re.compile(r'^\W*CONTRACT:\s*(FAITHFUL|DIFFERS)\b[\s*—:-]*(.*)$')
+VERDICT_LINE = re.compile(r'^\W*CONTRACT:\s*(?:(FAITHFUL)\W*|(DIFFERS)\b[\s*—:-]*(.*))$')
 
 
 def plain(text):
@@ -52,7 +56,11 @@ def read_sources(contract, workspace):
         data = read_new_file(workspace, name, MAX_SOURCE_BYTES)
         if data is None:
             raise ValueError('request source is missing, linked, not a regular file or too large: ' + name)
-        texts.append(plain(data.decode('utf-8', 'replace')))
+        try:
+            texts.append(plain(data.decode('utf-8-sig')))
+        except UnicodeDecodeError:
+            raise ValueError('request source ' + name + ' is not UTF-8 text; take it out of sources and copy what matters into the '
+                             'criteria') from None
     return texts
 
 
@@ -88,21 +96,37 @@ def validate_draft(contract, workspace):
         raise ValueError('\n'.join(problems))
 
 
+def split_parts(text):
+    """Sentences, list items and lines. A line that goes on in lower case is a wrapped sentence, not a part of its own."""
+    rows = []
+    for line in text.splitlines():
+        if rows and rows[-1] and line.strip() and not LIST_ITEM.match(line) and line.lstrip()[0].islower():
+            rows[-1] += '\n' + line
+        else:
+            rows.append(line)
+    for row in rows:
+        start = 0
+        for end in SENTENCE_END.finditer(row):
+            yield plain(row[start:end.end()])
+            start = end.end()
+        yield plain(row[start:])
+
+
 def unquoted_parts(contract):
-    """Sentences of the request that no criterion, reading or background entry touches."""
+    """Parts of the request that no criterion, reading or background entry touches with whole words."""
     whole = plain(contract['request']['text'])
     covered = []
-    for _, quote in quotes(contract):
-        start = whole.find(plain(quote))
-        while start != -1:
-            covered.append((start, start + len(plain(quote))))
-            start = whole.find(plain(quote), start + 1)
+    for quote in {plain(quote) for _, quote in quotes(contract)}:
+        # Chinese and similar text has no spaces, so only a cut through a cased word is no match.
+        edges = [r'(?<!\w)' if quote[0].lower() != quote[0].upper() else '', r'(?!\w)' if quote[-1].lower() != quote[-1].upper() else '']
+        covered += [found.span() for found in re.finditer(edges[0] + re.escape(quote) + edges[1], whole)]
     parts, cursor = [], 0
-    for part in filter(None, map(plain, SENTENCE_END.split(contract['request']['text']))):
+    for part in filter(None, split_parts(contract['request']['text'])):
         start = whole.index(part, cursor)
         cursor = start + len(part)
         # A bare list number or a rule line asks for nothing.
-        if any(map(str.isalpha, part)) and not any(low < cursor and start < high for low, high in covered):
+        if any(map(str.isalpha, part)) and not any(
+                min(high, cursor) - max(low, start) >= min(MIN_OVERLAP, len(part)) for low, high in covered):
             parts.append(part)
     return parts
 
@@ -123,11 +147,17 @@ def block(contract):
 
 
 def draft_name(contract):
+    """Twelve digits that a review repeats: six for the request, six for the draft without comments and revision lineage."""
     from .publication import digest
-    return digest(contract)[:12]
+
+    def decided(row):
+        return {key: value for key, value in row.items() if not key.startswith('_')}
+    draft = decided({key: value for key, value in contract.items() if key != 'revision'})
+    draft['steps'] = [decided(step) for step in contract['steps']]
+    return digest(contract['request']['text'])[:6] + digest(draft)[:6]
 
 
-def review_brief(contract):
+def review_brief(contract, workspace=None):
     """The prompt for a reader who compares the draft with the request before any work starts."""
     if 'request' not in contract:
         raise ValueError('brief --role contract needs a request in the contract: the user\'s words, copied exactly')
@@ -140,7 +170,7 @@ def review_brief(contract):
     return ('You compare a work contract with the request it was written from, before any work starts. You see nothing of the '
             'conversation and cannot ask questions. Do not edit any file.\n\nThe user\'s request, word for word:\n<request>\n'
             + value['text'].strip() + '\n</request>\nDocuments it relies on: ' + (', '.join(value.get('sources', [])) or '(none named)')
-            + '\n\nThe contract\nGoal: ' + contract['mission'] + '\nConstraints:\n'
+            + '\nTheir paths start in the workspace: ' + str(workspace or Path.cwd()) + '\n\nThe contract\nGoal: ' + contract['mission'] + '\nConstraints:\n'
             + (''.join('- ' + text + '\n' for text in contract.get('constraints', [])) or '- (none)\n')
             + 'Criteria:\n' + rows + 'Steps:\n' + steps + 'Stated readings:\n' + (readings or '- (none)\n') + '\n'
             + 'Marked as background, which asks for nothing:\n' + (''.join('- "' + plain(text) + '"\n' for text in value.get(
@@ -166,7 +196,6 @@ def read_review(contract, path):
     """What init records about the draft review: this draft is faithful, or it was corrected after the review.
 
     One review, never a loop: a reader who is asked again keeps finding new details, and no work gets done."""
-    from pathlib import Path
     from .panel import MAX_REPLY_BYTES
     from .provenance import bounded_label
     from .publication import digest, now
@@ -185,8 +214,11 @@ def read_review(contract, path):
     named = DRAFT_LINE.findall(reply)
     if not verdict or not named:
         raise ValueError('the contract review holds no readable verdict; it must end with DRAFT: and CONTRACT: lines, so ask again')
-    same, differs = named[-1] == draft_name(contract), verdict.group(1) == 'DIFFERS'
-    gap = bounded_label(verdict.group(2).strip() or 'see the reply', 500) if differs else None
+    same, differs = named[-1] == draft_name(contract), verdict.group(2) == 'DIFFERS'
+    gap = bounded_label(verdict.group(3).strip() or 'see the reply', 500) if differs else None
+    if named[-1][:6] != draft_name(contract)[:6]:
+        raise ValueError('the contract review compared a draft with another request text (' + named[-1] + ', current '
+                         + draft_name(contract) + '); print a new brief and ask again')
     if same and differs:
         raise ValueError('the contract differs from the request: ' + gap + '. Correct the criteria, or state your reading under '
                          'request.readings when the words allow it. Then init with this same review; a second one is not needed')
@@ -196,16 +228,35 @@ def read_review(contract, path):
     return {'verdict': 'corrected' if differs else 'faithful', 'gap': gap, 'draft': named[-1], 'reply_digest': digest(reply), 'timestamp': now()}
 
 
-def print_draft_notes(contract, path):
+def asked_before(root, contract):
+    """What to do when a review was asked for an earlier version of the draft; empty for a first one."""
+    from .brief import read_new_file
+    from .brief_file import DIRECTORY, MAX_BRIEF_BYTES, MAX_BRIEFS
+    names = set()
+    for path in sorted((root / DIRECTORY).glob('contract-*.txt'))[:MAX_BRIEFS]:
+        data = read_new_file(root, DIRECTORY + '/' + path.name, MAX_BRIEF_BYTES)
+        names.update(DRAFT_LINE.findall((data or b'').decode('utf-8', 'replace'))[-1:])
+    current = draft_name(contract)
+    if current in names or not any(name[:6] == current[:6] for name in names):
+        return ''
+    return ('next (advisory): init --contract-review REPLY_FILE -- The draft changed after a review was asked for. If that reply says '
+            'DIFFERS, init with --contract-review and that same reply; do not ask again. Only a change after FAITHFUL needs a new brief.\n')
+
+
+def print_draft_notes(contract, path, root):
     """After a valid draft: who else judges the work, and the review that init will ask for."""
+    import shlex
     import sys
     if 'request' not in contract:
         return
     text = ''
     if contract.get('discipline') == 'strict' and 'acceptance_panel' not in contract:
-        text += ('This contract does not say who judges the work (acceptance_panel), so nobody but you will judge the work. If the user asked for a panel or '
-                 'an independent review, add it now: after init it needs a new revision.\n')
+        text += ('This contract does not say who judges the work (acceptance_panel), so nobody but you will judge it. If the user asked for a '
+                 'panel or an independent review, add it now: after init it needs a new revision.\n')
     if review_needed(contract):
-        text += ('next (advisory): brief --role contract --contract ' + str(path) + ' --save -- Give the printed prompt to an explore '
-                 'subagent and save its whole reply under replies/ in the mission directory; init needs --contract-review REPLY_FILE.\n')
+        text += asked_before(root, contract) or (
+                 'next (advisory): ' + shlex.join(['brief', '--role', 'contract', '--contract', str(path), '--save',
+                                                   *(['--mission', str(root)] if str(root) != '.mission' else [])])
+                 + ' -- Give the printed prompt to an explore subagent and save its whole reply under replies/ in the '
+                   'mission directory; init needs --contract-review REPLY_FILE.\n')
     print(text, end='', file=sys.stderr)

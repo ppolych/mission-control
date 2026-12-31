@@ -205,10 +205,14 @@ def run_mission_command(args, root):
         else:
             contract = json.loads(read_bounded(root / 'contract.json', MAX_STATE_BYTES)[0].decode('utf-8-sig'))
         validate(contract)
-        if command == 'init' and args.contract:
-            validate_known_fields(contract, args.workspace)
+        if command == 'init':
             from .discipline import require_decided
             require_decided(contract)
+            if args.contract:
+                validate_known_fields(contract, args.workspace)
+            elif 'request' in contract:
+                from .request_text import validate_draft
+                validate_draft(contract, Path(args.workspace or Path.cwd()).resolve())
         path = root / 'state/progress.json'
         if command == 'init' and os.path.lexists(path):
             raise ValueError('already initialized or checkpoint entry requires recovery')

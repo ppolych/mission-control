@@ -106,6 +106,18 @@ class Observation(ScopeBase):
         self.verify()
         self.assertEqual(sorted(self.observed()), ['pkg/__pycache__/notes.txt', 'pkg/b.pyc'])
 
+    def test_a_lot_of_untracked_bytecode_does_not_hide_the_scope(self):
+        from unittest import mock
+        from mission_control import scope_check
+        (self.root / 'pkg/__pycache__').mkdir(parents=True)
+        for number in range(6):
+            (self.root / f'pkg/__pycache__/m{number}.cpython-311.pyc').write_bytes(b'x')
+        with mock.patch.object(scope_check, 'MAX_SCOPE_PATHS', 5):
+            self.assertEqual(scope_check.snapshot(self.root, None)['status'], 'available')
+            for number in range(6):
+                (self.root / f'pkg/m{number}.py').write_text('x', encoding='utf-8')
+            self.assertEqual(scope_check.snapshot(self.root, None)['status'], 'unavailable')
+
     def test_committed_bytecode_is_observed(self):
         self.begin()
         self.write('pkg/__pycache__/a.cpython-314.pyc')

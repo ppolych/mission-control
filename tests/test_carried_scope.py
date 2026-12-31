@@ -52,6 +52,24 @@ class CarriedScope(DraftFixture):
         self.ok('init', '--workspace', str(self.work), '--mission', name)
         return '--mission', name
 
+    def test_a_revision_keeps_what_an_older_release_left_as_a_bare_snapshot(self):
+        from gate_state_helper import rewrite
+        self.begin(step('a'))
+        self.ok('start', '--step', 'a')
+        self.write('stray.txt')
+        path = self.work / '.mission/state/progress.json'
+        start = json.loads(path.read_text(encoding='utf-8'))['steps']['a']['scope_start']
+        self.ok('resume')
+        state = json.loads(path.read_text(encoding='utf-8'))
+        state['steps']['a'].pop('scope_carried')
+        state['steps']['a']['scope_start'] = start
+        rewrite(self.work / '.mission', state)
+        mission = self.revise(2, dict(self.data, mission='m2'))
+        self.ok('start', '--step', 'a', *mission)
+        self.write('a.txt')
+        self.ok('verify', '--step', 'a', *mission)
+        self.assertIn('open_scope_observation', self.certify('a', mission=mission))
+
     def test_checks_alone_do_not_blame_the_work_of_another_step(self):
         self.begin(step('a'), step('b'), workspace_isolation='dedicated')
         self.ok('start', '--step', 'a')

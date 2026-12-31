@@ -4,7 +4,8 @@ import datetime
 def evidence_kinds(value):
     from .contract import text_list
     text_list(value,'evidence kinds')
-    if set(value)-{'existence','content','behavior','integration','manual','source'}:raise ValueError('unknown evidence kind')
+    known=('existence','content','behavior','integration','manual','source')
+    if set(value)-set(known):raise ValueError('unknown evidence kind; use '+', '.join(known))
     return value
 
 

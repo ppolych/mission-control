@@ -152,17 +152,21 @@ def _panel_step(contract, state, root):
     if not result or result['satisfied']:
         return None
     needs = '; '.join(result['missing'])
-    if result.get('findings') and result['open_findings'] and result['current_votes'] >= result['required_votes']:
-        finding = result['open_findings'][0]
-        argv = ['finding-record', '--finding', finding['id'], '--digest', result['evidence_digest'],
-                '--disposition', 'DISPOSITION', '--evidence-ref', 'check:STEP:INDEX', '--rationale', 'TEXT']
-        return _report('acceptance_panel', argv, 'Inspect the finding and cite current evidence for the disposition. ' + needs, root)
     from .panel_rounds import MAX_REFUSED_VERSIONS
-    blocked = result['refuted'] or result['open_findings']
+    blocked = result['refuted'] or result['open_findings'] or result['incorrect']
     if blocked and result['refused_versions'] >= MAX_REFUSED_VERSIONS:
         return _report('acceptance_panel', [], 'The panel refused ' + str(result['refused_versions']) + ' versions of this work. Stop '
                        'changing it and report the open gaps to the user, who can accept them, change the contract or name a new '
                        'approach. ' + needs + '.', root, requires_user=True)
+    if blocked and not any(step['effects']['writes'] for step in contract['steps']):
+        return _report('acceptance_panel', [], 'The contract declares no writes, so no change can make a new version for the panel. '
+                       'Report the gaps to the user; to change files, propose a revision that declares them. ' + needs + '.',
+                       root, requires_user=True)
+    if not result['refuted'] and result.get('findings') and result['open_findings'] and result['current_votes'] >= result['required_votes']:
+        finding = result['open_findings'][0]
+        argv = ['finding-record', '--finding', finding['id'], '--digest', result['evidence_digest'],
+                '--disposition', 'DISPOSITION', '--evidence-ref', 'check:STEP:INDEX', '--rationale', 'TEXT']
+        return _report('acceptance_panel', argv, 'Inspect the finding and cite current evidence for the disposition. ' + needs, root)
     if result['refuted']:
         return _report('acceptance_panel', [], 'Fix what the refuting votes name now: change the files, run start --step ID '
                        '--revalidate for the step that owns them, verify, review its criteria and finish, then print new briefs. '
@@ -173,7 +177,7 @@ def _panel_step(contract, state, root):
         role, note = 'skeptic', 'Replace each unreadable reply with a new vote. ' if votes['inconclusive'] else ''
     else:
         role = 'reviewer'
-        note = 'Fix what the finding names first, unless it is mistaken. ' if result['open_findings'] else ''
+        note = 'Fix what the review names first, unless it is mistaken. ' if result['open_findings'] or result['incorrect'] else ''
     command = 'skeptic-record' if role == 'skeptic' else 'review-record'
     return _report('acceptance_panel', ['brief', '--role', role, '--save'],
                    note + 'Give the printed prompt to an explore subagent, save its whole reply verbatim under '

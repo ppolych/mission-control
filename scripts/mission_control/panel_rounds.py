@@ -6,7 +6,7 @@ voters until a majority agrees would turn a refutation into a pass."""
 import re
 
 TICKET_LENGTH = 12
-TICKET = re.compile(r'^\W*WORK:\W*([0-9a-f]{12})\W*$', re.M)
+TICKET = re.compile(r'^\W*WORK:\W*([0-9a-f]{12})\b', re.M | re.I)
 MAX_REFUSED_VERSIONS = 3
 
 
@@ -60,11 +60,12 @@ def require_open_vote(contract, state, work):
 
 
 def refused_versions(records, required):
-    """How many different versions of the work were refuted or had a blocking finding in their latest review."""
+    """How many different versions of the work were refuted, or called incorrect or blocked by a finding in their latest review."""
     from .panel import blocking
     versions = list(dict.fromkeys(row['work_digest'] for row in records['votes'] + records['reviews']))
     latest = {review['work_digest']: review for review in records['reviews']}
     return sum(counted_votes(records, work, required)[1]
+               or latest.get(work, {}).get('correct') is False
                or any(blocking(finding) for finding in latest.get(work, {}).get('findings', [])) for work in versions)
 
 

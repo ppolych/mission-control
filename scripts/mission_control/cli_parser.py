@@ -118,7 +118,7 @@ def reject_misplaced_flags(args):
     if args.role and args.command != 'brief':
         raise ValueError('--role is only for brief')
     if args.compact and args.command not in ('handoff', 'coverage'):
-        raise ValueError('--compact is only for handoff and coverage')
+        raise ValueError('--compact is only for handoff and coverage; for a short state use handoff --compact')
     if args.already_satisfied and args.command != 'verify':
         raise ValueError('--already-satisfied is only for verify')
     if args.commit and args.command != 'gate':

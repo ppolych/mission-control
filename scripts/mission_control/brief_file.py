@@ -28,8 +28,10 @@ def save(root, role, text):
     """Write the brief under the mission directory, named by its content, and return the prompt that points to it."""
     from .fsio import open_directory_chain, replace_atomically
     from .publication import digest
+    # The mission root may itself be a link, as init allows; what is below it may not.
+    root = root.resolve()
     folder = root / DIRECTORY
-    folder.mkdir(exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
     # Refuse a linked directory: the brief holds the work and must stay in the mission.
     os.close(open_directory_chain(root, (DIRECTORY,)))
     path = (folder / (role + '-' + digest(text)[:12] + '.txt')).absolute()
