@@ -49,9 +49,9 @@ external process monitor, permission system or measured autonomy benchmark.
 
 ## Unreleased changes after 0.4.2.29, checked on 2026-12-31
 
-`evals/check_all.sh` passed on WSL2: 1,153 tests in each of two passes, the second with a symlinked `TMPDIR`. All 211
+`evals/check_all.sh` passed on WSL2: 1,158 tests in each of two passes, the second with a symlinked `TMPDIR`. All 211
 mutants of that time were caught at commit `23a0cfc`. Those of the modules changed later were run again after each change,
-with four new ones, and all were caught.
+with six new ones, and all were caught.
 
 In a scripted three-step mission with an enforced panel, the commands print about 8.6 KB in all, without `status`. The
 documents such a mission needs are about 25 KB. `--help` for one command went from 6.1 KB to under 1.6 KB. The strict
@@ -68,6 +68,12 @@ no general saving or improvement. Three of the six drafts asked for `source` evi
 accepts a web address; one of them therefore ended PARTIAL and the other two cited the Python documentation instead.
 The refusal of a second contract review and the explanation of `source` were added after these trials and were not tried
 with agents.
+
+Both `guarded_change` deliveries ignored a failure in a method that the work used and did not change. 25 `haiku` skeptics then
+judged saved deliveries. On the wrong one, 0 of 3 found the defect with the brief of `fedfea0` and 3 of 3 with the present one.
+Of the correct ones, the old brief refuted 0 of 5 and the present one 1 of 8; a first wording refuted 2 of 3 and was dropped.
+The wording was written for this defect, so it shows no general gain. The reviewer and contract briefs were not measured.
+In 197 saved replies of earlier trials, 165 were whole and 32 shortened; none had a decision that no subagent gave.
 
 ## Reliability patterns — same version, 2026-10-31
 Author explicitly requested no release bump. VERSION and skill metadata remain
