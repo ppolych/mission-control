@@ -145,7 +145,13 @@ def unittest_counts(output):
     tail = output[output.rindex('Ran ' + ran[-1]):]
     failed = sum(int(n) for n in re.findall(r'(?<!expected )(?:failures|errors)=(\d+)', tail))
     skipped = sum(int(n) for n in re.findall(r'skipped=(\d+)', tail))
-    return max(int(ran[-1]) - failed - skipped, 0), failed, skipped, 'tests'
+    passed = max(int(ran[-1]) - failed - skipped, 0)
+    if skipped and not passed:
+        # Every skipped subTest adds a skip, so one test can hide the others; count the passes unittest printed.
+        rows = len(re.findall(r'^\S+ \([^()\n]+\)(?:\n[^\n]+)? \.\.\. ok$', output, re.M))
+        marks = re.search(r'^([.sxuFE]+)\n-{70}$', output, re.M)
+        passed = min(rows or (marks[1].count('.') if marks else 0), int(ran[-1]))
+    return passed, failed, skipped, 'tests'
 
 
 def tap_counts(output):
@@ -281,6 +287,9 @@ def shortfall(record):
     if record['tier'] == ASSERTIONS:
         return None
     if record['tier'] == BUILD_ONLY:
+        if record.get('skipped'):
+            return ('the test command passed but ran no tests without a skip; a unittest that skips a subTest counts as '
+                    'skipped, because its output does not show what else it checked, so leave the case out of the loop instead')
         return ('the test command passed but ran no tests, so it proves nothing about behavior; check the package path, '
                 'a -run or -k filter, and that the test files are named for the runner')
     return ('the test command passed but its summary could not be read, so the number of tests that ran is unknown; '

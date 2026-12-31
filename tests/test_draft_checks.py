@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+from decided_template import decided
 from test_draft_in_mission import DraftFixture as DraftBase
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +42,18 @@ class DraftChecks(DraftBase):
         refused = self.draft(lambda step: step.update(watch=['pkg']))
         self.assertEqual(refused.returncode, 2)
         self.assertIn('fix: watch takes files, not directories: pkg', refused.stderr)
+
+    def test_a_watch_is_looked_up_in_the_workspace(self):
+        (self.work / 'pkg').mkdir()
+        self.assertEqual(self.draft(lambda step: step.update(watch=['pkg'])).returncode, 2)
+        other = self.work.parent / 'other'
+        other.mkdir()
+        (other / 'pkg').write_text('a file there')
+        data = json.loads(decided('small-fix-contract.json'))
+        data['steps'][0]['watch'] = ['pkg']
+        (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
+        self.assertEqual(self.call('init', '--contract', DRAFT).returncode, 2)
+        self.ok('init', '--contract', DRAFT, '--mission', str(self.work.parent / 'm'), '--workspace', str(other))
 
     def test_a_watch_ending_in_a_slash_is_refused(self):
         refused = self.draft(lambda step: step.update(watch=['later/']))

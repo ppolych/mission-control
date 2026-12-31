@@ -65,7 +65,7 @@ rerun on every `verify`, so check the result with a read-only command. This is a
 reworded command is not detected, and frozen contracts are not rechecked.
 
 New strict drafts also refuse an `exit0` check or `test_first` command whose program is a bare name not on
-`PATH`, and a `watch` entry that is a directory or ends in `/`. Both would otherwise fail only at `verify`, after
+`PATH`, and a `watch` entry that is a directory in the workspace or ends in `/`. Both would otherwise fail only at `verify`, after
 the contract is frozen. A program a step creates needs a path such as `./bin/tool`. The `PATH` lookup runs where
 `validate` runs, so a tool installed later is not seen.
 
@@ -252,7 +252,8 @@ large file keeps only size and times, so neither can prove content.
 | sha256 | Different; git filters or line endings can also cause this | `content_mismatch` | No |
 | sha256 | Blob over the limit | `unverified_oversized` | No |
 | Large-file metadata | Anything | `unverified_metadata_only` | No |
-| Directory manifest | Anything | `unverified_directory` | No; declare files, or `uncommitted` |
+| Directory manifest | Every file in it is also a declared write | `files_declared` | Yes; each file still has its own result |
+| Directory manifest | Anything else | `unverified_directory` | No; declare its files, or `uncommitted` |
 | Absent | Absent | `deletion_match` | Yes |
 | Absent | Present | `content_mismatch` | No |
 | Present | Absent, untracked | `not_in_commit` | No |

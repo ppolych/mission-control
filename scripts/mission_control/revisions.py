@@ -28,7 +28,7 @@ def publish_revision(root, contract, state, args):
         raise ValueError('revise requires --contract, new --destination and nonblank --reason')
     proposed = json.loads(Path(args.contract).read_text(encoding='utf-8-sig'))
     validate(proposed)
-    validate_known_fields(proposed)
+    validate_known_fields(proposed, state.get('workspace'))
     from .discipline import require_decided
     require_decided(proposed)
     if proposed['schema_version'] != 3:raise ValueError('new revisions require schema 3')

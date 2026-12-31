@@ -2,6 +2,17 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## Unreleased
+
+- `gate` certifies a declared directory, such as one that replaced a file, when
+  every file in it is also a declared write. Each file keeps its own result.
+- Count the tests a unittest run passed when skipped subtests outnumber them,
+  and explain the refusal when every test skipped something.
+- Look up a draft's `watch` paths in the mission workspace, not in the current
+  directory.
+- Read test output line by line at newlines only, so a printed U+0085 no longer
+  breaks a Go census.
+
 ## 0.4.2.28
 
 - Read all controller modules together when the skill is installed on a slow
@@ -376,21 +387,12 @@ Add optional `discipline: strict` in schema 3, enabled in the template. Contract
 
 Requires Python 3.11 and refuses unknown fields in new drafts. Added the `applied_incorrect` recovery resolution, metadata receipts for larger outputs and directories, step `verify_timeout` and `goal_review_status`. Reports stay read-only and usable during `verify`, and only `init` creates a mission directory. Refusals commit only when state changes, `start` archives evidence, and unexpected exceptions map to exit 2. Stored evidence is validated, a mission root inside a declared output is refused, and resuming `human_abort` needs a rationale. Added executable wrappers, a split command reference, random lifecycle tests, a mutation check, a benchmark and `evals/check_all.sh`. No supported pre-tool host hook exists, so no adapter is enabled.
 
-## 0.3.3
+## 0.3.x
 
-Modular packaging and declared artifact containment. The CLI requires the complete `scripts/` directory and root `VERSION`. Optional schema-3 `allowed_paths` constrains declared paths at validate and init. Cache publication protects inputs, reports and installed files from output or lock aliases. Added compact handoff, structural traceability, continuation hints, reproducible packaging and Nestor trial preparation.
-
-## 0.3.2
-
-Quality, evidence and learning: a behavioral regression baseline, optional evidence kinds and `evidence-audit`, read-only `diagnose`, lesson validity audit, scope-bound analysis caching and a refactor-necessity template. A corrective review fixed full-journal verification, cache drift, malformed lesson dates, optimized-Python evaluation checks and report output collisions.
-
-## 0.3.1
-
-Bound supported reviews to verification-time receipts, invalidated old recovery reports after each reconciliation, validated ungated schema-3 workspaces and hardened lock opens. Added `metrics`, `handoff`, `lessons-search`, shared-store publication, process-group cleanup, state limits, optional diverse search, service circuit helpers and `impact`.
-
-## 0.3
-
-Schema 3: acceptance IDs mapped to steps, supported/unmet/unverified reviews, recovery reports before uncertain retries, watched inputs bound to approvals, declared effects, linked revisions and an atomic hash-linked journal. Schema 2 stayed supported.
+- 0.3.3: modular packaging, optional schema-3 `allowed_paths`, protected cache publication, compact handoff, traceability and reproducible packages.
+- 0.3.2: behavioral baseline, optional evidence kinds, `evidence-audit`, `diagnose`, lesson audit and scope-bound analysis caching.
+- 0.3.1: verification-time receipts, hardened locks, `metrics`, `handoff`, `lessons-search`, process-group cleanup, state limits and `impact`.
+- 0.3: schema 3 with acceptance IDs, recovery reports, watched inputs, declared effects, linked revisions and an atomic hash-linked journal.
 
 ## 0.2
 

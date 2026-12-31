@@ -56,7 +56,7 @@ def validate_checks_repeat_no_external_action(step):
                              + check_command_text(check) + '; check the result with a read-only command')
 
 
-def validate_draft_fields(contract):
+def validate_draft_fields(contract, workspace=None):
     """Field values only new drafts must meet; frozen contracts are not rechecked."""
     if 'discipline' in contract and contract['schema_version'] != 3:
         raise ValueError('discipline requires schema_version 3')
@@ -72,11 +72,11 @@ def validate_draft_fields(contract):
     elif is_strict(contract):
         for step in contract['steps']:
             validate_checks_repeat_no_external_action(step)
-            validate_programs_and_watch(step)
+            validate_programs_and_watch(step, workspace)
             validate_counted_runner(step)
 
 
-def validate_programs_and_watch(step):
+def validate_programs_and_watch(step, workspace=None):
     """Catch at drafting what verify would only find later, when the contract is frozen. A heuristic."""
     import shutil
     from pathlib import Path
@@ -89,7 +89,7 @@ def validate_programs_and_watch(step):
             raise ValueError(step['id'] + ": check program '" + program + "' is not on PATH; checks run argv exactly, "
                              'for example ["exit0", "go", "test", "./..."], and a program a step creates needs a path such as ./bin/tool')
     for name in step.get('watch', []):
-        if name.endswith('/') or Path(name).is_dir():
+        if name.endswith('/') or (Path(workspace or '.') / name).is_dir():
             raise ValueError(step['id'] + ': watch takes files, not directories: ' + name + '; list the files, or leave watch empty')
 
 

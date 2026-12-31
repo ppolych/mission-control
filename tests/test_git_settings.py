@@ -76,6 +76,47 @@ class GitSettings(GateBase):
                 self.mission_done(work)
                 self.assertTrue(self.gate(self.commit(), 0)['certified'])
 
+    def replace_tool_by_a_directory(self, *extra):
+        self.write('tool')
+        self.commit(message='tool')
+        self.step['effects']['writes'] = ['tool', 'tool/main.txt', *extra]
+        self.step['verify'] = [['file', 'tool/main.txt']]
+
+        def work():
+            (self.root / 'tool').unlink()
+            self.write('tool/main.txt', 'x\n')
+            self.write('tool/more.txt', 'y\n')
+        self.mission_done(work)
+
+    def test_a_file_replaced_by_a_directory_of_declared_files_is_certified(self):
+        self.replace_tool_by_a_directory('tool/more.txt')
+        report = self.gate(self.commit(), 0)
+        self.assertEqual(self.artifact(report, 'tool')['result'], 'files_declared')
+
+    def test_a_directory_with_an_undeclared_file_is_not_certified(self):
+        self.replace_tool_by_a_directory()
+        partial = self.gate(self.commit('tool/main.txt'), 1)
+        self.assertEqual(self.reasons(partial), {'unverified_directory'})
+        self.assertIn('Declare each file', self.artifact(partial, 'tool')['detail'])
+        self.assertEqual(self.reasons(self.gate(self.commit(), 1)), {'unverified_directory'})
+
+    def test_an_ignored_file_keeps_its_directory_unverified_but_bytecode_does_not(self):
+        self.replace_tool_by_a_directory('tool/more.txt')
+        (self.root / '.git/info/exclude').write_text('.mission/\n*.log\n__pycache__/\n')
+        commit = self.commit()
+        self.write('tool/__pycache__/main.pyc')
+        self.assertEqual(self.artifact(self.gate(commit, 0), 'tool')['result'], 'files_declared')
+        self.write('tool/run.log')
+        self.assertIn('unverified_directory', self.reasons(self.gate(commit, 1)))
+
+    def test_a_removed_undeclared_file_keeps_its_directory_unverified(self):
+        self.write('pkg/old.txt')
+        self.commit(message='old')
+        self.step['effects']['writes'] = ['pkg', 'pkg/new.txt']
+        self.step['verify'] = [['file', 'pkg/new.txt']]
+        self.mission_done(lambda: ((self.root / 'pkg/old.txt').unlink(), self.write('pkg/new.txt')))
+        self.assertEqual(self.reasons(self.gate(self.commit(), 1)), {'unverified_directory'})
+
     def test_a_linked_parent_is_still_unavailable(self):
         from mission_control.observations import observe_artifact, observe_file
         self.write('real/x.txt')

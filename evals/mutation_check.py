@@ -17,6 +17,8 @@ PACKAGE = 'scripts/mission_control/'
 HINTS = ROOT / 'evals/mutation_hints.json'
 # name, file, original text, replacement. Each must be caught by at least one test.
 MUTANTS = (
+    ('undeclared_file_in_directory', 'gate.py', 'and below <= declared', ''),
+    ('unproven_directory_files', 'gate.py', '[*committed, *changed, *others]', 'committed'),
     ('missing_cited_file', 'coverage.py', 'if not cited_files_present(basis, refs):', 'if False:'),
     ('absent_evidence_still_valid', 'coverage.py', 'current = cited_files_present(basis, evidence) and review',
      'current = review'),

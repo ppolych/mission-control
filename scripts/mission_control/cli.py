@@ -72,7 +72,7 @@ def run_report(contract, state, args, root):
         from .validation import validate
         proposed = json.loads(Path(args.contract).read_text(encoding='utf-8-sig'))
         validate(proposed)
-        validate_known_fields(proposed)
+        validate_known_fields(proposed, state.get('workspace'))
         report = revision_diff(contract, proposed)
     print(json.dumps(report, indent=2))
     return 0
@@ -174,7 +174,7 @@ def run_mission_command(args, root):
             from .transitions import preflight_init
             proposed = json.loads(Path(args.contract).read_text(encoding='utf-8-sig'))
             validate(proposed)
-            validate_known_fields(proposed)
+            validate_known_fields(proposed, args.workspace)
             from .discipline import require_decided
             require_decided(proposed)
             preflight_init(proposed, args, root)
@@ -194,7 +194,7 @@ def run_mission_command(args, root):
             contract = json.loads(read_bounded(root / 'contract.json', MAX_STATE_BYTES)[0].decode('utf-8-sig'))
         validate(contract)
         if command == 'init' and args.contract:
-            validate_known_fields(contract)
+            validate_known_fields(contract, args.workspace)
             from .discipline import require_decided
             require_decided(contract)
         path = root / 'state/progress.json'

@@ -7,7 +7,7 @@ from gate_fixture import GateBase
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from mission_control.census import reconcile  # noqa: E402
-from mission_control.validation_tier import grade  # noqa: E402
+from mission_control.validation_tier import grade, shortfall  # noqa: E402
 
 
 def census(argv, output, *expected):
@@ -39,6 +39,25 @@ class Outcomes(unittest.TestCase):
         rows = [('run', 'TestA/empty_(nil)'), ('pass', 'TestA/empty_(nil)'), ('run', 'TestB'), ('pass', 'TestB')]
         events = ''.join('{"Action":"%s","Package":"m","Test":"%s"}\n' % row for row in rows) + '{"Action":"pass","Package":"m"}\n'
         self.assertTrue(census(['go', 'test', '-json', '.'], events, 'm::TestB')['satisfied'])
+
+    def test_a_line_ends_only_at_a_newline(self):
+        rows = ['{"Action":"run","Package":"m","Test":"TestB"}', '{"Action":"output","Package":"m","Test":"TestB","Output":"x\u0085y\\n"}',
+                '{"Action":"pass","Package":"m","Test":"TestB"}', '{"Action":"pass","Package":"m"}']
+        for end in ('\n', '\r\n'):
+            self.assertTrue(census(['go', 'test', '-json', '.'], end.join(rows) + end, 'm::TestB')['satisfied'])
+
+    def test_skipped_subtests_do_not_hide_the_tests_that_passed(self):
+        dashes = '\n' + '-' * 70 + '\n'
+        plain = '.sss' + dashes + 'Ran 2 tests in 0.001s\n\nOK (skipped=3)\n'
+        command = ['exit0', 'python3', '-m', 'unittest']
+        self.assertEqual(grade(command, plain)['passed'], 1)
+        verbose = ('test_a (t.T.test_a) ... ok\ntest_b (t.T.test_b) ... \n  test_b (t.T.test_b) (p=1) ... skipped \'x\'\n'
+                   '  test_b (t.T.test_b) (p=2) ... skipped \'x\'\n' + dashes + 'Ran 2 tests in 0.001s\n\nOK (skipped=2)\n')
+        self.assertEqual(grade(command, verbose)['passed'], 1)
+        for only in ('s' + dashes + 'Ran 1 test in 0.001s\n\nOK (skipped=1)\n', 'Ran 1 test in 0.001s\n\nOK (skipped=1)\n'):
+            record = grade(command, only)
+            self.assertEqual(record['tier'], 'build_only')
+            self.assertIn('skips a subTest', shortfall(record))
 
 
 class Bytecode(GateBase):

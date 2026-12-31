@@ -140,7 +140,21 @@ def artifact_result(workspace, prefix, entries, name, receipt, uncommitted):
     return blob_result(workspace, entry, receipt)
 
 
-PASSING_ARTIFACTS = ('content_match', 'deletion_match', 'out_of_commit_not_certified')
+def files_all_declared(workspace, prefix, commit, name, writes, changed):
+    """A directory proves nothing itself, but it passes when each file that matters in it is declared and judged alone.
+
+    That is every file the commit holds there, every path there changed since the base, and every file outside git."""
+    from .observations import DERIVED
+    directory = commit_path(prefix, name)
+    committed = null_separated(run_git(workspace, 'ls-tree', '-r', '-z', '--name-only', '--full-tree', commit, '--', directory))
+    others = [prefix + item for item in null_separated(run_git(workspace, 'ls-files', '-z', '--others', '--', name))
+              if not any(part in DERIVED for part in item.split('/'))]
+    declared = {commit_path(prefix, item) for item in writes}
+    below = {item for item in [*committed, *changed, *others] if item.startswith(directory + '/')}
+    return any(item.startswith(directory + '/') for item in committed) and below <= declared
+
+
+PASSING_ARTIFACTS = ('content_match', 'deletion_match', 'files_declared', 'out_of_commit_not_certified')
 
 
 def resolve_commit(workspace, value):
@@ -190,17 +204,18 @@ def no_change_problems(contract, state, names, prefix):
 
 
 def range_problems(contract, state, workspace, commit, prefix, root):
+    """Return the problems and every path changed since the base."""
     from .scope_check import covered, excluded, mission_relative
     base = state.get('mission_base', {})
     if base.get('status') == 'commit':
         start = base['commit']
         run_git(workspace, 'cat-file', '-e', start + '^{commit}')
         if run_git(workspace, 'merge-base', '--is-ancestor', start, commit, ok=(0, 1)).returncode:
-            return [{'reason': 'base_not_ancestor', 'detail': 'The recorded base is not an ancestor of this commit.'}]
+            return [{'reason': 'base_not_ancestor', 'detail': 'The recorded base is not an ancestor of this commit.'}], []
     elif base.get('status') == 'empty':
         start = text(run_git(workspace, 'hash-object', '-t', 'tree', '--stdin'))
     else:
-        return [{'reason': 'no_base', 'detail': 'No starting commit was recorded for this mission.'}]
+        return [{'reason': 'no_base', 'detail': 'No starting commit was recorded for this mission.'}], []
     names = null_separated(run_git(workspace, 'diff', '--name-only', '-z', '--no-renames', '--ignore-submodules=none', '--no-ext-diff', start, commit))
     writes = declared_writes(contract)
     mission = mission_relative(root, workspace)
@@ -221,7 +236,7 @@ def range_problems(contract, state, workspace, commit, prefix, root):
                          'detail': 'Paths changed since the recorded base are not declared writes; who changed them is unknown. '
                                    'Do not drop a needed file to pass: report the result as not certified, or declare the '
                                    'path as a write through revise and verify it in the new mission.'})
-    return problems
+    return problems, names
 
 
 def scope_summary(contract, state):
@@ -303,7 +318,8 @@ def gate_report(contract, state, commit_value, root, remote_sha=None):
     if scope['status'] != 'performed':
         problems.append({'reason': 'scope_check_not_performed', 'steps': scope['steps'],
                          'detail': 'The scope check did not complete, so it cannot count as passed.'})
-    problems.extend(range_problems(contract, state, workspace, commit, prefix, root))
+    found, changed = range_problems(contract, state, workspace, commit, prefix, root)
+    problems.extend(found)
     exact_steps = [step for step in contract['steps'] if 'validation' in step]
     if exact_steps:
         from .workspace_identity import commit_tree
@@ -323,6 +339,11 @@ def gate_report(contract, state, commit_value, root, remote_sha=None):
     for name in writes:
         result = artifact_result(workspace, prefix, entries, name, receipts.get(name), uncommitted)
         item = {'path': name, 'result': result}
+        if result == 'unverified_directory':
+            if files_all_declared(workspace, prefix, commit, name, writes, changed):
+                item['result'] = result = 'files_declared'
+            else:
+                item['detail'] = 'Declare each file of the directory as a write too, so that a receipt proves its content.'
         if result == 'content_mismatch':
             item['detail'] = MISMATCH_DETAIL
         artifacts.append(item)

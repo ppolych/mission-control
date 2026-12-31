@@ -8,8 +8,8 @@ STEP_FIELDS = {'id', 'description', 'depends_on', 'verify', 'verify_timeout', 'r
                'test_first', 'test_first_exempt', 'manual_only', 'validation'}
 
 
-def validate_known_fields(contract):
-    """Refuse misspelled fields in new drafts; frozen contracts are not rechecked."""
+def validate_known_fields(contract, workspace=None):
+    """Refuse misspelled fields in new drafts; frozen contracts are not rechecked. Paths belong to workspace, or here."""
     def unknown(values, allowed):
         return sorted(key for key in values if key not in allowed and not key.startswith('_'))
     names = unknown(contract, CONTRACT_FIELDS)
@@ -20,7 +20,7 @@ def validate_known_fields(contract):
     if names:
         raise ValueError('unknown contract fields: ' + ', '.join(names) + '; check spelling or prefix comments with _')
     from .discipline import validate_draft_fields
-    validate_draft_fields(contract)
+    validate_draft_fields(contract, workspace)
 
 
 def relative_path(value, allow_workspace_root=False):

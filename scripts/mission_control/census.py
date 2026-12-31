@@ -11,6 +11,11 @@ NAME = re.compile(r'[\w./:@+\-\[\]#=,]+')
 UNSUPPORTED = 'named census needs go test -json, python -m unittest -v, pytest -v or cargo test with named output'
 
 
+def output_lines(output):
+    """Lines as the runner wrote them; str.splitlines also splits at characters a test may print, such as U+0085."""
+    return output.replace('\r\n', '\n').removesuffix('\n').split('\n')
+
+
 def runner(check):
     if not isinstance(check, list) or check[0] != 'exit0' or not is_test_runner(check[1:]):
         return None
@@ -50,7 +55,7 @@ def go_events(output):
     """Use terminal JSON actions for individual tests, never package summaries or Output strings."""
     from .publication import unique_fields
     outcomes, running, packages, closed = [], set(), set(), set()
-    for line in output.splitlines():
+    for line in output_lines(output):
         try:
             event = json.loads(line, object_pairs_hook=unique_fields)
         except (ValueError, RecursionError):
@@ -104,7 +109,7 @@ def unittest_events(output):
 def cargo_events(output):
     """Only libtest rows inside a run count. Ignore captured stdout and require matching totals."""
     outcomes, group, complete, captured = [], None, True, False
-    for line in output.splitlines():
+    for line in output_lines(output):
         start = re.fullmatch(r'running (\d+) tests?', line)
         row = re.fullmatch(r'test (.+?)(?: - should panic)? \.\.\. (ok|FAILED|ignored)(?:, .*)?', line)
         summary = re.fullmatch(r'test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored'
@@ -140,7 +145,7 @@ def pytest_events(output):
     rows = re.findall(r'^(\S+::[^\s\[]+(?:\[[^\n]*?\])?) (PASSED|FAILED|ERROR|SKIPPED)\b', output, re.M)
     outcomes = [(name, {'PASSED': 'pass', 'FAILED': 'fail', 'ERROR': 'fail', 'SKIPPED': 'skip'}[result])
                 for name, result in rows]
-    summaries = [summary for line in output.splitlines() if (summary := summary_line_counts(line)) is not None]
+    summaries = [summary for line in output_lines(output) if (summary := summary_line_counts(line)) is not None]
     counts = tuple(sum(result == k for _, result in outcomes) for k in ('pass', 'fail', 'skip'))
     return outcomes, bool(len(summaries) == 1 and summaries[0][:3] == counts and 'xfailed' not in output and 'xpassed' not in output)
 
