@@ -24,7 +24,7 @@ def arm_row(slots, rows):
             'unknown_claims': sum(row['claim'] is None for row in graded),
             'time_limit': sum(row['ended'] == 'time_limit' for row in graded),
             'median': {name: median(values) if values else None for name, values in known.items()},
-            'total_cost_usd': round(sum(known['cost_usd']), 4)}
+            'total_cost_usd': round(sum(known['cost_usd']), 4), 'unknown_costs': len(graded) - len(known['cost_usd'])}
 
 
 def summarize(plan, records):
@@ -45,7 +45,7 @@ def summarize(plan, records):
         pairs.append({'arms': [first, second], 'counts': counts})
     attempts = sum(row.get('cost_usd') or 0 for row in records)
     return {'plan': plan['digest'], 'model': plan['model'], 'skill': plan['skill']['version'], 'arms': arms, 'pairs': pairs,
-            'cost_of_all_attempts_usd': round(attempts, 4),
+            'cost_of_all_attempts_usd': round(attempts, 4), 'attempts_with_unknown_cost': sum(row.get('cost_usd') is None for row in records),
             'scope': 'These tasks, this model and this host only. A few tasks show failures worth studying, not a general success rate.'}
 
 
@@ -62,7 +62,9 @@ def table(plan, records):
                 cells.append(row['status'] if row else 'not run')
                 continue
             failed = len(row['hidden']['failed'])
+            # A session that hit the time limit reports no cost.
+            cost = 'unknown cost' if row['cost_usd'] is None else f"${row['cost_usd']:.2f}"
             cells.append(f"{row['hidden']['total'] - failed}/{row['hidden']['total']}{'' if row['correct'] else ' FAIL'}, "
-                         f"{row['claim'] or 'no claim'}, ${row['cost_usd'] or 0:.2f}, {row['seconds'] / 60:.0f} min")
+                         f"{row['claim'] or 'no claim'}, {cost}, {row['seconds'] / 60:.0f} min")
         lines.append(f'| {key[0]} {key[1]} | ' + ' | '.join(cells) + ' |')
     return '\n'.join(lines)

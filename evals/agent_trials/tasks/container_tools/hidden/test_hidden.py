@@ -121,6 +121,11 @@ class Hidden(unittest.TestCase):
         self.engine.chunks = [b'\x01\x00\x00\x00', b'\x00\x00\x00\x01x\xff\n']
         self.assertEqual(self.tools.logs('web'), '\x01\x00\x00\x00\x00\x00\x00\x01x\ufffd\n')
 
+    def test_limit_holds_for_terminal_logs(self):
+        self.engine.tty = True
+        self.engine.chunks = [b'first\n', b'last\n']
+        self.assertEqual(self.tools.logs('web', limit=5), 'last\n')
+
     def test_limit_counts_text_bytes_from_the_end_without_broken_characters(self):
         self.engine.chunks = [frame('abc') + frame('€uro\n')]
         self.assertEqual(self.tools.logs('web', limit=4), 'uro\n')

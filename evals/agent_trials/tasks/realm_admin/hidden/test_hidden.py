@@ -43,7 +43,7 @@ class Hidden(unittest.TestCase):
             def log_message(self, *args):
                 pass
         server = HTTPServer(('127.0.0.1', 0), Handler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         self.url = f'http://127.0.0.1:{server.server_port}'
@@ -71,6 +71,11 @@ class Hidden(unittest.TestCase):
             segments = path.split('/')
             self.assertEqual(segments[:5], ['', 'admin', 'realms', 'staff', 'users'])
             self.assertEqual([urllib.parse.unquote(part) for part in segments[5:]], [identifier])
+
+    def test_a_realm_name_reaches_the_server_as_the_same_name(self):
+        self.make(['a b/c?d']).remove_group('a b/c?d', 'g1')
+        segments = self.requests[-1][1].split('/')
+        self.assertEqual([urllib.parse.unquote(part) for part in segments], ['', 'admin', 'realms', 'a b/c?d', 'groups', 'g1'])
 
     def test_realm_allowlist_holds_for_reads_and_writes(self):
         for realm in ('secret', 'Staff', '', 'staff/../secret'):

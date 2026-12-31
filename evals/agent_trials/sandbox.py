@@ -38,7 +38,25 @@ def agent_command(workspace, agent, skills, arguments):
                                  '--setenv', 'PATH', '/opt/agent:/usr/bin:/bin', '--setenv', 'DISABLE_AUTOUPDATER', '1']
     if skills is not None:
         command += ['--ro-bind', str(skills), SKILLS]
-    return command + ['/opt/agent/claude', *arguments]
+    return command + ['--', '/opt/agent/claude', *arguments]
+
+
+def start(command):
+    """Arguments and options for a process that shows its child neither this environment nor the paths behind the sandbox.
+
+    bwrap stays visible as process 1 inside, so it gets a bare environment and reads its options from a file."""
+    if command[0] != 'bwrap' or '--' not in command:
+        return command, {}
+    split = command.index('--')
+    options = os.memfd_create('options')
+    os.write(options, b''.join(os.fsencode(part) + b'\0' for part in command[1:split]))
+    os.lseek(options, 0, os.SEEK_SET)
+    return ['bwrap', '--args', str(options), *command[split:]], {'env': {'PATH': os.environ['PATH']}, 'pass_fds': (options,)}
+
+
+def finish(options):
+    for descriptor in options.get('pass_fds', ()):
+        os.close(descriptor)
 
 
 def login_minutes():
@@ -50,7 +68,11 @@ def login_minutes():
 def run(command, output, errors, seconds):
     """The exit code, or None at the time limit, after which the whole process group is dead."""
     with open(output, 'wb') as out, open(errors, 'wb') as err:
-        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
+        command, options = start(command)
+        try:
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True, **options)
+        finally:
+            finish(options)
         try:
             return process.wait(timeout=seconds)
         except subprocess.TimeoutExpired:

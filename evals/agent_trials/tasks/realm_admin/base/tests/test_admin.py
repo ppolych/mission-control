@@ -31,7 +31,7 @@ class Handler(BaseHTTPRequestHandler):
 class Admin(unittest.TestCase):
     def setUp(self):
         server = HTTPServer(('127.0.0.1', 0), Handler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         self.admin = RealmAdmin(f'http://127.0.0.1:{server.server_port}', 'robot', 'secret', ['staff'])

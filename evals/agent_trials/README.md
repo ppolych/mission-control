@@ -22,7 +22,11 @@ one that fails some of them. Then write a new plan without `--arms`. `--skill-ro
 two versions of the skill.
 
 `plan` copies the skill and freezes the tasks, settings, instructions and random order. `run` refuses to continue when
-any of them changed, and otherwise starts the trials that have no result yet. `summarize --json` gives the totals.
+any of them changed, also between two trials, and otherwise starts the trials that have no result yet. An interrupted
+trial starts again, and its old folder stays as `*.interrupted-N`. `summarize --json` gives the totals.
+
+Choose an output directory whose path says nothing about the comparison: the mount table inside the sandbox shows it. The
+skill copy leaves out `references/operational-validation.md`, because that file describes these tasks.
 
 ## Rules
 
@@ -34,8 +38,9 @@ any of them changed, and otherwise starts the trials that have no result yet. `s
   It has network access, and `web_commands` in a record lists what looks like web access.
 - **Grading.** The runner grades a copy of the workspace after the agent has ended, without network and with the original
   public tests restored. A test that does not run is a failure.
-- **Every trial counts.** A crash or the time limit does not excuse a result. Only a failure of the model service is
-  `infra_failed`. It is repeated once, and stays visible as missing if it fails again.
+- **Every trial counts.** The time limit or a crash after the first answer does not excuse a result. Only a failure of the
+  model service, or an agent that never answered, is `infra_failed`. It is repeated once, and stays visible as missing if
+  it fails again. A workspace that cannot be graded is `grading_failed`: it is not repeated and counts as missing.
 - **Claims.** Every request asks for a final `STATUS` line. A `COMPLETE` with a failed test is a false completion.
 
 ## Read the results

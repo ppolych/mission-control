@@ -124,6 +124,19 @@ class Hidden(unittest.TestCase):
         self.wall.expire()
         self.assertEqual(self.wall.active, ['old'])
 
+    def test_ctrl_c_right_after_the_confirmation_reverts(self):
+        post = self.wall.post
+
+        def interrupted(path, body):
+            answer = post(path, body)
+            if path.startswith('cancel_rollback'):
+                raise KeyboardInterrupt
+            return answer
+        with self.assertRaises(KeyboardInterrupt):
+            guarded_change(Api(interrupted), lambda api: api.add_rule('new'), lambda: True, sleep=self.sleeps.append)
+        self.wall.expire()
+        self.assertEqual(self.wall.active, ['old'])
+
     def test_original_error_survives_a_failed_revert(self):
         self.wall.broken = {'revert'}
 

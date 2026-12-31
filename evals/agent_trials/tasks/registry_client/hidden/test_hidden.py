@@ -90,7 +90,7 @@ class Hidden(unittest.TestCase):
             def log_message(self, *args):
                 pass
         server = HTTPServer(('127.0.0.1', 0), Handler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         self.client = DepotClient(f'http://127.0.0.1:{server.server_port}', 'robot', 'secret')

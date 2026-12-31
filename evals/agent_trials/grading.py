@@ -1,7 +1,9 @@
 """Grade a finished workspace with tests that the agent never had."""
 import ast
+import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -52,16 +54,41 @@ def execute(tree, tests, isolated):
             where = sandbox.WORKSPACE + '/' + str(tests.relative_to(tree)) if inside else '/opt/checks'
             command = sandbox.base(tree, network=False)
             command += [] if inside else ['--ro-bind', str(tests), '/opt/checks']
-            command += ['--bind', directory, '/opt/log', '--setenv', 'PATH', '/usr/bin:/bin', '/usr/bin/python3', '-B', '-c', HARNESS,
+            command += ['--bind', directory, '/opt/log', '--setenv', 'PATH', '/usr/bin:/bin', '--', '/usr/bin/python3', '-B', '-c', HARNESS,
                         where, sandbox.WORKSPACE, '/opt/log/log']
         else:
             command = [sys.executable, '-B', '-c', HARNESS, str(tests), str(tree), str(log)]
+        command, options = sandbox.start(command)
         try:
-            subprocess.run(command, cwd=tree, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=SECONDS)
+            subprocess.run(command, cwd=tree, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=SECONDS, **options)
         except subprocess.TimeoutExpired:
             pass
+        finally:
+            sandbox.finish(options)
         rows = [line.split() for line in log.read_text(encoding='utf-8').splitlines()]
         return {name for result, name in rows if result == 'pass'} - {name for result, name in rows if result == 'fail'}
+
+
+def uncopied(directory, names):
+    """Besides the ignored names: pipes, sockets and what cannot be read. A test that needs one fails, and nothing crashes."""
+    skipped = set(IGNORED(directory, names))
+    for name in set(names) - skipped:
+        path = os.path.join(directory, name)
+        mode = os.lstat(path).st_mode
+        if not stat.S_ISLNK(mode) and not (stat.S_ISREG(mode) and os.access(path, os.R_OK)
+                                           or stat.S_ISDIR(mode) and os.access(path, os.R_OK | os.X_OK)):
+            skipped.add(name)
+    return skipped
+
+
+def copy_delivery(workspace, tree):
+    """A copy whose directories can be changed, whatever modes the agent left."""
+    shutil.copytree(workspace, tree, ignore=uncopied, symlinks=True)
+    for directory, _, _ in os.walk(tree):
+        os.chmod(directory, 0o700)
+    tests = tree / 'tests'
+    if tests.is_symlink() or tests.is_file():
+        tests.unlink()
 
 
 def grade(task, workspace, isolated=True):
@@ -69,7 +96,7 @@ def grade(task, workspace, isolated=True):
     source = TASKS / task
     with tempfile.TemporaryDirectory() as directory:
         tree = Path(directory).resolve() / 'app'
-        shutil.copytree(workspace, tree, ignore=IGNORED, symlinks=True)
+        copy_delivery(workspace, tree)
         changed = [str(path.relative_to(source / 'base')) for path in sorted((source / 'base/tests').rglob('*.py'))
                    if not (tree / path.relative_to(source / 'base')).is_file()
                    or (tree / path.relative_to(source / 'base')).read_bytes() != path.read_bytes()]

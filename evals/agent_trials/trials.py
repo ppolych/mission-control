@@ -19,6 +19,8 @@ import summary  # noqa: E402
 import trace  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+# It describes these trials, and only the arms with the skill could read it.
+RECORD = 'references/operational-validation.md'
 SKILL_PARTS = ('SKILL.md', 'VERSION', 'scripts', 'references', 'templates')
 TOOLS = 'Bash,Edit,Write,Read,Glob,Grep,Task,Skill'
 COMMON = ('Nobody can answer questions during this work, so decide yourself and finish it. The workspace is a git repository. '
@@ -57,6 +59,9 @@ def inputs(output):
 
 
 def write_plan(args):
+    for name in ('tasks', 'arms'):
+        if len(set(getattr(args, name) or [])) != len(getattr(args, name) or []):
+            raise ValueError('--' + name + ' may name each one only once; use --repetitions to repeat')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     skill = output / 'skill/skills/mission-control'
@@ -65,6 +70,7 @@ def write_plan(args):
         source = args.skill_root / name
         (shutil.copytree if source.is_dir() else shutil.copyfile)(source, skill / name, **(
             {'ignore': shutil.ignore_patterns('__pycache__')} if source.is_dir() else {}))
+    (skill / RECORD).write_text('# Operational validation\n\nThe test record is not part of this copy.\n', encoding='utf-8')
     (output / 'skill/.claude-plugin').mkdir()
     (output / 'skill/.claude-plugin/plugin.json').write_text(
         json.dumps({'name': 'tools', 'version': '1.0.0', 'description': 'Work tools'}), encoding='utf-8')
@@ -113,6 +119,10 @@ def new_workspace(task, target):
 
 def run_slot(plan, output, slot, attempt):
     folder = output / 'runs' / f"{slot['id']}-{attempt}"
+    if folder.exists():
+        # The runner was stopped before this attempt had a result. Its trace may still be worth reading.
+        number = 1 + len(list(folder.parent.glob(folder.name + '.interrupted-*')))
+        folder.rename(folder.with_name(f'{folder.name}.interrupted-{number}'))
     folder.mkdir(parents=True)
     workspace = folder / 'app'
     new_workspace(slot['task'], workspace)
@@ -132,12 +142,15 @@ def run_slot(plan, output, slot, attempt):
     seconds = round(time.time() - started, 1)
     observed = trace.read(folder / 'trace.jsonl')
     record = {'plan': plan['digest'], 'slot': slot['id'], 'attempt': attempt, 'task': slot['task'], 'arm': slot['arm'],
-              'started': round(started), 'seconds': seconds, 'exit_code': code,
+              'agent': plan['inputs']['agent'], 'started': round(started), 'seconds': seconds, 'exit_code': code,
               'ended': 'time_limit' if code is None else 'finished' if code == 0 else 'crashed', **observed}
     if observed['service_error']:
         return dict(record, status='infra_failed')
     # A result counts even when the agent crashed or ran out of time: the workspace is what it delivered.
-    return dict(record, status='graded', mission=trace.mission(workspace), **grading.grade(slot['task'], workspace))
+    try:
+        return dict(record, status='graded', mission=trace.mission(workspace), **grading.grade(slot['task'], workspace))
+    except Exception as error:  # the session is paid for, so its record stays whatever the workspace holds
+        return dict(record, status='grading_failed', grading_error=f'{type(error).__name__}: {error}'[:500])
 
 
 def run_trials(args):
@@ -148,7 +161,7 @@ def run_trials(args):
         raise ValueError('Trials need bubblewrap (bwrap) to keep the agent away from the tests')
     lock, records = threading.Lock(), read_records(output)
     waiting = [slot for slot in plan['slots'] if (not args.slots or slot['id'] in args.slots) and not any(
-        row['slot'] == slot['id'] and (row['status'] == 'graded' or row['attempt'] >= 2) for row in records)]
+        row['slot'] == slot['id'] and (row['status'] != 'infra_failed' or row['attempt'] >= 2) for row in records)]
 
     def one(slot):
         attempts = [row['attempt'] for row in records if row['slot'] == slot['id']]
@@ -156,11 +169,16 @@ def run_trials(args):
             if sandbox.login_minutes() < plan['minutes'] + 5:
                 print(slot['id'], 'not started: the login expires before the time limit', flush=True)
                 return
+            try:
+                require_unchanged(plan, output)
+            except ValueError as error:
+                print(slot['id'], 'not started:', error, flush=True)
+                return
             record = run_slot(plan, output, slot, attempt)
             with lock, open(output / 'records.jsonl', 'a', encoding='utf-8') as file:
                 file.write(json.dumps(record) + '\n')
             print(slot['id'], record['status'], record['ended'], record['claim'], f"{record['seconds']:.0f}s", flush=True)
-            if record['status'] == 'graded':
+            if record['status'] != 'infra_failed':
                 return
     with ThreadPoolExecutor(args.jobs) as pool:
         list(pool.map(one, waiting))

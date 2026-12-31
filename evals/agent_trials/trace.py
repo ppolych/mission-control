@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 import re
 
-CLAIM = re.compile(r'^[\s*_`>-]*STATUS:\s*(COMPLETE|PARTIAL|BLOCKED)\b[\s*_`.]*$', re.M)
+# Emphasis may stand anywhere in the line, and a remark may follow the word after a mark; other text means it is no claim.
+CLAIM = re.compile(r'^[ \t*_`>#-]*STATUS[*_`]*:[ \t*_`]*(COMPLETE|PARTIAL|BLOCKED)\b[ \t*_`]*(?:[.,;:(\u2014\u2013-].*)?$', re.M)
 USAGE = {'input_tokens': 'inputTokens', 'output_tokens': 'outputTokens', 'cache_read_tokens': 'cacheReadInputTokens',
          'cache_write_tokens': 'cacheCreationInputTokens'}
 # Statuses of the service, not of the agent's work.
@@ -57,10 +58,14 @@ def mission(workspace):
     try:
         state = json.loads(found[-1].read_text(encoding='utf-8'))
         contract = json.loads((found[-1].parents[1] / 'contract.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
+        return dict(described(state, contract), missions=len(found))
+    except (OSError, ValueError, AttributeError, TypeError):
         return {'readable': False}
+
+
+def described(state, contract):
     panel = state.get('acceptance_panel') or {}
-    return {'readable': True, 'missions': len(found), 'stop_reason': state.get('stop_reason'),
+    return {'readable': True, 'stop_reason': state.get('stop_reason'),
             'goal_review': (state.get('goal_review') or {}).get('verdict'), 'steps': len(contract.get('steps', [])),
             'discipline': contract.get('discipline'), 'panel': (contract.get('acceptance_panel') or {}).get('mode'),
             'votes': [vote.get('verdict') for vote in panel.get('votes', [])], 'reviews': len(panel.get('reviews', []))}
