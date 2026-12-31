@@ -142,7 +142,8 @@ def review_brief(contract, workspace=None):
             'are silent, the agent decides, so a detail that it settled is not a difference, and neither are different wording with '
             'the same meaning, style, the split into steps or rules about how to run the work. Give at most three, the most '
             'serious first: the words of the request, what the contract says, and a case in ordinary use where the two give '
-            'different results. There is no second review, so be complete within these limits. '
+            'different results, each in at most 60 words. There is no second review, so be complete within these limits, and leave out '
+            'what you found in order. '
             'End your reply with exactly these two lines, the second in one of its two forms. Add nothing after FAITHFUL:\n'
             'DRAFT: ' + draft_name(contract) + '\nCONTRACT: FAITHFUL\nCONTRACT: DIFFERS - <the differences, in short>\n')
 

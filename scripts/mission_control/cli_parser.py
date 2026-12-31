@@ -65,7 +65,7 @@ FLAGS = (
     ('--retry-after', {'type': float, 'help': 'seconds the service asked to wait'}),
     ('--source-root', {'help': 'source directory for impact or analysis commands'}),
     ('--symbol', {'help': 'symbol to locate with impact'}),
-    ('--evidence-kind', {'action': 'append', 'help': 'proof type declared by a criterion review'}),
+    ('--evidence-kind', {'action': 'append', 'help': 'proof type of a criterion review: existence, content, behavior, integration, manual or source'}),
     ('--record', {'help': 'lesson record file for lesson-audit'}),
     ('--as-of', {'help': 'ISO timestamp for lesson-audit'}),
     ('--policy', {'help': 'analysis policy label'}),
@@ -74,25 +74,16 @@ FLAGS = (
     ('--report', {'help': 'derived report file for cache-save'}),
     ('--redacted', {'action': 'store_true', 'help': 'assert the cached report holds no raw payloads'}),
     ('--max-age', {'type': int, 'default': 86400, 'help': 'cache age limit in seconds'}),
-    ('--compact', {'action': 'store_true', 'help': 'handoff: at most five step rows; coverage: detail for open criteria only'}),
+    ('--compact', {'action': 'store_true', 'help': 'handoff, status: at most five step rows; coverage: detail for open criteria only'}),
     ('--role', {'choices': ['researcher', 'tester', 'skeptic', 'reviewer', 'worker', 'contract'], 'help': 'brief: the subagent role to write a prompt for'}),
     ('--advisory', {'action': 'store_true', 'help': 'validate only: emit deterministic structural warnings without changing validation'}),
 )
 
 
 def build_parser():
-    groups = '\n'.join(f'  {name}: {", ".join(commands)}' for name, commands in COMMAND_GROUPS)
-    epilog = ('Commands:\n' + groups + '\n\n'
-              'Normal flow: validate, init, start, work, assess, verify, criterion-review, finish, goal-review.\n'
-              'Exit codes: 0 success; 1 refusal, check failure or exhausted work; '
-              '2 invalid input or transition; 3 waiting for a controlled-step decision.\n'
-              'Wrappers: verify.sh runs ad hoc checks; no_progress.sh records repeated calls.\n'
-              'VERIFY_TIMEOUT sets the default check timeout (60 seconds); step verify_timeout overrides it.\n'
-              'See references/commands-lifecycle.md and the other command references.')
-    parser = argparse.ArgumentParser(prog='mission.py', epilog=epilog,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter,
-                                     usage='%(prog)s COMMAND [options]')
-    parser.add_argument('command', choices=COMMANDS, metavar='COMMAND', help='see the command list below')
+    # cli_help.py answers --help, so the parser only parses.
+    parser = argparse.ArgumentParser(prog='mission.py', add_help=False, usage='%(prog)s COMMAND [options]; COMMAND --help lists its options')
+    parser.add_argument('command', choices=COMMANDS, metavar='COMMAND')
     for name, options in FLAGS:
         parser.add_argument(name, **options)
     return parser
@@ -117,8 +108,8 @@ def reject_misplaced_flags(args):
         raise ValueError('--save is only for brief')
     if args.role and args.command != 'brief':
         raise ValueError('--role is only for brief')
-    if args.compact and args.command not in ('handoff', 'coverage'):
-        raise ValueError('--compact is only for handoff and coverage; for a short state use handoff --compact')
+    if args.compact and args.command not in ('handoff', 'coverage', 'status'):
+        raise ValueError('--compact is only for handoff, status and coverage')
     if args.already_satisfied and args.command != 'verify':
         raise ValueError('--already-satisfied is only for verify')
     if args.commit and args.command != 'gate':

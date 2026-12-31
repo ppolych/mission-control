@@ -51,9 +51,10 @@ def compact_handoff(report):
     result = {key: report[key] for key in keys}
     summary = report['completion_summary']
     details = summary['limitations']
-    result['completion_summary'] = dict(summary, limitations=details[:5],
-                                        acceptance_panel=compact_panel(summary['acceptance_panel']),
-                                        omitted_limitations=max(0, len(details) - 5))
+    shown = dict(summary, limitations=details[:5], acceptance_panel=compact_panel(summary['acceptance_panel']),
+                 omitted_limitations=max(0, len(details) - 5))
+    result['completion_summary'] = {key: value for key, value in shown.items() if value not in (None, [], {})
+                                    and (value != 0 or not key.startswith('omitted') and key != 'open_scope_count')}
     result.update(compact=True, step_counts=counts, next_ready_step=ready,
                   steps={key: compact_row(steps[key]) for key in selected},
                   omitted_steps=len(steps) - len(selected),

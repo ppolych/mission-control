@@ -108,6 +108,15 @@ class Identity(PanelFixture):
         self.ok(*argv)
         self.assertEqual(self.advice()['argv'][0], 'skeptic-record')
 
+    def test_recording_a_vote_does_not_repeat_its_text(self):
+        self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'skeptics': 1}))
+        gap = 'AC-1 returns 1 ' + 'where the request says 2 ' * 12
+        recorded = self.reply('skeptic-record', 'Voter 1\nVERDICT: REFUTED - ' + gap)
+        self.assertLess(len(recorded.stdout), 260)
+        self.assertNotIn('AC-1 returns 1', recorded.stderr)
+        self.assertIn('Fix what the refuting votes name', recorded.stderr)
+        self.assertIn(gap.strip(), self.advice()['note'])
+
     def test_a_formatted_vote_counts_and_a_repeated_one_is_named(self):
         self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'skeptics': 3, 'review': False}))
         for number, line in enumerate(('**VERDICT: NOT_REFUTED**', 'VERDICT: NOT_REFUTED.', '**VERDICT:** REFUTED - AC-1 returns 1')):

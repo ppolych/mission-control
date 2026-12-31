@@ -9,16 +9,15 @@ metadata:
 
 # Mission Control
 
-Version 0.4.2.29. Requires Python 3.11+, Bash, and Unix locking on Linux, WSL2,
-or macOS. For WSL paths and setup, read [WSL guidance](references/wsl.md).
+Version 0.4.2.29. Requires Python 3.11+, Bash, and Unix locking on Linux, WSL2 or macOS.
 Preserve the user's scope, existing authorization, and host permissions.
 
 ## Activate the controller
 
 Before you change a project, have a mission with a started step. If `.mission/` holds a checkpoint, run
-`handoff --compact` and continue it (`brief --role worker --step ID` shows the whole step); do not resume or start a competing mission just to refresh context. Otherwise
-inspect, draft the complete contract, then `validate`, `init` and `start`. Only the mission root may be written before
-`start`. Read-only requests need no mission. Claim completion only from controller results, never from narration.
+`handoff --compact` and continue it (`brief --role worker --step ID` shows the whole step); do not resume or start a
+competing mission just to refresh context. Otherwise inspect, draft the complete contract, then `validate`, `init` and
+`start`. Only the mission root may be written before `start`. Read-only requests need no mission. Claim completion only from controller results, never from narration.
 Existing authority applies without extra approvals. Never delete the mission root. Report every refusal in your final message.
 Read [controller activation](references/controller-activation.md) only for an interrupted or malformed mission.
 
@@ -30,7 +29,8 @@ waive this: use [the short path](#small-changes). If you will not use it, say so
 Set `SKILL` to this skill's absolute directory; if the host gives a Windows path and Bash runs in WSL, use
 `SKILL=$(wslpath -u 'C:\path\to\skill')`. Never search the whole filesystem with `find /`, and tell subagents so: on WSL it
 crawls the Windows drive. Hosts such as Nestor refuse file tools outside the workspace, so read skill files with `cat` through
-Bash, and write drafts inside the mission root. Every command takes `--mission PATH` when the root is not `.mission`.
+Bash, and write drafts inside the mission root. Every command takes `--mission PATH` when the root is not `.mission`, and
+`COMMAND --help` lists its options.
 
 ```bash
 M="$SKILL/scripts/mission.py"
@@ -65,26 +65,19 @@ Use the latest hint in a continuous session (`next (advisory)` on stderr) and `h
 Hints grant no permission. Each call resends your whole context, so join commands that need no look in between with
 `&&`, such as a step's reviews and the next `start`, but never a review with the `verify` it judges.
 
-## Paths
-
-| Path | Use | Detail |
-| --- | --- | --- |
-| Small fix | One localized, reversible change with a test | [Small changes](#small-changes) |
-| Standard | Ordinary multi-step work | [Larger missions](#larger-missions) |
-| Strict | Work needing stronger scope and regression evidence (`discipline: strict`) | [strict discipline](references/strict-discipline.md) |
-
 ## Small changes
 
-One small change needs only this file; read nothing else unless a command refuses. If the user asks for a panel or an
-independent review, use [larger missions](#larger-missions). Create `.mission/`, copy
-[the template](templates/small-fix-contract.json) to `.mission/draft-contract.json`, fill it in, and run the command path with the step `fix`. Use `test_first_exempt` only if no
-test can apply. For a requested push: commit, run `python3 "$M" gate --commit SHA`, and push only on exit 0.
+One localized, reversible change with a test needs only this file; read nothing else unless a command refuses. If the user
+asks for a panel or an independent review, use [larger missions](#larger-missions). Create `.mission/`, copy
+[the template](templates/small-fix-contract.json) to `.mission/draft-contract.json`, fill it in, and run the command path
+with the step `fix`. Use `test_first_exempt` only if no test can apply. For a requested push: commit, run `python3 "$M" gate --commit SHA`, and push only on exit 0.
 
 ## Larger missions
 
-The [mission guide](references/mission-guide.md) and [the template](templates/contract.json) are enough to draft; read
-[running missions](references/running-missions.md) only after `init`, and [the panel](references/acceptance-panel.md) only if
-one judges the work. Inspect the workspace, then present a COMPLETE contract; ask only about consequential gaps. Copy the
+The [mission guide](references/mission-guide.md) and [the template](templates/contract.json) are enough to draft, also with
+`discipline: strict`; read [running missions](references/running-missions.md) only after `init`, when a check fails, work was
+interrupted or a step needs approval, and [the panel](references/acceptance-panel.md) only if one judges the work. Open no other reference before a command or a task
+needs it: whatever you read stays in your context and is paid for again at every step. Inspect the workspace, then present a COMPLETE contract; ask only about consequential gaps. Copy the
 user's request word for word into `request.text`, quote it in each criterion, and state your reading of ambiguous words.
 Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate
 destination. After `revise`, use only the new directory. Before a push of a strict mission, commit after the passing
@@ -134,32 +127,25 @@ Write at most two reusable lessons to `.mission/lessons.md`, and export `metrics
 
 ## Reference map
 
-Read only the file a task needs.
+Read only the file a task needs, and search it with `grep -n` first when it is long.
 
-| Need | Reference |
-| --- | --- |
-| Commands, contract format, checks, goal review | [lifecycle commands](references/commands-lifecycle.md) |
-| Approvals, transitions, evidence, budgets | [approval and recovery commands](references/commands-approval-recovery.md) |
-| Status, handoff, metrics, audits | [report commands](references/commands-reports.md) |
-| Stores, service health, impact, cache, containment | [helper commands](references/commands-helpers.md) |
-| Schema-3 evidence, recovery, effects, revisions | [evidence and recovery](references/evidence-recovery.md) |
-| `discipline: strict`, `red`, `scope-note`, `gate`, pre-push hook | [strict discipline](references/strict-discipline.md) |
-| Splitting steps, choosing tests, review in proportion to risk | [development method](references/development-method.md) |
-| Drafting a larger mission | [mission guide](references/mission-guide.md) |
-| Running rules, lessons, stores | [running missions](references/running-missions.md) |
-| Contract review, panel votes, findings | [acceptance panel](references/acceptance-panel.md) |
-| Subagents, briefs, counted tests | [subagents](references/subagents.md) |
-| Exact checks, findings, provenance | [evidence](references/validation-evidence.md) |
-| Starting safely before project changes | [controller activation](references/controller-activation.md) |
-| Drafting, final review, lessons | [agent workflow](references/agentic-workflow.md) |
-| Mission selection, briefs, decisions | [execution context](references/execution-context.md) |
-| Progress, polling, retries | [continuation and observability](references/continuation-and-observability.md) |
-| Limits, process cleanup, circuit breakers | [reliability patterns](references/reliability-patterns.md) |
-| Evidence kinds, baselines, lesson audits | [quality and learning](references/quality-and-learning.md) |
-| Bug audits | [review rubric](references/review-quality.md) |
-| Promoting recurring lessons | [skill learnings](references/skill-learnings.md) |
-| WSL paths and setup | [WSL guidance](references/wsl.md) |
-| Design sources and limits | [research](references/research.md) |
-| Recorded test results | [operational validation](references/operational-validation.md) |
+- Commands: [lifecycle and contract format](references/commands-lifecycle.md), [its special cases](references/lifecycle-details.md),
+  [approval and recovery](references/commands-approval-recovery.md), [reports](references/commands-reports.md),
+  [helpers](references/commands-helpers.md)
+- Strict missions, when a hint or refusal is not enough: [strict discipline](references/strict-discipline.md) for `red`,
+  `prove` and `scope-note`, [gate and proof](references/strict-gate-and-proof.md) for `gate` reasons and the pre-push hook
+- Interrupted or malformed missions: [controller activation](references/controller-activation.md),
+  [evidence, recovery, effects and revisions](references/evidence-recovery.md)
+- Subagents, briefs and counted tests: [subagents](references/subagents.md)
+- Exact validation, findings and provenance: [validation evidence](references/validation-evidence.md)
+- Approvals and lessons in full: [agent workflow](references/agentic-workflow.md); mission selection and notes:
+  [execution context](references/execution-context.md)
+- Polling and retries: [continuation](references/continuation-and-observability.md); limits, cleanup and stores:
+  [reliability](references/reliability-patterns.md)
+- Choosing steps and tests: [development method](references/development-method.md); evidence kinds and lesson audits:
+  [quality](references/quality-and-learning.md); bug audits: [review rubric](references/review-quality.md)
+- Paths and setup on WSL: [WSL](references/wsl.md); installing in Nestor: [Nestor](references/nestor-integration.md)
+- For maintainers: [learnings](references/skill-learnings.md), [sources](references/research.md),
+  [test results](references/operational-validation.md)
 
-Read [Nestor integration](references/nestor-integration.md) when installing. Nothing in the host enforces these rules.
+Nothing in the host enforces these rules.

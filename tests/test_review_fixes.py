@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -227,8 +228,26 @@ class SkillAndHelp(Base):
     def test_help_documents_commands_and_flags(self):
         result = self.call('--help')
         self.assertEqual(result.returncode, 0)
-        for text in ('Lifecycle', 'Read-only', 'goal-review', 'Allowed resolution'):
+        for text in ('Lifecycle', 'Read-only', 'goal-review', 'COMMAND --help'):
             self.assertIn(text, result.stdout)
+        self.assertIn('Allowed resolution', self.call('recover', '--help').stdout)
+
+    def test_help_for_a_command_lists_its_options_only(self):
+        shown = self.call('verify', '--help')
+        self.assertEqual(shown.returncode, 0)
+        self.assertIn('--already-satisfied', shown.stdout)
+        self.assertNotIn('--remote-sha', shown.stdout)
+        self.assertLess(len(shown.stdout), 900)
+
+    def test_help_covers_every_command_and_option(self):
+        sys.path.insert(0, str(ROOT / 'scripts'))
+        from mission_control.cli_help import ABOUT, command_help, overview
+        from mission_control.cli_parser import COMMANDS, FLAGS
+        self.assertEqual(sorted(ABOUT), sorted(COMMANDS))
+        named = {'--' + word for _, names in ABOUT.values() for word in names.split()} | {'--mission'}
+        self.assertEqual(named, {name for name, _ in FLAGS})
+        self.assertLess(max(len(command_help(command)) for command in COMMANDS), 1600)
+        self.assertLess(len(overview()), 4000)
 
 
 class GoalReviewVisibility(Base):

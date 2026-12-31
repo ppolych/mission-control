@@ -34,6 +34,12 @@ Test results for each release are in [the validation record](references/operatio
 - One `scope-note` can cover the open paths of a directory. `handoff --compact` and `verify` name at most five undeclared paths.
 - The advice moves on after an `unmet` criterion, an unknown origin, a partial recovery and a refused panel, and asks for the reviewer's reply before a change. The panel refusals give the same advice.
 - `brief --role contract` refuses template text before a reviewer is asked, and `validate` mentions it. Votes and reviews may use emphasis or a final full stop.
+- `COMMAND --help` lists only the options of that command, and `--help` alone lists the commands. `status --compact` prints the compact handoff, and a full `status` starts with the next command.
+- Skeptics, reviewers and the contract reader are asked for short replies, because the agent reads each reply and writes it to a file again.
+- The strict discipline and lifecycle references are split. What a mission usually needs stays in them; the gate tables, how `prove` works and special cases moved to `references/strict-gate-and-proof.md` and `references/lifecycle-details.md`. `SKILL.md` is shorter and says that the mission guide is enough to draft a strict contract.
+- Hints and receipts no longer repeat what the agent has just read or typed: the explanation of a review is given once, and `skeptic-record` prints only the start of a gap. `handoff --compact` leaves out empty counts, and reports keep the full text.
+- `brief --save` says that the file is for the subagent. Agents had read it themselves.
+- `evals/check_all.sh` runs its two passes of the tests at the same time on 16 or more processors.
 - `SKILL.md`, the running rules and the panel rules are shorter: a mission with a panel reads about 26 KB of documents instead of 45. The panel has its own reference, `references/acceptance-panel.md`.
 - `validate` names all problems of a draft at once. Agents had needed three to five attempts, each with their whole context.
 - The contract templates show a tested code step, with the whole workspace allowed and without a manual check: agents had narrowed the paths by mistake and forgotten to assess the check.

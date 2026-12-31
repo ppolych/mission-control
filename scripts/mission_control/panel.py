@@ -15,6 +15,7 @@ BLOCKING_CONFIDENCE = 0.5
 MAX_REPLY_BYTES = 256 * 1024
 MAX_FINDINGS = 200
 RESULT_KEYS = ('check', 'code', 'command_exit_status', 'signal', 'error_type', 'grade', 'identity', 'census')
+SHOWN_GAP = 100
 VERDICT_LINE = re.compile(r'^\W*VERDICT\W*:\W*(NOT_REFUTED|REFUTED)\b(?:[\s.*_`]*|[\s.*_`]*[-—:]+\s*(.*))$', re.M)
 
 
@@ -215,6 +216,26 @@ def invalidate_pass(contract, state):
         state.setdefault('goal_review_history', []).append(state.pop('goal_review'))
 
 
+def joined_gaps(votes):
+    gaps = [vote['gap'] for vote in votes if vote['verdict'] == 'refuted' and vote['gap']]
+    return '; gaps: ' + ' | '.join(gaps[:3]) if gaps else ''
+
+
+def gaps_text(contract, state):
+    """The gaps as evaluate() lists them for the current work."""
+    from .panel_rounds import counted_votes
+    records = state.get('acceptance_panel', {'votes': [], 'reviews': []})
+    return joined_gaps(counted_votes(records, work_digest(contract, state), settings(contract)['skeptics'])[0])
+
+
+def receipt(entry):
+    """What the controller read in a reply. The agent has the reply itself, so its text is only recognisable here."""
+    shown = {key: entry[key] for key in entry if key not in ('reply_digest', 'work_digest', 'content_digest', 'timestamp')}
+    if shown.get('gap') and len(shown['gap']) > SHOWN_GAP:
+        shown['gap'] = shown['gap'][:SHOWN_GAP] + '...'
+    return shown
+
+
 def evaluate(contract, state):
     """What the panel shows for the current work; satisfied only on decisive, current, passing records."""
     declared = settings(contract)
@@ -229,9 +250,8 @@ def evaluate(contract, state):
     if len(votes) < declared['skeptics']:
         missing.append(str(declared['skeptics'] - len(votes)) + ' more skeptic vote(s) on the current work, each a different reply')
     elif counts['not_refuted'] * 2 <= len(votes):
-        gaps = [vote['gap'] for vote in votes if vote['verdict'] == 'refuted' and vote['gap']]
         missing.append('a majority of NOT_REFUTED votes (refuted: ' + str(counts['refuted']) + ', inconclusive: '
-                       + str(counts['inconclusive']) + ')' + ('; gaps: ' + ' | '.join(gaps[:3]) if gaps else ''))
+                       + str(counts['inconclusive']) + ')' + joined_gaps(votes))
     reviews = [review for review in records['reviews'] if review['work_digest'] == current]
     open_findings = []
     lifecycle = contract['acceptance_panel'].get('lifecycle', False)

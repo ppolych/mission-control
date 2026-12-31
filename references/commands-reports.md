@@ -132,7 +132,7 @@ Existing fresh observations and receipt checks remain unchanged.
 ## Commit gate
 
 `gate [--commit SHA [--remote-sha SHA]]` is read-only and compares a commit with the recorded evidence. It exits 0, 1 or 2, and is
-not a sandbox. Its tables are in the strict discipline reference.
+not a sandbox. Its tables are in `references/strict-gate-and-proof.md`.
 
 ## Report behavior
 

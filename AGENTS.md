@@ -25,7 +25,7 @@ Mission Control is an agent skill written for the Nestor host. It orchestrates m
 
 ## Architecture
 
-- **Entry point:** `scripts/mission.py` adds its own directory to `sys.path` and calls `mission_control.cli.main`. It maps every uncaught error to exit 2, because exit 1 means a controller refusal. `cli.py` dispatches commands, `cli_parser.py` defines the flags and `cli_aux.py` runs commands that need no checkpoint. `verify.sh` and `no_progress.sh` are thin wrappers for the `checks` and `repeat` subcommands.
+- **Entry point:** `scripts/mission.py` adds its own directory to `sys.path` and calls `mission_control.cli.main`. It maps every uncaught error to exit 2, because exit 1 means a controller refusal. `cli.py` dispatches commands, `cli_parser.py` defines the flags, `cli_help.py` says which command reads which flag and `cli_aux.py` runs commands that need no checkpoint. `verify.sh` and `no_progress.sh` are thin wrappers for the `checks` and `repeat` subcommands.
 - **Install unit:** `scripts/` plus root `VERSION`. `settings.py` reads `VERSION` from two directories above the package, so moving either one breaks startup. The cache engine fingerprint hashes the entrypoint and every package source file, so any code change invalidates cached analyses.
 - **Lifecycle:** `validate → init → start → (work) → assess → verify → criterion-review → finish → goal-review`. `init` freezes the contract and pins the workspace. Requirement changes go through `revision-diff` and `revise` into a separate directory, never by editing the frozen contract.
 - **Runtime state:** everything lives in the consuming workspace's `.mission/`, never in this repo. The checkpoint is `.mission/state/progress.json`; for schema 3 it also embeds the hash-chained transition journal, so both commit atomically.
@@ -51,7 +51,7 @@ Where the code lives in `scripts/mission_control/`:
 
 - **Performance:** measure with `evals/benchmark.py` before optimizing, also with `--install-root` on the kind of drive the skill is installed on, and change only what measurably matters. Keep imports inside the branch that needs them (`tests/test_performance.py`). Never weaken journal validation or freshness checks for speed.
 - **File size:** see Working Rules; `tests/test_platform.py` enforces it. In `scripts/`, lines also stay within 160 characters and functions within 120 lines (`tests/test_review_fixes.py`).
-- **Docs move with behavior:** update `README.md`, `references/commands-*.md` and `templates/` alongside CLI changes. Keep `SKILL.md` under 11,500 bytes and put workflow detail in `references/`, mainly `references/mission-guide.md` (drafting) and `references/running-missions.md` (after `init`). Record test results in `references/operational-validation.md`, not in new historical counts elsewhere.
+- **Docs move with behavior:** update `README.md`, `references/commands-*.md` and `templates/` alongside CLI changes. Keep `SKILL.md` under 10,800 bytes and put workflow detail in `references/`, mainly `references/mission-guide.md` (drafting) and `references/running-missions.md` (after `init`). Record test results in `references/operational-validation.md`, not in new historical counts elsewhere.
 - **Read-only commands:** reports and invalid requests must not append journal events or change checkpoint bytes. Reports take no lock but refuse a non-regular `.lock` entry.
 - **Locks:** regular persistent inodes opened no-follow. Never unlink or truncate them.
 - **Tests:** use temporary missions and never run failure paths against real operator state. New tests patch the owning module directly; `tests/core_adapter.py` exists only for legacy fault-injection tests, and `tests/v3_fixture.py` provides the schema-3 fixture.
@@ -104,7 +104,7 @@ Run everything from the repository root, because tests resolve `scripts/mission.
 
 `evals/run_tests.py` runs the same tests as the serial command, one process per file and up to eight at a time, and fails if any discovered test did not run (tests/test_parallel_runner.py). Tests must therefore not share state outside their own temporary directory.
 
-There is no hosted CI: run `evals/check_all.sh` on each supported platform (it also repeats the suite with a symlinked `TMPDIR`, as macOS has). Tests must resolve temporary paths before comparing them. Run from the repository root. Focused example: `python3 -m unittest discover -s tests -k GoalReviewLifecycle -v`.
+There is no hosted CI: run `evals/check_all.sh` on each supported platform (it also repeats the suite with a symlinked `TMPDIR`, as macOS has, at the same time on 16 or more processors). Tests must resolve temporary paths before comparing them. Run from the repository root. Focused example: `python3 -m unittest discover -s tests -k GoalReviewLifecycle -v`.
 
 ## Coding Style & Documentation
 
@@ -277,7 +277,7 @@ Collect active-work status once per report and share a call-local requirement
 index between coverage and traceability. Never memoize file observations,
 approvals or receipts across their existing freshness boundaries. Compact handoff
 is read-only, limited to five step rows and advisory. `coverage --compact` details at most ten open
-criteria and never hides a stale step; reject --compact elsewhere.
+criteria and never hides a stale step; `status --compact` is the compact handoff; reject --compact elsewhere.
 It omits completed rows unless they still need revalidation, recovery or a decision
 (tests/test_compact_rows.py, tests/test_compact_coverage.py).
 
@@ -305,7 +305,7 @@ refresh. Details: references/controller-activation.md. No host hook is implied.
 
 ## Strict Discipline
 
-`discipline: strict` is an optional schema-3 field; contracts without it keep their behavior and frozen contracts are not upgraded. Details: references/strict-discipline.md. Keep these true: git observation never claims who changed a path, ownership stays unverified, and nothing is ever reverted automatically; `prove` puts files back only in a temporary copy outside the workspace, writes nothing through a link, and a failed control is `inconclusive`, never red (tests/test_base_proof.py). An unavailable scope check is reported as not performed, never as passed. An interrupted attempt keeps its strict obligations: its undeclared changes carry over, also into a revision, and checks alone can complete a step that never passed only with a recorded outcome (tests/test_interrupted_attempts.py). Git settings must not change what is seen or certified (tests/test_git_settings.py). `gate` stays read-only and only passes content a receipt can prove. Red/green records facts, not test quality, and never asks for work to be undone. A check repeating an external action is refused only on new strict drafts, by exact text, as a heuristic. Regressions: tests/test_discipline.py, test_test_first.py, test_scope_check.py, test_gate.py, test_gate_refs.py, test_external_checks.py, test_small_fix.py, test_gate_push.py. `gate --remote-sha` refuses work older than the mission, except that a first push cannot tell earlier commits apart. Naming the skill requires a mission; that rule is an instruction, not enforcement.
+`discipline: strict` is an optional schema-3 field; contracts without it keep their behavior and frozen contracts are not upgraded. Details: references/strict-discipline.md and references/strict-gate-and-proof.md. Keep these true: git observation never claims who changed a path, ownership stays unverified, and nothing is ever reverted automatically; `prove` puts files back only in a temporary copy outside the workspace, writes nothing through a link, and a failed control is `inconclusive`, never red (tests/test_base_proof.py). An unavailable scope check is reported as not performed, never as passed. An interrupted attempt keeps its strict obligations: its undeclared changes carry over, also into a revision, and checks alone can complete a step that never passed only with a recorded outcome (tests/test_interrupted_attempts.py). Git settings must not change what is seen or certified (tests/test_git_settings.py). `gate` stays read-only and only passes content a receipt can prove. Red/green records facts, not test quality, and never asks for work to be undone. A check repeating an external action is refused only on new strict drafts, by exact text, as a heuristic. Regressions: tests/test_discipline.py, test_test_first.py, test_scope_check.py, test_gate.py, test_gate_refs.py, test_external_checks.py, test_small_fix.py, test_gate_push.py. `gate --remote-sha` refuses work older than the mission, except that a first push cannot tell earlier commits apart. Naming the skill requires a mission; that rule is an instruction, not enforcement.
 
 ## Usability and Recovery Rules
 

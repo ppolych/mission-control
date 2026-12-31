@@ -1,6 +1,7 @@
 # Running missions
 
-Read this after `init` for a mission larger than one small change. It adds to `SKILL.md` and does not repeat its rules.
+Read this after `init` when a check fails, work was interrupted, a step needs approval or the mission ends. The hints are
+enough for the rest. It adds to `SKILL.md` and does not repeat its rules.
 
 ## Steps and approvals
 

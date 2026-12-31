@@ -10,13 +10,24 @@ trap 'rm -rf "$work"' EXIT
 echo "== platform: $(uname -sr), $(python3 --version)"
 
 export MISSION_REQUIRE_SHELLS=1
-echo "== unit tests, with more random lifecycle seeds"
-MISSION_RANDOM_SEEDS=200 python3 evals/run_tests.py
-
-echo "== unit tests with a symlinked temp directory, as on macOS"
 mkdir "$work/real"
 ln -s "$work/real" "$work/link"
-TMPDIR="$work/link" python3 evals/run_tests.py
+seeds() { MISSION_RANDOM_SEEDS=200 python3 evals/run_tests.py; }
+linked() { TMPDIR="$work/link" python3 evals/run_tests.py; }
+echo "== unit tests, with more random lifecycle seeds, and again with a symlinked temp directory, as on macOS"
+# Each pass uses up to eight processes, and the two share no files.
+if [ "$(getconf _NPROCESSORS_ONLN)" -ge 16 ]; then
+  linked >"$work/linked.log" 2>&1 &
+  second=$!
+  code=0
+  seeds || code=$?
+  wait "$second" || code=$?
+  cat "$work/linked.log"
+  [ "$code" -eq 0 ] || exit "$code"
+else
+  seeds
+  linked
+fi
 
 echo "== behavioral probes"
 python3 evals/run_behavioral.py --baseline evals/baseline-control-plane.json >/dev/null

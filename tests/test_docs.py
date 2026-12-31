@@ -114,12 +114,13 @@ class SkillSize(unittest.TestCase):
             self.assertNotIn('mission.py" status', path.read_text(encoding='utf-8'), path.name)
 
     def test_skill_stays_under_the_size_kept_after_compaction(self):
-        self.assertLess((ROOT / 'SKILL.md').stat().st_size, 11500)
+        self.assertLess((ROOT / 'SKILL.md').stat().st_size, 10800)
 
 
 class StrictDisciplineDocs(unittest.TestCase):
     def test_boundaries_are_stated(self):
-        text = ' '.join((ROOT / 'references/strict-discipline.md').read_text(encoding='utf-8').split())
+        text = ' '.join(' '.join((ROOT / 'references' / name).read_text(encoding='utf-8').split())
+                        for name in ('strict-discipline.md', 'strict-gate-and-proof.md'))
         for phrase in ('Nothing here is a sandbox', 'not who changed it', 'never `passed`', 'never installed automatically',
                        'does not work as a server-side hook', 'not that the intended assertion failed',
                        'manual_evidence_only: agent assessment, not automated verification'):

@@ -50,7 +50,7 @@ def run_report(contract, state, args, root):
         from .reports import metrics_report
         print(json.dumps(metrics_report(contract, state, root)))
         return 0
-    elif command == 'handoff':
+    elif command == 'handoff' or command == 'status' and args.compact:
         from .reports import handoff_report
         report = handoff_report(contract, state, root)
         if args.compact:
@@ -62,7 +62,8 @@ def run_report(contract, state, args, root):
             from .guidance import installation_identity
             from .next_action import with_controller
             found = with_controller(found, state, installation_identity(), root)
-        report = dict(state, goal_review_status=goal_review_status(state), next_action=found)
+        # What an agent needs first comes first; the evidence and the journal can be long.
+        report = dict({'next_action': found, 'goal_review_status': goal_review_status(state)}, **state)
         if contract.get('acceptance_panel', {}).get('lifecycle'):
             from .panel import evaluate
             report['panel'] = evaluate(contract, state)
@@ -117,10 +118,9 @@ def run_transition(contract, state, args, root, path):
         from .recovery import reconcile_recovery
         reconcile_recovery(contract, state, transitions.find_step(contract, args.step), args)
     elif command in ('skeptic-record', 'review-record'):
-        from .panel import record
+        from .panel import receipt, record
         validate_approval_workspace(state)
-        recorded = record(contract, state, args)
-        print(json.dumps({key: recorded[key] for key in recorded if key not in ('reply_digest', 'work_digest')}))
+        print(json.dumps(receipt(record(contract, state, args))))
     elif command == 'finding-record':
         from .findings import record_decision
         validate_approval_workspace(state)
@@ -151,7 +151,7 @@ def run_transition(contract, state, args, root, path):
         state['stop_reason'] = exhaustion_reason(state)
     state['last_update'] = now()
     commit_state(path, state, contract, args)
-    print_hint(contract, state, root)
+    print_hint(contract, state, root, command)
     if command == 'finish':
         lifecycle_stop.print_goal_review_notice(state)
     if command == 'verify':
@@ -263,6 +263,10 @@ def main(argv):
     from .cli_aux import run_helper, run_repeat
     if argv and argv[0] == 'repeat':
         return run_repeat(argv[1:])
+    if '-h' in argv or '--help' in argv:
+        from .cli_help import requested
+        print(requested(argv))
+        return 0
     args = build_parser().parse_args(argv)
     reject_misplaced_flags(args)
     root = Path(args.mission)

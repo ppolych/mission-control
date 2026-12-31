@@ -2,7 +2,7 @@
 
 This guide and `templates/contract.json` are enough to draft a mission larger than one small change. Open another
 reference only when a command refuses and names it. The rules for carrying the mission out are in
-`references/running-missions.md`; read that after `init`.
+`references/running-missions.md`; read that after `init`, when something goes wrong or needs approval.
 
 ## Contents
 

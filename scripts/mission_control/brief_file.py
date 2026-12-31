@@ -26,6 +26,7 @@ def print_unrecorded(root, role, text, state):
 
 def save(root, role, text):
     """Write the brief under the mission directory, named by its content, and return the prompt that points to it."""
+    import sys
     from .fsio import open_directory_chain, replace_atomically
     from .publication import digest
     # The mission root may itself be a link, as init allows; what is below it may not.
@@ -37,6 +38,7 @@ def save(root, role, text):
     path = (folder / (role + '-' + digest(text)[:12] + '.txt')).absolute()
     replace_atomically(path, text.encode('utf-8'))
     lines = text.count('\n') + 1
+    print('Pass this prompt on as it is; the file is for the subagent, so do not read it yourself.', file=sys.stderr)
     return ('Your complete instructions are in this file. Read all ' + str(lines) + ' lines of it first, in several parts if your '
             'read tool shortens long files, then do exactly what they say. End with the answer in the form they ask for.\n'
             'FILE: ' + str(path))

@@ -54,9 +54,13 @@ class CompactCoverage(V3Fixture):
         self.assertIn('signature', full['criteria'][0]['review'])
 
     def test_other_commands_still_refuse_the_flag(self):
-        result = self.call('status', '--compact')
+        result = self.call('history', '--compact')
         self.assertEqual(result.returncode, 2)
-        self.assertIn('--compact is only for handoff and coverage; for a short state use handoff --compact', result.stderr)
+        self.assertIn('--compact is only for handoff, status and coverage', result.stderr)
+
+    def test_a_compact_status_is_the_compact_handoff(self):
+        self.assertEqual(self.call('status', '--compact').stdout, self.call('handoff', '--compact').stdout)
+        self.assertEqual(list(json.loads(self.call('status').stdout))[0], 'next_action')
 
 
 class Projection(unittest.TestCase):

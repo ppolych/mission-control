@@ -8,12 +8,14 @@ began plus the declared files git does not track yet, bounded; the brief says wh
 ROLES = ('researcher', 'tester', 'skeptic', 'reviewer', 'worker')  # and 'contract', in request_text.py
 DIFF_BYTES = 60 * 1024
 MAX_IGNORED = 20
+# The agent that asked reads each reply and writes it to a file again, so every word of it is paid three times.
+LENGTH = 'Check as thoroughly as you need, but keep the reply short: {}At most 60 words for each problem, without a summary of the work. '
 RUBRIC = """Flag a finding only when all hold: it is a discrete, actionable bug introduced by this work; it would affect
 correctness, security, data or the stated requirements; it does not rest on unstated assumptions; and you can name
 the inputs or conditions that trigger it in the described use, and the code that is provably affected. Do not flag style, naming,
 missing comments or speculative risks. Priority: 0 drop everything, 1 urgent, 2 normal, 3 low. Use 0 or 1 only for
 a bug that breaks the requested behavior or security."""
-REVIEW_SCHEMA = """{"findings": [{"title": "[P1] short statement", "body": "one paragraph: why, and when it happens",
+REVIEW_SCHEMA = """{"findings": [{"title": "[P1] short statement", "body": "why, and when it happens",
   "requirement": "the acceptance criterion or requirement this finding breaks",
   "expected": "the behavior the requirement demands",
   "observed": "what the work actually does",
@@ -21,7 +23,7 @@ REVIEW_SCHEMA = """{"findings": [{"title": "[P1] short statement", "body": "one 
   "verification": "how to confirm it (command, test, or reproducible input)",
   "priority": 1, "confidence_score": 0.8, "location": "path:line"}],
  "overall_correctness": "patch is correct" or "patch is incorrect",
- "overall_explanation": "one to three sentences"}"""
+ "overall_explanation": "one sentence"}"""
 
 
 def criteria_text(contract, ids=None):
@@ -172,7 +174,8 @@ def skeptic(contract, state):
             'Do not flag style, naming, missing comments, or improvements beyond what was asked. Refute when you can name '
             'the demand in its own words, a case it covers, what should happen and what the work does instead. The case must be '
             'able to happen in the use that was described, or be named by the demand. Contrived values, limits nobody set and '
-            'cases that no demand covers are no gaps: mention them, but do not refute for them. Say in a few lines what you checked. '
+            'cases that no demand covers are no gaps: leave them out. '
+            + LENGTH.format('If you do not refute, one or two sentences on what you checked are enough. ')
             + ticket_text(contract, state, 'Then repeat this line, which names the version you judged:\nWORK: NAME\n')
             + 'End your reply with exactly one of these lines:\n'
             'VERDICT: NOT_REFUTED\nVERDICT: REFUTED - <the criterion that is not met, and why>\n')
@@ -198,7 +201,7 @@ def reviewer(contract, state):
     return (header(contract, state, 'bug reviewer') + checks + '\nThe work:\n```\n' + work_text(contract, state) + '\n```\n\n' + known
             + RUBRIC + '\n\n' + USER_PERSPECTIVE + '\n\n'
             'For each finding, name the requirement it breaks, the affected artifact, the expected and observed behavior, '
-            'its impact, and how to verify it, using the fields below.\n\n'
+            'its impact, and how to verify it, using the fields below. Keep each field to one short sentence, two for body.\n\n'
             'Reply with only this JSON, no prose around it:\n' + schema + '\n')
 
 

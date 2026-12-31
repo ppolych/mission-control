@@ -68,7 +68,7 @@ class RequestText(PanelFixture):
     def test_a_corrected_draft_is_not_sent_to_a_second_review(self):
         brief = ('brief', '--role', 'contract', '--save', '--contract')
         self.assertIn('brief --role contract', self.validate().stderr)
-        self.assertEqual(self.ok(*brief, self.save()).stderr, '')
+        self.assertNotIn('next (advisory)', self.ok(*brief, self.save()).stderr)
         self.assertIn('brief --role contract', self.validate().stderr)
         self.draft['mission'] += ' as asked'
         for note in (self.validate().stderr, self.ok(*brief, self.save()).stderr):

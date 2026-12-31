@@ -95,6 +95,11 @@ def _open_step(contract, state, root):
     return waiting
 
 
+REVIEW_NOTE = 'Inspect the evidence, then record what it shows; `coverage --compact` lists what is open.'
+JOIN_NOTE = ' After inspecting, one shell call can join the reviews and '
+VOTE_NOTE = 'Record every remaining reply before changing the work; print a brief only for a vote nobody was asked for. '
+
+
 def _review_advice(contract, items, root, following):
     """Name the first criterion to review, the others that are ready, and what can follow in the same shell call."""
     import shlex
@@ -107,11 +112,11 @@ def _review_advice(contract, items, root, following):
     for kind in first.get('evidence_kinds', []):
         argv += ['--evidence-kind', kind]
     others = [item['id'] for item in items[1:]]
-    note = 'Inspect the evidence, then record what it shows; `coverage --compact` lists what is open.'
+    note = REVIEW_NOTE
     if others:
         note += ' Also ready for review: ' + ', '.join(others[:MAX_NAMED_REVIEWS])
         note += ' and ' + str(len(others) - MAX_NAMED_REVIEWS) + ' more.' if len(others) > MAX_NAMED_REVIEWS else '.'
-    note += ' After inspecting, one shell call can join the reviews and ' + shlex.join(following) + ' with &&.'
+    note += JOIN_NOTE + shlex.join(following) + ' with &&.'
     return _report('criterion_review', argv, note, root)
 
 
@@ -226,8 +231,7 @@ def panel_step(contract, state, root):
     command = 'skeptic-record' if role == 'skeptic' else 'review-record'
     if role == 'skeptic' and 0 < result['current_votes'] < result['required_votes'] and not note:
         return _report('acceptance_panel', ['skeptic-record', '--content', 'REPLY_FILE'],
-                       'Record every remaining reply before changing the work; print a brief only for a vote nobody was asked for. '
-                       'Panel needs: ' + needs + '.', root)
+                       VOTE_NOTE + 'Panel needs: ' + needs + '.', root)
     return _report('acceptance_panel', ['brief', '--role', role, '--save'],
                    note + 'Give the printed prompt to an explore subagent, save its whole reply verbatim under '
                    + str(root or DEFAULT_MISSION) + '/replies/, then ' + command
@@ -330,10 +334,21 @@ def with_controller(report, state, installation, root):
                    + '). Adopt it only if the user upgraded the skill on purpose; then: ' + report['action'] + '.', root, requires_user=True)
 
 
-def print_hint(contract, state, root):
+def _shorter(note, contract, state, command):
+    """Leave out what the same command just said, or what the agent has just typed; reports keep the whole note."""
+    if command == 'criterion-review' and note.startswith(REVIEW_NOTE):
+        return note[len(REVIEW_NOTE):].partition(JOIN_NOTE)[0].strip() or 'The last one that is ready.'
+    if command == 'skeptic-record':
+        from .panel import gaps_text
+        note = note.replace(gaps_text(contract, state), '')
+        return note.replace(VOTE_NOTE, '')
+    return note
+
+
+def print_hint(contract, state, root, command=None):
     """Stdout stays stable for parsers; the hint goes to stderr."""
     import shlex
     import sys
     report = next_action(contract, state, root)
     target = shlex.join(report['argv']) if report['argv'] else 'no command (' + report['action'] + ')'
-    print('next (advisory): ' + target + ' -- ' + report['note'], file=sys.stderr)
+    print('next (advisory): ' + target + ' -- ' + _shorter(report['note'], contract, state, command), file=sys.stderr)
