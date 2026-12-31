@@ -11,6 +11,8 @@ Test results for each release are in [the validation record](references/operatio
   exact receipt against that reading. Checks still read everything again.
 - Share one reading in the stale-step list and in each panel digest too.
 - Search `PATH` once per tool name in each reading.
+- Recommend exact validation on the last step only, and `handoff --compact` for
+  restoring a mission.
 
 ## 0.4.2.26
 

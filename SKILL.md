@@ -17,7 +17,7 @@ Preserve the user's scope, existing authorization, and host permissions.
 
 Loading this skill is not initialization. For an authorized project-changing
 mission, select one absolute `.mission/` root and inspect its contract/checkpoint.
-Existing checkpoint: use successful `status`/`handoff` results to restore the
+Existing checkpoint: use a successful `handoff --compact` to restore the
 current attempt; do not resume or create a competing mission to refresh context.
 No checkpoint: inspect, draft the complete contract, then successfully
 `validate → init`. Preserve interrupted initialization and malformed existing data.

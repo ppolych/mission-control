@@ -52,7 +52,12 @@ reading, so all its steps describe the same content. The panel does the same eac
 time it identifies the current work. A file changed while the
 report runs may appear only in the next report. Verification still reads
 everything again before and after each check. Use checks-only revalidation
-when a later step changes the workspace. A verification on uncommitted content
+when a later step changes the workspace. An exact receipt covers the whole workspace,
+so any later change makes it stale, even a declared write of another step. By default
+put `validation` only on the last step, with checks that cover the combined outcome.
+Earlier steps keep their ordinary receipts for declared outputs and watched inputs.
+Add it to an earlier step when that step needs fast checks, a test census or an exact
+binding, and plan one revalidation of it after the later steps finish. A verification on uncommitted content
 records the starting HEAD. After commit, the new HEAD can match the verified tree.
 `gate --commit SHA` also compares the requested commit subtree with the receipt
 using raw blob identities and Git modes. It checks the existing range, scope,
