@@ -17,6 +17,11 @@ PACKAGE = 'scripts/mission_control/'
 HINTS = ROOT / 'evals/mutation_hints.json'
 # name, file, original text, replacement. Each must be caught by at least one test.
 MUTANTS = (
+    ('judge_own_lock_as_work', 'scope_check.py', 'return stat.S_ISREG(found.st_mode) and not found.st_size', 'return False'),
+    ('judge_parent_mission_as_work', 'scope_check.py', '        root = root.parent\n', '        break\n'),
+    ('accept_invalid_draft', 'draft_problems.py', "    raise ValueError('\\n'.join(kept))", '    return'),
+    ('hide_a_filled_lock', 'scope_check.py', 'S_ISREG(found.st_mode) and not found.st_size', 'S_ISREG(found.st_mode)'),
+    ('confirm_finding_forever', 'next_action.py', 'any(not decided(item) for', 'any(True for'),
     ('undeclared_file_in_directory', 'gate.py', 'and below <= declared', ''),
     ('unproven_directory_files', 'gate.py', '[*committed, *changed, *others]', 'committed'),
     ('forget_unobserved_attempt', 'scope_check.py', "        state['scope_unobserved'] = unobserved", '        pass'),
@@ -119,7 +124,9 @@ MUTANTS = (
      "return ((priority is None or priority <= BLOCKING_PRIORITY)\n"
      "            and (confidence is None or confidence >= BLOCKING_CONFIDENCE))"),
     ('circuit_never_opens', 'services.py', "if len(record['failures'])>=3 or record['until'] or retry_after:", 'if False:'),
-    ('unknown_fields_allowed', 'contract.py', "    if names:\n        raise ValueError('unknown contract fields", "    if False:\n        raise ValueError('unknown contract fields"),
+    ('unknown_fields_allowed', 'contract.py', "    if names:\n        nested", "    if False:\n        nested"),
+    ('removed_file_is_always_settled', 'scope_check.py', "if record.get('created') and not", 'if not'),
+    ('unmet_verdict_lost', 'coverage.py', "review['verdict'] != 'supported'\n", 'False\n'),
     ('stale_failure_accepted', 'recovery.py', "if not entry.get('failed_verification'):", 'if False:'),
     ('corrective_retry_ignores_network', 'recovery.py', "if report['external_result'] != 'not_declared' or not step['effects']['reversible']:", "if step['effects']['external_actions'] or not step['effects']['reversible']:"),
     ('tree_limit_after_full_read', 'observations.py', "                if count > MAX_TREE_ENTRIES:\n                    raise OverflowError('directory_too_large')\n                items.append(item)", "                items.append(item)\n        if count > MAX_TREE_ENTRIES:\n            raise OverflowError('directory_too_large')"),
@@ -183,7 +190,7 @@ MUTANTS = (
     ('contract_review_skipped', 'request_text.py', "        if review_needed(contract):\n            raise", '        if False:\n            raise'),
     ('contract_review_of_other_draft', 'request_text.py', "    if not same and not differs:", '    if False:'),
     ('contract_review_of_other_request', 'request_text.py', "    if named[-1][:6] != draft_name(contract)[:6]:", '    if False:'),
-    ('fragment_accounts_for_request', 'request_text.py', "MIN_LETTERS = 6", 'MIN_LETTERS = 1'),
+    ('fragment_accounts_for_request', 'request_parts.py', 'MIN_WORDS = 2', 'MIN_WORDS = 1'),
     ('request_unchecked_in_placed_contract', 'cli.py', "            elif 'request' in contract:", '            elif False:'),
     ('panel_version_changes_with_time', 'panel.py', "{key: row[key] for key in RESULT_KEYS if key in row}", 'row'),
     ('forget_bare_snapshot_in_revision', 'scope_check.py',

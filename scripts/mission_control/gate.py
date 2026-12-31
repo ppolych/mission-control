@@ -246,7 +246,7 @@ def range_problems(contract, state, workspace, commit, prefix, root):
     outside, in_mission = [], []
     for name in names:
         relative = name[len(prefix):] if name.startswith(prefix) else None
-        if relative is not None and excluded(relative, mission):
+        if relative is not None and excluded(relative, mission, workspace):
             in_mission.append(name)
         elif relative is None or not covered(relative, writes):
             outside.append(name)

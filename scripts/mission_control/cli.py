@@ -220,7 +220,7 @@ def run_mission_command(args, root):
         if command == 'init' and os.path.lexists(path):
             raise ValueError('already initialized or checkpoint entry requires recovery')
         if command != 'init' and not path.exists():
-            raise ValueError('initialize mission first: validate --contract ' + str(root / 'draft-contract.json') + ', then init')
+            raise ValueError('initialize mission first: init --mission ' + str(root) + ' --workspace PATH')
         if path.exists():
             state = json.loads(read_bounded(path, MAX_STATE_BYTES)[0].decode('utf-8-sig'))
         else:

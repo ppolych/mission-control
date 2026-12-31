@@ -1,5 +1,6 @@
 {
   "absent_evidence_still_valid": "test_report_freshness.py",
+  "accept_invalid_draft": "test_acceptance_panel.py",
   "accept_sensitive_provenance": "test_provenance.py",
   "accept_stale_assessment": "test_validation_integration.py",
   "accept_unverified_tree": "test_validation_identity.py",
@@ -33,6 +34,7 @@
   "compact_coverage_skips_stale_steps": "test_compact_coverage.py",
   "compact_hides_open_rows": "test_compact_rows.py",
   "completed_step_attempted_again": "test_interrupted_attempts.py",
+  "confirm_finding_forever": "test_next_step_advice.py",
   "contract_review_differs_accepted": "test_request_text.py",
   "contract_review_of_other_draft": "test_request_text.py",
   "contract_review_of_other_request": "test_request_draft.py",
@@ -108,6 +110,8 @@
   "interrupted_step_skips_strict_evidence": "test_interrupted_attempts.py",
   "invent_reviewer_independence": "test_provenance.py",
   "journal_ignores_state": "test_v03_part2.py",
+  "judge_own_lock_as_work": "test_interrupted_attempts.py",
+  "judge_parent_mission_as_work": "test_next_step_advice.py",
   "link_target_ignored": "test_git_settings.py",
   "linked_parent_is_absent": "test_git_settings.py",
   "lock_follows_symlink": "test_bug_fixes.py",

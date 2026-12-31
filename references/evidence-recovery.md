@@ -229,7 +229,8 @@ python3 "$SKILL/scripts/mission.py" init --mission .mission/r2 --workspace "$PWD
 added/removed/changed steps, commands/effects and step order. It does not alter
 the checkpoint. `revise` publishes a separate contract-only directory atomically
 using the existing staged-publication/locking mechanism. Source missions remain
-unchanged. Existing destinations are refused, including after a partial prior
+unchanged; only a pointer, `revisions.txt`, is added beside them, and once the revision is initialized the parent's advice
+leads there. Existing destinations are refused, including after a partial prior
 publication: inspect what exists instead of overwriting it.
 
 Generated `revision` metadata contains the parent contract/checkpoint hashes,

@@ -45,7 +45,7 @@ def files_without_git(root, mission):
                 if count > MAX_TREE_ENTRIES:
                     raise ValueError('too many validation paths')
                 name = prefix + item.name
-                if excluded(name, mission) or derived(name):
+                if excluded(name, mission, root) or derived(name):
                     continue
                 if item.is_dir(follow_symlinks=False):
                     child = open_directory_chain(root, Path(name).parts)
@@ -73,7 +73,7 @@ def workspace_files(root, mission, fmt):
     names = [row[2:] for row in listed if row[0] != '?' or not derived(row[2:])]
     if len(names) > MAX_TREE_ENTRIES or len(names) != len(set(names)):
         raise ValueError('validation needs a bounded, unambiguous Git index')
-    return [name for name in names if not excluded(name, mission)]
+    return [name for name in names if not excluded(name, mission, root)]
 
 
 def file_identity(root, name, fmt, remaining):
@@ -200,9 +200,9 @@ def measure(observed, step):
         relative_path(name)
     tree, content = {}, {}
     remaining = MAX_BYTES
-    observed.read_together(sorted(name for name in paths | declared if not excluded(name, mission)), fmt)
+    observed.read_together(sorted(name for name in paths | declared if not excluded(name, mission, observed.workspace)), fmt)
     for name in sorted(paths | declared):
-        if excluded(name, mission):
+        if excluded(name, mission, observed.workspace):
             raise ValueError('validation input inside the mission directory')
         blob, raw, size = observed.file(name, fmt, remaining)
         remaining -= size

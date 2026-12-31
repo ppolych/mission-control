@@ -3,6 +3,7 @@ from collections import Counter
 
 
 MAX_OPEN_CRITERIA = 10
+MAX_PATHS = 5
 OPEN_FIELDS = ('needs_revalidation', 'recovery_required', 'approval_denied')
 
 
@@ -16,6 +17,14 @@ def compact_panel(panel):
         return panel
     findings = panel['open_findings']
     return dict(panel, open_findings=findings[:5], omitted_findings=max(0, len(findings) - 5))
+
+
+def compact_row(row):
+    """The fields that say something, and only a count of the observed paths."""
+    row = {key: value for key, value in row.items() if value not in (None, [], False) or key == 'retry_authorized'}
+    if 'scope_check' in row:
+        row['scope_check'] = {key: len(value) if key == 'observed' else value for key, value in row['scope_check'].items()}
+    return row
 
 
 def compact_handoff(report):
@@ -46,12 +55,15 @@ def compact_handoff(report):
                                         acceptance_panel=compact_panel(summary['acceptance_panel']),
                                         omitted_limitations=max(0, len(details) - 5))
     result.update(compact=True, step_counts=counts, next_ready_step=ready,
-                  steps={key: steps[key] for key in selected},
+                  steps={key: compact_row(steps[key]) for key in selected},
                   omitted_steps=len(steps) - len(selected),
                   pending_approval_count=len(report['pending_approvals']),
                   retry_authorized=False)
     if 'scope' in report:
-        result['open_scope_observations'] = report['scope']['open']
+        paths = report['scope']['open']
+        result['open_scope_observations'] = paths[:MAX_PATHS]
+        if len(paths) > MAX_PATHS:
+            result['omitted_scope_observations'] = len(paths) - MAX_PATHS
     return result
 
 

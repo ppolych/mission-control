@@ -108,7 +108,7 @@ def record_red(contract, state, step, entry):
         return refuse('command could not run: ' + type(error).__name__)
     if status == 0:
         return refuse('command passed; a failing test must come first. If the work was finished before this step began, also in a '
-                      'mission this one revises, verify --step ' + step['id'] + ' --already-satisfied --rationale TEXT records that')
+                      'mission this one revises, run prove --step ' + step['id'] + ' and follow the next hint')
     if status < 0 or status in NOT_RUNNABLE_STATUSES:
         return refuse('command could not run to a test result (status ' + str(status) + ')')
     pattern = declared.get('failure_matches')
@@ -200,7 +200,10 @@ def test_first_advice(contract, step, entry, workspace):
         return None
     if revalidating and 'discipline_outcome' in entry:
         # Only a test that changed after its red or its proof can still be shown to fail without the implementation.
+        seen = [*observations(workspace, step['test_first']['test_paths']).values(),
+                *artifact_observations(workspace, implementation_paths(step)).values()]
         changed = (entry['discipline_outcome'].get('red_green') in ('confirmed', 'confirmed_against_base')
+                   and not any(value.get('status') == 'unavailable' for value in seen)
                    and red_problem(step, entry, workspace) in ('no red was recorded', 'test files changed after red'))
         return 'prove' if changed and current_result(step, entry, workspace) is None else None
     implementation = artifact_observations(workspace, implementation_paths(step))
@@ -211,7 +214,11 @@ def test_first_advice(contract, step, entry, workspace):
     if not red and not started:
         if notes or revalidating:
             return None
-        return 'satisfied' if current_result(step, entry, workspace) == 'red_against_base' else 'red'
+        if current_result(step, entry, workspace) != 'red_against_base':
+            return 'red'
+        # A test written in this step is a change, so the ordinary verify records it.
+        written = artifact_observations(workspace, step['effects']['writes'])
+        return 'satisfied' if all(baseline.get(name) == value for name, value in written.items()) else None
     if red:
         problem = red_problem(step, entry, workspace)
         if problem is None or implementation == red['implementation']:

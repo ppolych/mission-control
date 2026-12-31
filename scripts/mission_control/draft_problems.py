@@ -11,6 +11,11 @@ def ordinary(contract, workspace):
     validate_allowed_paths(contract, workspace)
 
 
+def with_quotes(contract):
+    """A criterion without quotes is one problem; the quotes of the others can still be compared."""
+    return dict(contract, acceptance=[dict(item, quotes=item.get('quotes') or []) for item in contract['acceptance']])
+
+
 def separate(contract, workspace):
     """The same rules in small pieces, so that one failure does not hide the next."""
     from .contract import require_known_names, validate_advanced, validate_allowed_paths, validate_known_fields
@@ -27,11 +32,12 @@ def separate(contract, workspace):
             # Rules about one step see only that step.
             extra = (workspace,) if rule is validate_draft_fields else ()
             yield lambda rule=rule, extra=extra, step=step: rule(dict(contract, steps=[step]), *extra)
+        yield lambda step=step: validate_advanced(dict(contract, steps=[step]))
     yield lambda: validate_advanced(contract)
     yield lambda: validate_panel(contract)
     yield lambda: require_known_names(contract)
     if isinstance(contract, dict) and 'request' in contract:
-        yield lambda: validate_draft(contract, workspace.resolve())
+        yield lambda: validate_draft(with_quotes(contract), workspace.resolve())
     yield lambda: validate_known_fields(contract, workspace)
     yield lambda: validate_allowed_paths(contract, workspace)
 
@@ -53,4 +59,6 @@ def require_valid(contract, workspace):
             continue
     # The request rules report several lines as one problem, and another rule may repeat them.
     kept = list(dict.fromkeys(problems))
-    raise ValueError('\n'.join(kept[:MAX_PROBLEMS]))
+    if len(kept) > MAX_PROBLEMS:
+        kept[MAX_PROBLEMS:] = ['and ' + str(len(kept) - MAX_PROBLEMS) + ' more problems']
+    raise ValueError('\n'.join(kept))

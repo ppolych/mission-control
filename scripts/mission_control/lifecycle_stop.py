@@ -67,7 +67,7 @@ def record_goal_review(contract, state, args):
         if not coverage_report(contract, state)['all_supported']:
             raise ValueError('acceptance evidence changed; cannot record a passing goal review')
         from .panel import require_for_pass
-        require_for_pass(contract, state)
+        require_for_pass(contract, state, Path(args.mission) if getattr(args, 'mission', None) else None)
     if 'goal_review' in state:
         state.setdefault('goal_review_history', []).append(state['goal_review'])
     state['goal_review'] = {'verdict': args.verdict, 'rationale': args.rationale, 'timestamp': now(),

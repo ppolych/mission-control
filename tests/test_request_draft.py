@@ -39,7 +39,9 @@ class Parts(Fixture):
         self.named('Return 2\nNever delete the table', 'Never delete the table', 'Return 2')
         self.named('can you fix value()\nreturn 2 instead of 1\ndo not touch the database', 'do not touch the database', 'return 2 instead of 1')
         long = 'Return 2 from value() for every caller that asks for the number, and'
-        self.accepted(long + '\nnever delete the table.', 'Return 2 from value()')
+        wrapped = long + '\ndo the same for all of the callers in other modules that import it\nwithout a new argument.'
+        self.accepted(wrapped, 'Return 2 from value()')
+        self.named(long.removesuffix(', and') + '\nnever delete the table', 'never delete the table', 'Return 2 from value()')
 
     def accepted(self, text, *found, background=()):
         self.only(text)
@@ -58,9 +60,25 @@ class Parts(Fixture):
         self.accepted('a. Return 2.\nb. Keep the name.', 'Return 2.', 'Keep the name.')
         self.accepted('Use a linter, e.g. ruff, for this.', 'Use a linter')
 
-    def test_a_code_block_a_table_and_indented_lines_are_one_part(self):
+    def test_no_layout_hides_a_demand(self):
+        for text, part, quote in (
+                ('```npm test``` must pass.\nNever delete the table.', 'Never delete the table.', 'must pass'),
+                ('Return 2.\n```\nnever closed\nNever delete the table.', 'Never delete the table.', 'Return 2.'),
+                ('```\nReturn 2.\nNever delete the table.\n```', 'Never delete the table.', 'Return 2.'),
+                ('Fix lint, types, etc. Never delete the table.', 'Never delete the table.', 'Fix lint'),
+                ('Please do this:\n  Return 2 always\n  Never delete the table', 'Never delete the table', 'Return 2 always'),
+                ('- Return 2 always\n  Never delete the table', 'Never delete the table', 'Return 2 always'),
+                ('| rule |\n| --- |\n| Return 2 always |\n| Never delete it |', '| Never delete it |', 'Return 2 always'),
+                ('\u0939\u0930 \u092c\u093e\u0930 \u0926\u094b\u0964 \u0915\u092d\u0940 \u0928 \u0939\u091f\u093e\u0913\u0964',
+                 '\u0915\u092d\u0940 \u0928 \u0939\u091f\u093e\u0913\u0964', '\u0939\u0930 \u092c\u093e\u0930 \u0926\u094b\u0964'),
+                ('The report must hide emails. Archive every old report.', 'Archive every old report.', 'The report must'),
+                ('Export the report as CSV. Archive every old report.', 'Export the report as CSV.', 'report')):
+            with self.subTest(text):
+                self.named(text, part, quote)
+
+    def test_a_code_block_a_table_head_and_a_continued_item_are_one_part(self):
         self.accepted('Fix this output:\n```\nfirst line\n\nsecond line. more\n```', 'Fix this output', 'first line')
-        self.accepted('Use these values:\n| name | value |\n| --- | --- |\n| alpha | 2 |', 'Use these values', '| name | value |')
+        self.accepted('Use these values:\n| name | value |\n| --- | --- |\n| alpha | 2 |', 'Use these values', '| name | value |', '| alpha | 2 |')
         self.accepted('- Return 2 always\n  also for old callers', 'Return 2 always')
 
     def test_the_named_part_can_be_copied_as_printed(self):
@@ -70,6 +88,9 @@ class Parts(Fixture):
         self.assertEqual(len(printed), len(set(printed)))
         self.accepted('Return 2.\n' + long + '\nSame line here\nSame line here', 'Return 2.', background=printed)
         self.assertIn('two words', self.refusal('Return 2. Never delete the table.', 'the'))
+        for blob in ('https://example.invalid/' + 'a' * 1500, 'Log: ' + 'b' * 1500):
+            self.only('Return 2.\n' + blob)
+            self.accepted('Return 2.\n' + blob, 'Return 2.', background=re.findall('^- (.+)$', self.validate().stderr, re.M))
 
     def refusal(self, text, quote):
         self.only(text, quote)
@@ -112,7 +133,9 @@ class Review(Fixture):
         review = self.review(FAITHFUL + ' - except that AC-1 contradicts the request')
         self.assertIn('nothing may follow FAITHFUL', self.init('--contract-review', review).stderr)
         self.assertIn('Add nothing after FAITHFUL', self.contract_brief())
-        self.assertEqual(self.init('--contract-review', self.review('**' + FAITHFUL + '.**')).returncode, 0)
+        for line in ('CONTRACT: **DIFFERS** - AC-1 says 3', '**CONTRACT:** DIFFERS - AC-1 says 3\n```'):
+            self.assertIn('AC-1 says 3', self.init('--contract-review', self.review(line)).stderr)
+        self.assertEqual(self.init('--contract-review', self.review('**CONTRACT:** FAITHFUL.\n```')).returncode, 0)
 
     def test_a_review_made_before_revise_is_for_the_revised_draft(self):
         self.assertEqual(self.init('--contract-review', self.review(FAITHFUL)).returncode, 0)
@@ -142,6 +165,15 @@ class Review(Fixture):
         argv = shlex.split(re.search(r'next \(advisory\): (.+?) -- ', note).group(1))
         self.ok(*['reply file.txt' if part == 'REPLY_FILE' else part for part in argv])
         self.assertTrue((root / 'state/progress.json').exists())
+
+    def test_a_changed_revision_draft_is_led_through_revise(self):
+        self.assertEqual(self.init('--contract-review', self.review(FAITHFUL)).returncode, 0)
+        self.draft['mission'] += ' again'
+        self.ok('brief', '--role', 'contract', '--contract', self.save(), '--save')
+        self.draft['mission'] += ' and again'
+        self.assertIn('next (advisory): revise --contract', self.call('validate', '--contract', self.save()).stderr)
+        result = self.ok('revise', '--contract', self.save(), '--destination', '.mission/r2', '--reason', 'Wording')
+        self.assertIn('--contract-review REPLY_FILE', result.stderr)
 
     def ticket(self):
         return re.search(r'DRAFT: ([0-9a-f]{12})', self.contract_brief()).group(1)

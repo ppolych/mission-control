@@ -92,7 +92,9 @@ def coverage_report(contract, state, index=None, *, include_stale=False):
         declared_steps = index[criterion['id']]
         refs = [step['id'] for step in declared_steps]
         review = state.get('acceptance_reviews', {}).get(criterion['id'])
-        current = review and not (set(criterion.get('evidence_kinds', [])) - set(review.get('evidence_kinds', [])))
+        # The required kinds of evidence are what support needs; a verdict that something is missing stands without them.
+        current = review and (review['verdict'] != 'supported'
+                              or not (set(criterion.get('evidence_kinds', [])) - set(review.get('evidence_kinds', []))))
         if current:
             evidence = review['evidence_refs']
             basis = coverage_basis(contract, state, criterion['id'], evidence, declared_steps)

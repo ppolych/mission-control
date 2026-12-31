@@ -15,7 +15,7 @@ BLOCKING_CONFIDENCE = 0.5
 MAX_REPLY_BYTES = 256 * 1024
 MAX_FINDINGS = 200
 RESULT_KEYS = ('check', 'code', 'command_exit_status', 'signal', 'error_type', 'grade', 'identity', 'census')
-VERDICT_LINE = re.compile(r'^\s*VERDICT:\s*(NOT_REFUTED|REFUTED)\b\s*(?:[-—:]+\s*(.*))?$', re.M)
+VERDICT_LINE = re.compile(r'^\W*VERDICT\W*:\W*(NOT_REFUTED|REFUTED)\b(?:[\s.*_`]*|[\s.*_`]*[-—:]+\s*(.*))$', re.M)
 
 
 def settings(contract):
@@ -183,6 +183,10 @@ def record(contract, state, args):
     work_named = require_same_work(args.command, reply, work)
     if args.command == 'skeptic-record':
         require_open_vote(contract, state, work)
+        if any(vote['work_digest'] == work and vote['reply_digest'] == digest(reply)
+               for vote in state.get('acceptance_panel', {}).get('votes', [])):
+            import sys
+            print('This reply is the same as an earlier vote, so it adds none; record each subagent\'s own words.', file=sys.stderr)
     parsed = parse_vote(reply) if args.command == 'skeptic-record' else parse_review(reply, lifecycle)
     if lifecycle:
         from .findings import check_references
@@ -266,14 +270,16 @@ def blocking_panel(contract, state):
     return None
 
 
-def require_for_pass(contract, state):
+def require_for_pass(contract, state, root=None):
     """goal-review --verdict pass: enforce refuses an unsatisfied panel; observe only reports it."""
     result = evaluate(contract, state)
     if not result or result['satisfied']:
         return
-    text = ('acceptance panel needs ' + '; '.join(result['missing']) + '. Get them with brief --role skeptic and '
-            'brief --role reviewer, give each brief to an explore subagent, then skeptic-record or review-record '
-            '--content FILE with its whole reply saved under replies/ in the mission directory (references/acceptance-panel.md)')
+    import shlex
+    from .next_action import panel_step
+    advice = panel_step(contract, state, root)
+    text = ('acceptance panel needs ' + '; '.join(result['missing']) + '. ' + (shlex.join(advice['argv']) + ' -- ' if advice['argv'] else '')
+            + advice['note'] + ' See references/acceptance-panel.md')
     if result['mode'] == 'enforce':
         raise ValueError(text)
     print('acceptance panel (observe, not enforced): ' + text)

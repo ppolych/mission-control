@@ -55,8 +55,10 @@ def counted_votes(records, work, required):
 def require_open_vote(contract, state, work):
     from .panel import settings
     if counted_votes(state.get('acceptance_panel', {'votes': []}), work, settings(contract)['skeptics'])[1]:
-        raise ValueError('the votes on this version of the work are already decided: refuted. More votes cannot change that; '
-                         'fix what the refuting votes name, verify, and print a new brief')
+        from .next_action import panel_step
+        advice = panel_step(contract, state, None)
+        raise ValueError('the votes on this version of the work are already decided: refuted. More votes cannot change that. '
+                         + (advice['note'] if advice else 'Print a new brief after a change'))
 
 
 def refused_versions(records, required):

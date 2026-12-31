@@ -110,8 +110,7 @@ def require_approval(contract, step, state, revalidate=False):
     """Refuse gated active work whose approval no longer covers it, and name the way that leaves other steps alone."""
     if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=revalidate):
         raise ValueError('step approval missing or stale, because something it covered changed. Run block --step ' + step['id']
-                         + ' --reason TEXT, then recovery --step ' + step['id'] + ' and recover, and request approval again; '
-                         'resume would reopen every step')
+                         + ' --reason TEXT and follow the next hint, which leads back to an approval request; resume would reopen every step')
 
 
 def validate_approval_workspace(state):

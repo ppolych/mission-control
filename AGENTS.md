@@ -42,7 +42,7 @@ Where the code lives in `scripts/mission_control/`:
 | Persistence and locks | `fsio.py`, `storage.py`, `publication.py`, `journal.py`, `store.py` |
 | Controlled mode, recovery, budgets | `approvals.py`, `recovery.py`, `budgets.py` |
 | Running checks, file evidence | `checks.py`, `validation_tier.py`, `processes.py`, `observations.py`, `coverage.py` |
-| Independent review, controller identity | `panel.py`, `panel_rounds.py`, `brief.py`, `brief_file.py`, `request_text.py`, `controller_identity.py` |
+| Independent review, controller identity | `panel.py`, `panel_rounds.py`, `brief.py`, `brief_file.py`, `request_text.py`, `request_parts.py`, `controller_identity.py` |
 | Proof against the mission base | `base_proof.py`, `base_copy.py` |
 | Read-only reports | `reports.py`, `compact_handoff.py`, `guidance.py`, `next_action.py`, `quality.py`, `traceability.py` |
 | Advisory helpers | `lessons.py`, `ranking.py`, `impact.py`, `services.py`, `cache.py` |
@@ -317,6 +317,11 @@ verification and refuses network, external or irreversible effects. Metadata rec
 only to declared writes and file evidence refs; watched inputs stay exact-hash because
 they bind approvals. `done_verified` keeps its timing for compatibility: expose a
 missing review through `goal_review_status` instead of moving the label.
+
+## Advice
+
+Every hint names a command that works at that moment, and following it must never lead back to the same hint without new
+information. Regressions: tests/test_next_step_advice.py, tests/test_draft_problems.py.
 
 ## Report and Review Freshness
 

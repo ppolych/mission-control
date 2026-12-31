@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 
@@ -21,7 +22,7 @@ def revision_diff(parent, proposed):
 
 
 def printable_diff(report):
-    """The same comparison without the criteria and request fields that stayed as they were."""
+    """The same comparison without the criteria, step fields and request fields that stayed as they were."""
     shown = []
     for change in report['changes']:
         before, after = change['before'], change['after']
@@ -29,6 +30,9 @@ def printable_diff(report):
             change = dict(change, before=[item for item in before if item not in after], after=[item for item in after if item not in before],
                           unchanged=sum(item in before for item in after))
         elif change.get('field') == 'request' and isinstance(before, dict) and isinstance(after, dict):
+            names = [name for name in sorted({*before, *after}) if before.get(name) != after.get(name)]
+            change = dict(change, before={name: before.get(name) for name in names}, after={name: after.get(name) for name in names})
+        elif 'step' in change and before and after:
             names = [name for name in sorted({*before, *after}) if before.get(name) != after.get(name)]
             change = dict(change, before={name: before.get(name) for name in names}, after={name: after.get(name) for name in names})
         shown.append(change)
@@ -60,14 +64,43 @@ def publish_revision(root, contract, state, args):
     validate(proposed)
     publish_migration(Path(args.destination), proposed,
                       {'parent-contract.json': contract, 'parent-progress.json': state}, backup_dir='lineage')
+    record_successor(root, Path(args.destination).absolute())
     import shlex
     import sys
     shown = {key: value for key, value in proposed['revision'].items() if key != 'changes'}
     shown['changed'] = [change.get('step') or change['field'] for change in changes['changes']]
     print(json.dumps({'destination': str(Path(args.destination).absolute()), 'revision': shown}, indent=2))
     argv = ['init', '--mission', str(args.destination), '--workspace', str(state.get('workspace', 'PATH'))]
+    from .request_text import review_needed
+    if review_needed(proposed):
+        argv += ['--contract-review', 'REPLY_FILE']
     print('next (advisory): ' + shlex.join(argv) + ' -- Then add --mission ' + shlex.quote(str(args.destination))
           + ' to every command; nothing done or approved in the parent counts here yet.', file=sys.stderr)
+
+
+SUCCESSORS = 'revisions.txt'
+
+
+def record_successor(root, destination):
+    """Leave a pointer beside the parent's files, which themselves stay as they are."""
+    import sys
+    try:
+        descriptor = os.open(root / SUCCESSORS, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        with os.fdopen(descriptor, 'a', encoding='utf-8') as file:
+            file.write(str(destination) + '\n')
+    except OSError as error:
+        print('could not note the revision in the parent mission: ' + str(error), file=sys.stderr)
+
+
+def successor(root):
+    """The latest initialized revision of this mission, or None. It only advises, so an unreadable pointer is ignored."""
+    from .brief import read_new_file
+    if root is None or not os.path.lexists(root / SUCCESSORS):
+        return None
+    for line in reversed((read_new_file(root.resolve(), SUCCESSORS, 64 * 1024) or b'').decode('utf-8', 'replace').splitlines()):
+        if line and (Path(line) / 'state/progress.json').is_file():
+            return line
+    return None
 
 
 def parent_snapshots(contract, root, workspace):
@@ -75,7 +108,6 @@ def parent_snapshots(contract, root, workspace):
     from .fsio import open_directory_chain, read_bounded
     from .publication import digest
     from .settings import MAX_STATE_BYTES
-    import os
 
     revision = contract['revision']
     snapshots = []

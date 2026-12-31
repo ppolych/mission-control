@@ -90,6 +90,16 @@ def run_migrate(args, root):
     return 0
 
 
+def print_undecided(contract):
+    """The templates themselves are valid, so this is a note; init refuses."""
+    import sys
+    from .discipline import require_decided
+    try:
+        require_decided(contract)
+    except ValueError as error:
+        print('init will refuse this draft: ' + str(error), file=sys.stderr)
+
+
 def run_contract_brief(args, root):
     """The draft is reviewed before init, so this brief needs no checkpoint."""
     from .contract import read_draft
@@ -97,6 +107,9 @@ def run_contract_brief(args, root):
     from .request_text import review_brief
     contract = read_draft(args.contract or root / 'contract.json')
     require_valid(contract, Path(args.workspace or Path.cwd()))
+    from .discipline import require_decided
+    # init would refuse the draft after the review, and the review would be spent.
+    require_decided(contract)
     text = review_brief(contract, Path(args.workspace or Path.cwd()).resolve())
     if args.save:
         import sys
@@ -171,6 +184,7 @@ def run_helper(args, root):
         from .validation import advisory_diagnostics
         contract = read_draft(args.contract or root / 'contract.json')
         require_valid(contract, Path.cwd())
+        print_undecided(contract)
         from .request_text import print_draft_notes
         print_draft_notes(contract, args.contract or root / 'contract.json', root)
         if getattr(args, 'advisory', False):

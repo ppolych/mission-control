@@ -265,6 +265,11 @@ def require_automated_evidence(contract, step_by_id, kinds, refs):
                      'for example --evidence-ref ' + example + '; an assessment or file reference is not automated evidence')
 
 
+def first_names(names, limit=5):
+    """A long list costs the reader more than it tells; the full handoff keeps every name."""
+    return ', '.join(names[:limit]) + (' and ' + str(len(names) - limit) + ' more' if len(names) > limit else '')
+
+
 def print_outcome(entry):
     import sys
     outcome = entry.get('discipline_outcome')
@@ -274,8 +279,8 @@ def print_outcome(entry):
     if scope and scope['status'] != 'performed':
         print('scope check not performed: ' + str(scope.get('reason')), file=sys.stderr)
     elif scope and scope['observed']:
-        names = ', '.join(item['path'] for item in scope['observed'])
-        print('undeclared changes observed, ownership unverified: ' + names + '; see scope-note', file=sys.stderr)
+        print('undeclared changes observed, ownership unverified: ' + first_names([item['path'] for item in scope['observed']])
+              + '; see scope-note', file=sys.stderr)
 
 
 def validate_discipline_state(state):

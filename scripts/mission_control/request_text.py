@@ -7,26 +7,14 @@ whether the request was copied faithfully from the conversation, or whether a cr
 from pathlib import Path
 import re
 
-RESERVATION = re.compile(r'^\W*CONTRACT:\s*FAITHFUL\b.*\w')
+from .request_parts import plain, shortened, unquoted_parts
+
+RESERVATION = re.compile(r'^\W*CONTRACT\W*:\W*FAITHFUL\b.*\w')
 MAX_TEXT = 20_000
 MAX_SOURCE_BYTES = 256 * 1024
 MAX_PARTS = 20
-# An end mark may be followed by closing quotes or emphasis; full-width marks need no space after them.
-SENTENCE_END = re.compile('''[.!?;\u2026\u061f][)"'\\]*_\u00bb\u201d\u2019]*(?=\\s)|[\u3002\uff01\uff1f\uff1b][\u300d\u300f\uff09\u201d]*''')
-LIST_ITEM = re.compile(r'\s*(?:[-*+\u2022\u2023\u25e6\u2013]|\(?\w{1,3}[.)])\s')
-ABBREVIATION = re.compile(r'(?:^|[\s(])(?:e\.g|i\.e|etc|vs|cf|approx)\.$', re.I)
-WRAPPED_LINE = 60
-# How much of a part the quotes must hold together, unless the part is shorter: about two short words, or a few signs.
-MIN_LETTERS = 6
-MIN_SIGNS = 3
-MAX_PART_TEXT = 1000
-DRAFT_LINE = re.compile(r'^\W*DRAFT:\W*([0-9a-f]{12})\W*$', re.M)
-VERDICT_LINE = re.compile(r'^\W*CONTRACT:\s*(?:(FAITHFUL)\W*|(DIFFERS)\b[\s*—:-]*(.*))$')
-
-
-def plain(text):
-    """Line wrapping is not part of a quote."""
-    return ' '.join(text.split())
+DRAFT_LINE = re.compile(r'^\W*DRAFT\W*:\W*([0-9a-f]{12})\W*$', re.M)
+VERDICT_LINE = re.compile(r'^\W*CONTRACT\W*:\W*(?:(FAITHFUL)\W*|(DIFFERS)\b[\s*—:-]*(.*))$')
 
 
 def validate_structure(contract):
@@ -91,7 +79,7 @@ def validate_draft(contract, workspace):
     if unused:
         problems.append('nothing quotes ' + ', '.join(unused) + ', although the request relies on it: read it again for rules this '
                         'work must follow, such as how a failure shows, and quote them in the criteria, or take it out of sources')
-    parts = unquoted_parts(contract)
+    parts = unquoted_parts(contract['request']['text'], [quote for _, quote in quotes(contract)])
     if parts:
         more = '\n- and ' + str(len(parts) - MAX_PARTS) + ' more' if len(parts) > MAX_PARTS else ''
         problems.append('no criterion accounts for these parts of the request. Cover each demand in a criterion and quote it there; '
@@ -100,71 +88,6 @@ def validate_draft(contract, workspace):
                         + '\n- '.join(shortened(part) for part in parts[:MAX_PARTS]) + more)
     if problems:
         raise ValueError('\n'.join(problems))
-
-
-def shortened(part):
-    """A part as printed must work when it is copied into a quote, so it ends at a whole word and shows no dots."""
-    return part if len(part) <= MAX_PART_TEXT else part[:MAX_PART_TEXT].rsplit(' ', 1)[0]
-
-
-def joined_lines(text):
-    """The request's lines, with a wrapped sentence, a code block, a table and indented lines each as one."""
-    rows, fenced, previous = [], False, ''
-    for line in text.splitlines():
-        fence = line.lstrip().startswith('```')
-        wrapped = len(previous) >= WRAPPED_LINE and not previous.endswith(':') and line.strip() and line.lstrip()[0].islower()
-        joins = line.strip() and previous.strip() and not LIST_ITEM.match(line) and (
-            wrapped or line.startswith('  ') or line.startswith('|') and previous.startswith('|'))
-        if rows and (fenced or joins):
-            rows[-1] += '\n' + line
-        else:
-            rows.append(line)
-        fenced, previous = fenced != fence, line.rstrip()
-    return rows
-
-
-def split_parts(text):
-    """Sentences, list items and lines, each one a part that something must account for."""
-    for row in joined_lines(text):
-        marker = LIST_ITEM.match(row)
-        start = 0
-        if not row.startswith(('```', '|')):
-            for end in SENTENCE_END.finditer(row, marker.end() if marker else 0):
-                if not ABBREVIATION.search(row[start:end.end()]):
-                    yield plain(row[start:end.end()])
-                    start = end.end()
-        yield plain(row[start:])
-
-
-def cut(text, at):
-    """Whether position at lies inside a word or a number. Chinese and similar text has no case and no spaces."""
-    if not 0 < at < len(text):
-        return False
-    before, after = text[at - 1], text[at]
-    return before.isdigit() and after.isdigit() or all(letter.lower() != letter.upper() for letter in (before, after))
-
-
-def unquoted_parts(contract):
-    """Parts of the request of which no criterion, reading or background entry quotes whole words, or only a word or two letters."""
-    whole = plain(contract['request']['text'])
-    covered = set()
-    for quote in {plain(quote) for _, quote in quotes(contract)}:
-        for found in re.finditer(re.escape(quote), whole):
-            if not cut(whole, found.start()) and not cut(whole, found.end()):
-                covered.update(range(*found.span()))
-    parts, cursor = [], 0
-    for part in filter(None, split_parts(contract['request']['text'])):
-        start = whole.index(part, cursor)
-        cursor = start + len(part)
-        marker = LIST_ITEM.match(part)
-        letters = [at for at in range(start + (marker.end() if marker else 0), cursor) if whole[at].isalnum()]
-        # A bare list number or a rule line asks for nothing.
-        if not any(whole[at].isalpha() for at in letters):
-            continue
-        enough = MIN_LETTERS if any(whole[at].lower() != whole[at].upper() for at in letters) else MIN_SIGNS
-        if sum(at in covered for at in letters) < min(enough, len(letters)):
-            parts.append(part)
-    return list(dict.fromkeys(parts))
 
 
 def block(contract):
@@ -245,12 +168,13 @@ def read_review(contract, path):
     if 'request' not in contract:
         raise ValueError('--contract-review needs a request in the contract')
     reply = read_bounded(Path(path), MAX_REPLY_BYTES)[0].decode('utf-8', 'replace')
-    lines = [line for line in reply.splitlines() if line.strip()]
+    # A code fence around the last lines is no part of them.
+    lines = [line for line in reply.splitlines() if line.strip('`~ \t')]
     verdict = VERDICT_LINE.match(lines[-1]) if lines else None
     named = DRAFT_LINE.findall(reply)
     if named and lines and RESERVATION.match(lines[-1]):
         raise ValueError('nothing may follow FAITHFUL in the contract review, because a pass with a remark can be a reservation: '
-                         + bounded_label(lines[-1].strip(), 300) 
+                         + bounded_label(lines[-1].strip(), 300)
                          + '. Treat a real difference as DIFFERS and correct the draft, then ask once more')
     if not verdict or not named:
         raise ValueError('the contract review holds no readable verdict; it must end with DRAFT: and CONTRACT: lines, so ask again')
@@ -285,9 +209,16 @@ def asked_before(root, contract, path):
     current = draft_name(contract)
     if current in names or not any(name[:6] == current[:6] for name in names):
         return ''
-    init = command(given, 'init', '--contract', str(path), '--contract-review', 'REPLY_FILE')
-    return ('next (advisory): ' + init + ' -- The draft changed after a review was asked for. If that reply says DIFFERS, init with '
-            '--contract-review and that same reply; do not ask again. Only a change after FAITHFUL needs a new brief.\n')
+    if (root / 'state/progress.json').exists():
+        # This mission is frozen, so the draft becomes a revision with its own directory.
+        target = str(given / 'NEW_DIRECTORY')
+        first = command(given, 'revise', '--contract', str(path), '--destination', target, '--reason', 'TEXT')
+        note = 'init the new directory with --contract-review and that same reply'
+    else:
+        first = command(given, 'init', '--contract', str(path), '--contract-review', 'REPLY_FILE')
+        note = 'init with --contract-review and that same reply'
+    return ('next (advisory): ' + first + ' -- The draft changed after a review was asked for. If that reply says DIFFERS, '
+            + note + '; do not ask again. Only a change after FAITHFUL needs a new brief.\n')
 
 
 def print_draft_notes(contract, path, root):

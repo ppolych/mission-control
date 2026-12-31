@@ -14,7 +14,8 @@ def require_mission_outside_outputs(contract, workspace, root):
     """Checkpoint writes would otherwise change a declared artifact forever."""
     if contract['schema_version'] != 3:
         return
-    mission = root.resolve()
+    from .scope_check import outermost_root
+    mission = outermost_root(root, workspace)
     for step in contract['steps']:
         exact = []
         if 'validation' in step:
@@ -97,6 +98,9 @@ def step_transition(contract, state, args, path):
     entry = state['steps'].setdefault(args.step, {})
     if state.get('stop_reason') == 'done_verified':
         if args.command != 'start' or not args.revalidate or contract['schema_version'] != 3:
+            if contract['schema_version'] != 3:
+                raise ValueError('mission is done_verified; to check it again run resume, which reopens every step for checks only; new work '
+                                 'needs a new mission')
             raise ValueError('mission is done_verified; a step a later change made stale reopens alone with start --step ID '
                              '--revalidate, new work needs a new mission, and resume reopens every step')
         from .lifecycle_start import reopen_finished_mission

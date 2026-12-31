@@ -16,7 +16,7 @@ everything passes. So the contract keeps the user's words:
 
 - `text` is the user's message, copied and not summarized: every message that states a demand on the result. Leave out
   secrets and how to run the mission, such as "use this skill".
-- `sources` are workspace documents with rules for this work, not code files. At least one criterion quotes each of them.
+- `sources` are workspace documents with rules for this work, not code files. A criterion or a reading quotes each of them.
 - `quotes` are the exact words a criterion stands for, about two whole words or more. The criterion must say the same as its
   quotes, also about failures.
 - `background` lists sentences that ask for nothing, or only for how you work or word your final message: a criterion for
@@ -47,7 +47,7 @@ ask for a second one: a reader who is asked again finds new details each time.
 defaults to true.
 
 After `finish`, print one brief per role with `--save`, give the printed prompt to as many explore subagents as there are
-votes, at the same time, and save each whole reply, verbatim, under `.mission/replies/`. Then record them, in one call:
+votes, at the same time, and save each whole reply, verbatim, under `.mission/replies/`. Then record all of them, in one call:
 
 ```bash
 python3 "$SKILL/scripts/mission.py" skeptic-record --content .mission/replies/skeptic-1.txt
@@ -63,7 +63,10 @@ python3 "$SKILL/scripts/mission.py" review-record --content .mission/replies/rev
 - Record every reply before you change the work, also one that refutes. Then fix everything the replies name in one change,
   because each change makes a new version and needs a new panel. More votes on a refuted version are refused; running the
   same checks again makes no new version.
-- After three refused versions, stop and report the gaps to the user.
+- After three refused versions, stop and report the gaps to the user. To accept the work as it is, the user agrees to a
+  revision with mode `none`.
+- A late objection can still overturn a passing majority. If the panel is no longer satisfied, the passing goal review is
+  archived and a new one is needed.
 - Once the panel is satisfied, report minor findings instead of fixing them.
 
 With `lifecycle: true`, a clean reply cannot close a blocker: `finding-record` records its disposition with the current

@@ -75,6 +75,35 @@ class Identity(PanelFixture):
                 self.change(number)
         self.assertTrue(self.advice()['requires_user'])
 
+    def test_the_waiting_review_is_recorded_before_the_work_changes(self):
+        self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'skeptics': 1}))
+        self.votes(NO, 1)
+        self.assertTrue(self.advice()['note'].startswith('If a reviewer was asked too, record that reply first'))
+        self.reply('review-record', CLEAN)
+        self.assertTrue(self.advice()['note'].startswith('Fix what the refuting votes name'))
+        refused = self.call('goal-review', '--verdict', 'pass', '--rationale', 'x')
+        self.assertIn('Fix what the refuting votes name', refused.stderr)
+        self.assertNotIn('brief --role skeptic', refused.stderr)
+
+    def test_a_formatted_vote_counts_and_a_repeated_one_is_named(self):
+        self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'skeptics': 3, 'review': False}))
+        for number, line in enumerate(('**VERDICT: NOT_REFUTED**', 'VERDICT: NOT_REFUTED.', '**VERDICT:** REFUTED - AC-1 returns 1')):
+            self.ok_reply(number, line)
+        self.assertIn('same as an earlier vote', self.reply('skeptic-record', f'Voter 0\n**VERDICT: NOT_REFUTED**').stderr)
+        votes = json.loads(self.ok('status').stdout)['acceptance_panel']['votes']
+        self.assertEqual([vote['verdict'] for vote in votes[:3]], ['not_refuted', 'not_refuted', 'refuted'])
+        self.assertEqual(votes[2]['gap'], 'AC-1 returns 1')
+
+    def ok_reply(self, number, line):
+        self.assertEqual(self.reply('skeptic-record', f'Voter {number}\n{line}').returncode, 0, line)
+
+    def test_a_tie_asks_for_another_vote_with_a_new_brief(self):
+        self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'skeptics': 2, 'review': False}))
+        self.votes(YES, 1)
+        self.assertEqual(self.advice()['argv'][0], 'skeptic-record')
+        self.votes(NO, 1)
+        self.assertEqual(self.advice()['argv'], ['brief', '--role', 'skeptic', '--save'])
+
     def test_a_stale_finding_is_settled_before_the_work_is_given_up(self):
         self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'lifecycle': True, 'skeptics': 1}))
         for number in range(1, 4):

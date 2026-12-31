@@ -1,4 +1,5 @@
 """Observe changes outside declared writes; git shows that a path changed, never who changed it."""
+import os
 from pathlib import Path
 import re
 
@@ -8,7 +9,7 @@ from .settings import MAX_SCOPE_PATHS
 STATUSES = ('open', 'stated_mine', 'stated_not_mine')
 DISPOSITIONS = {'mine': 'stated_mine', 'not_mine': 'stated_not_mine', 'unknown': 'open'}
 OWNERSHIP = 'unverified'
-PUBLICATION_LOCK = re.compile(r'\.mission-migration-[0-9a-f]+\.lock')
+PUBLICATION_LOCK = re.compile(r'\.mission-migration-[0-9a-f]{64}\.lock')
 
 
 def covered(name, declared):
@@ -22,7 +23,6 @@ def covered(name, declared):
 
 
 def path_digest(workspace, name):
-    import os
     from .observations import observe_artifact
     from .publication import digest
     path = name.rstrip('/')
@@ -33,23 +33,36 @@ def path_digest(workspace, name):
         return digest(observe_artifact(workspace, path, listed=True))
 
 
+def outermost_root(root, workspace):
+    """A revision may live in the directory of the mission it revises, which is not work either."""
+    root, workspace = Path(root).resolve(), Path(workspace).resolve()
+    while root.parent != workspace and (root.parent / 'state/progress.json').is_file() and (root.parent / 'contract.json').is_file():
+        root = root.parent
+    return root
+
+
 def mission_relative(root, workspace):
     if root is None:
         return None
-    root, workspace = Path(root).resolve(), Path(workspace).resolve()
-    # A revision may live in the directory of the mission it revises, which is not work either.
-    while root.parent != workspace and (root.parent / 'state/progress.json').is_file() and (root.parent / 'contract.json').is_file():
-        root = root.parent
     try:
-        return str(root.relative_to(workspace))
+        return str(outermost_root(root, workspace).relative_to(Path(workspace).resolve()))
     except ValueError:
         return None
 
 
-def excluded(name, mission):
-    """The mission root, and the lock that publishing a revision leaves beside it, are the controller's own files."""
-    return (bool(mission) and (name.rstrip('/') == mission or name.startswith(mission + '/'))
-            or bool(PUBLICATION_LOCK.fullmatch(name.rsplit('/', 1)[-1])))
+def excluded(name, mission, workspace):
+    """The mission root, and the empty lock that publishing a revision leaves beside it, are the controller's own files."""
+    if mission and (name.rstrip('/') == mission or name.startswith(mission + '/')):
+        return True
+    if not PUBLICATION_LOCK.fullmatch(name.rsplit('/', 1)[-1]):
+        return False
+    import stat
+    try:
+        found = (Path(workspace) / name).lstat()
+    except OSError:
+        return False
+    # Anything with content could be an input of the work.
+    return stat.S_ISREG(found.st_mode) and not found.st_size
 
 
 def bytecode(name):
@@ -73,9 +86,10 @@ def snapshot(workspace, root):
     for item in items:
         name = item[3:]
         name = name[len(prefix):] if name.startswith(prefix) else name
-        if not excluded(name, mission):
+        if not excluded(name, mission, workspace):
             paths[name] = path_digest(workspace, name)
-    return {'status': 'available', 'head': head, 'prefix': prefix, 'paths': paths}
+    untracked = {item[3 + len(prefix):] if item[3:].startswith(prefix) else item[3:] for item in items if item.startswith('??')}
+    return {'status': 'available', 'head': head, 'prefix': prefix, 'paths': paths, 'untracked': untracked}
 
 
 def committed_paths(workspace, before, after, prefix):
@@ -104,7 +118,7 @@ def compare(start, end, declared, workspace, root):
     mission = mission_relative(root, workspace)
     observed = []
     for name in sorted(set(start['paths']) | set(end['paths']) | set(extra)):
-        if covered(name, declared) or excluded(name, mission):
+        if covered(name, declared) or excluded(name, mission, workspace):
             continue
         in_commit = name in extra
         if bytecode(name) and not in_commit and name not in end['paths']:
@@ -116,6 +130,8 @@ def compare(start, end, declared, workspace, root):
         doubts = (['already_dirty_before_step'] if name in start['paths'] else []) + (['head_moved_during_step'] if moved else [])
         observed.append({'path': name, 'digest': end['paths'].get(name) or path_digest(workspace, name),
                          'ownership': OWNERSHIP, 'doubts': doubts})
+        if name in end.get('untracked', ()) and name not in start['paths'] and not in_commit:
+            observed[-1]['created'] = True
     return {'status': 'performed', 'head_moved': moved, 'observed': observed}
 
 
@@ -126,6 +142,9 @@ def merge_observations(state, step_id, observed):
         if record.get('digest') != item['digest']:
             record.update(status='open', digest=item['digest'])
         record.update(step=step_id, ownership=OWNERSHIP, doubts=item['doubts'])
+        record.pop('created', None)
+        if item.get('created'):
+            record['created'] = True
         records[item['path']] = record
 
 
@@ -137,6 +156,7 @@ def begin_step(contract, entry, state, root):
     if 'scope_start' in entry:
         carry(entry, state, root, sorted({name for step in contract['steps'] for name in step['effects']['writes']}))
     entry['scope_start'] = snapshot(state['workspace'], root)
+    entry['scope_start'].pop('untracked', None)
 
 
 def interrupt_attempt(step, entry, state, root):
@@ -218,7 +238,7 @@ def inherit_observations(parent_contract, parent, parent_root, state, root):
         if not active and not entry.get('scope_carried'):
             continue
         # Publishing the revision left its own directory and a persistent lock file beside it.
-        merge_observations(state, step['id'], [item for item in result['observed'] if not excluded(item['path'], mission)])
+        merge_observations(state, step['id'], [item for item in result['observed'] if not excluded(item['path'], mission, state['workspace'])])
     if unobserved:
         state['scope_unobserved'] = unobserved
 
@@ -235,7 +255,9 @@ def check_step(contract, state, step, entry, root):
 
 
 def current_status(record, name, workspace):
-    """A statement only applies to the content it described."""
+    """A statement only applies to the content it described. A new file that is gone again left nothing to explain."""
+    if record.get('created') and not os.path.lexists(os.path.join(workspace, name)):
+        return 'removed'
     return record['status'] if path_digest(workspace, name) == record['digest'] else 'open'
 
 
@@ -255,16 +277,19 @@ def record_note(contract, state, args):
     from .publication import now
     if not is_strict(contract):
         raise ValueError('scope-note requires discipline: strict')
-    record = state.get('scope_observations', {}).get(args.path)
-    if record is None:
+    records = state.get('scope_observations', {})
+    # A directory names every observed path below it.
+    names = [args.path] if args.path in records else sorted(name for name in records if args.path and covered(name, [args.path]))
+    if not names:
         raise ValueError('scope-note applies only to an observed path; see the scope report')
     rationale = args.rationale if nonblank(args.rationale) else args.reason
     if args.disposition not in DISPOSITIONS or not nonblank(rationale):
         raise ValueError('scope-note requires --disposition mine|not_mine|unknown and a nonblank --rationale (--reason is accepted too)')
-    current = path_digest(state['workspace'], args.path)
-    record['notes'].append({'disposition': args.disposition, 'rationale': rationale, 'digest': current,
-                            'timestamp': now(), 'kind': 'recorded statement, not proof'})
-    record.update(status=DISPOSITIONS[args.disposition], digest=current)
+    for name in names:
+        current = path_digest(state['workspace'], name)
+        records[name]['notes'].append({'disposition': args.disposition, 'rationale': rationale, 'digest': current,
+                                       'timestamp': now(), 'kind': 'recorded statement, not proof'})
+        records[name].update(status=DISPOSITIONS[args.disposition], digest=current)
 
 
 def validate_scope_state(state):

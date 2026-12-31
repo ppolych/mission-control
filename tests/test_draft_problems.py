@@ -44,6 +44,20 @@ class Problems(DraftFixture):
                          "'docs/example-001.md', 'docs/second.md'", 'reads, watched files'):
             self.assertIn(expected, text)
 
+    def test_one_problem_does_not_hide_the_same_kind_elsewhere(self):
+        def change(data):
+            data['request']['text'] = 'Return 2 always. Never delete the table.'
+            data['acceptance'] = [dict(data['acceptance'][0], quotes=['never said']), {'id': 'AC-2', 'description': 'd'}]
+            data['steps'][0]['acceptance_refs'] = ['AC-1', 'AC-2']
+        text = self.refused(change)
+        for expected in ('AC-2', 'never said', 'Never delete the table.'):
+            self.assertIn(expected, text)
+
+    def test_the_number_of_problems_left_out_is_said(self):
+        def change(data):
+            data['steps'][0]['verify'] += [['unknown-' + str(number)] for number in range(25)]
+        self.assertRegex(self.refused(change), r'and \d+ more problems')
+
     def test_a_malformed_draft_is_refused_and_never_crashes(self):
         for change in (lambda data: data.update(steps='x'), lambda data: data.update(steps=[1, {'id': 'a'}]),
                        lambda data: data.update(acceptance=[None], request=[]), lambda data: data['steps'][0].update(effects=[], verify=5)):

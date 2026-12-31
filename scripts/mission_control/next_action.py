@@ -2,7 +2,7 @@
 
 DEFAULT_MISSION = '.mission'
 MAX_NAMED_REVIEWS = 8
-READ_ONLY = ('recovery', 'brief', 'coverage', 'gate')
+READ_ONLY = ('recovery', 'brief', 'coverage', 'gate', 'handoff')
 
 
 def _report(action, argv, note, root, step=None, requires_user=False):
@@ -30,8 +30,8 @@ def _active_step(contract, state, root, guidance_rows):
         guidance = guidance_rows[identifier] if guidance_rows is not None else step_guidance(contract, state, step, True)
         if guidance['suggested_action'] == 'inspect_approval':
             return _report('inspect_approval', ['block', '--step', identifier, '--reason', 'TEXT'],
-                           'The approval no longer covers this step, because something it covered changed. After block, use recovery and '
-                           'recover, then request approval again.', root, identifier, requires_user=True)
+                           'The approval no longer covers this step, because something it covered changed. After block, follow '
+                           'the next hint, which leads back to an approval request.', root, identifier, requires_user=True)
         if guidance['suggested_action'] == 'inspect_validation':
             return _report('inspect_validation', [], 'Inspect the workspace, tools and controller before reassessing or verifying.',
                            root, identifier)
@@ -50,15 +50,16 @@ def _active_step(contract, state, root, guidance_rows):
             return _report('test_first_note', ['test-first-note', '--step', identifier, '--reason', 'TEXT'],
                            'prove did not confirm the tests: ' + reason + '. Improve the tests and prove again, '
                            'or record why.', root, identifier)
+        pending = guidance['missing_assessments'] + guidance['unverified_assessments']
+        if pending:
+            argv = ['assess', '--step', identifier, '--check', str(pending[0]), '--verdict', 'VERDICT', '--rationale', 'TEXT']
+            return _report('assess', argv, 'Finish the work first. Then inspect the actual result and record an evidence-based verdict.', root, identifier)
         if advice == 'satisfied':
             return _report('already_satisfied', ['verify', '--step', identifier, '--already-satisfied', '--rationale', 'TEXT'],
                            'The work was there before this step began, and prove shows that the tests need it. If more work remains, do it '
                            'first.', root, identifier)
-        pending = guidance['missing_assessments'] + guidance['unverified_assessments']
-        if pending:
-            argv = ['assess', '--step', identifier, '--check', str(pending[0]), '--verdict', 'VERDICT', '--rationale', 'TEXT']
-            return _report('assess', argv, 'Inspect the actual result, then record an evidence-based verdict.', root, identifier)
-        return _report('verify', ['verify', '--step', identifier], 'Finish the work first; verify runs the declared checks.', root, identifier)
+        return _report('verify', ['verify', '--step', identifier], 'Checks only: do not repeat the work.' if state['steps'][identifier].get('revalidating')
+                       else 'Finish the work first; verify runs the declared checks.', root, identifier)
     return None
 
 
@@ -67,6 +68,11 @@ def _open_step(contract, state, root):
     for step in contract['steps']:
         identifier = step['id']
         action = step_guidance(contract, state, step, False)['suggested_action']
+        history = state['steps'].get(identifier, {}).get('recovery_history')
+        if action == 'inspect_recovery' and history and history[-1]['resolution'] in ('partial', 'unknown'):
+            return _report('inspect_recovery', ['recovery', '--step', identifier], 'Recorded as ' + history[-1]['resolution']
+                           + ', so the step stays blocked. Report what is unclear to the user; run recover again once it is known.',
+                           root, identifier, requires_user=True)
         if action == 'inspect_recovery':
             return _report('inspect_recovery', ['recovery', '--step', identifier],
                            'Inspect files and external outcomes before any retry.', root, identifier)
@@ -149,17 +155,21 @@ def _completion_action(contract, state, root, coverage):
             return _report('resume', ['resume'], 'Acceptance evidence needs a new review for: '
                            + ', '.join(row['id'] for row in unsupported)
                            + '. Inspect the evidence, then resume for checks-only revalidation and a new goal review.', root)
-        return _review_advice(contract, unsupported, root, _report('finish', ['finish'], '', root)['argv'])
+        waiting = [row for row in unsupported if row['status'] != 'unmet']
+        if not waiting:
+            return _report('fix_unmet', [], 'Recorded as unmet: ' + ', '.join(row['id'] for row in unsupported) + '. Change the files, run '
+                           'start --step ID --revalidate for the step that owns them, verify and review again; or stop and report the gap '
+                           'to the user.', root)
+        return _review_advice(contract, waiting, root, _report('finish', ['finish'], '', root)['argv'])
     return None
 
 
 def decided(finding):
     """Somebody confirmed the finding for this version of the work, so only a change can settle it."""
-    latest = finding['history'][-1]
-    return finding.get('disposition') == 'confirmed' and 'rationale' in latest
+    return finding.get('disposition') == 'confirmed' and 'rationale' in finding.get('history', [{}])[-1]
 
 
-def _panel_step(contract, state, root):
+def panel_step(contract, state, root):
     from .panel import evaluate
     result = evaluate(contract, state)
     if not result or result['satisfied']:
@@ -168,29 +178,32 @@ def _panel_step(contract, state, root):
     from .panel_rounds import MAX_REFUSED_VERSIONS
     # What an earlier version got wrong and this one passed needs only its disposition, not a stop.
     stale = all(item.get('disposition') == 'stale' for item in result['open_findings'])
-    if not result['refuted'] and result.get('findings') and result['open_findings'] and result['current_votes'] >= result['required_votes'] and (
+    undecided = any(not decided(item) for item in result['open_findings'])
+    if not result['refuted'] and result.get('findings') and undecided and result['current_votes'] >= result['required_votes'] and (
             result['refused_versions'] < MAX_REFUSED_VERSIONS or stale and not result['incorrect']):
-        finding = next((item for item in result['open_findings'] if not decided(item)), None)
-        if finding is None:
-            return _report('acceptance_panel', [], 'Fix the confirmed findings: change the files, run start --step ID --revalidate for '
-                           'the step that owns them, verify, review its criteria and finish, then print new briefs. ' + needs + '.', root)
+        finding = next(item for item in result['open_findings'] if not decided(item))
         argv = ['finding-record', '--finding', finding['id'], '--digest', result['evidence_digest'],
                 '--disposition', 'DISPOSITION', '--evidence-ref', 'check:STEP:INDEX', '--rationale', 'TEXT']
         return _report('acceptance_panel', argv, 'Inspect the finding and cite current evidence for the disposition. ' + needs, root)
     blocked = result['refuted'] or result['open_findings'] or result['incorrect']
     if blocked and result['refused_versions'] >= MAX_REFUSED_VERSIONS:
         return _report('acceptance_panel', [], 'The panel refused ' + str(result['refused_versions']) + ' versions of this work. Stop '
-                       'changing it and report the open gaps to the user, who can accept them, change the contract or name a new '
-                       'approach. ' + needs + '.', root, requires_user=True)
+                       'changing it and report the open gaps to the user, who can change the contract or name a new approach. '
+                       'To accept the work as it is, the user agrees to a revision with acceptance_panel mode none. ' + needs + '.', root, requires_user=True)
     if blocked and not any(step['effects']['writes'] for step in contract['steps']):
         return _report('acceptance_panel', [], 'The contract declares no writes, so no change can make a new version for the panel. '
                        'Report the gaps to the user; to change files, propose a revision that declares them. ' + needs + '.',
                        root, requires_user=True)
     if result['refuted']:
-        return _report('acceptance_panel', [], 'Fix what the refuting votes name now: change the files, run start --step ID '
+        first = ('If a reviewer was asked too, record that reply first with review-record: it is refused after a change. '
+                 if any('bug review' in item for item in result['missing']) else '')
+        return _report('acceptance_panel', [], first + 'Fix what the refuting votes name now: change the files, run start --step ID '
                        '--revalidate for the step that owns them, verify, review its criteria and finish, then print new briefs. '
                        'More votes on the same work do not count. Do not break correct work for a vote that contradicts the '
                        'request; report that vote instead. Panel needs: ' + needs + '.', root)
+    if result.get('findings') and result['open_findings'] and not undecided:
+        return _report('acceptance_panel', [], 'Fix the confirmed findings: change the files, run start --step ID --revalidate for '
+                       'the step that owns them, verify, review its criteria and finish, then print new briefs. ' + needs + '.', root)
     votes = result['votes']
     if votes['not_refuted'] * 2 <= result['current_votes'] or result['current_votes'] < result['required_votes']:
         role, note = 'skeptic', 'Replace each unreadable reply with a new vote. ' if votes['inconclusive'] else ''
@@ -198,7 +211,7 @@ def _panel_step(contract, state, root):
         role = 'reviewer'
         note = 'Fix what the review names first, unless it is mistaken. ' if result['open_findings'] or result['incorrect'] else ''
     command = 'skeptic-record' if role == 'skeptic' else 'review-record'
-    if role == 'skeptic' and result['current_votes'] and not note:
+    if role == 'skeptic' and 0 < result['current_votes'] < result['required_votes'] and not note:
         return _report('acceptance_panel', ['skeptic-record', '--content', 'REPLY_FILE'],
                        'Record every remaining reply before changing the work; print a brief only for a vote nobody was asked for. '
                        'Panel needs: ' + needs + '.', root)
@@ -210,13 +223,19 @@ def _panel_step(contract, state, root):
 
 def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
     from .reports import goal_review_status
+    if root is not None:
+        from .revisions import successor
+        later = successor(root)
+        if later:
+            return _report('continue_revision', ['handoff', '--compact', '--mission', later], 'This mission was revised. Continue only the '
+                           'revision, and use its directory in every command.', None)
     stop = state.get('stop_reason')
     if stop == 'done_verified':
         stale = _completion_action(contract, state, root, coverage)
         if stale:
             return stale
         if goal_review_status(state) == 'missing' or contract.get('acceptance_panel', {}).get('mode') == 'enforce':
-            panel = _panel_step(contract, state, root)
+            panel = panel_step(contract, state, root)
             if panel:
                 return panel
         if goal_review_status(state) == 'missing':
@@ -225,13 +244,20 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
                                                                    else 'the original goal.')
                            + (' The panel accepted this version: report minor findings instead of fixing them, because any change '
                               'needs a new panel.' if contract.get('acceptance_panel', {}).get('mode') == 'enforce' else ''), root)
-        from .scope_check import current_status
-        open_paths = sorted(name for name, record in state.get('scope_observations', {}).items()
-                            if current_status(record, name, state.get('workspace')) == 'open')
+        from .scope_check import current_status, path_digest
+        records = state.get('scope_observations', {})
+        unknown = sorted(name for name, record in records.items() if current_status(record, name, state.get('workspace')) == 'open')
+        # A note that says unknown is an answer too: asking again brings nothing new.
+        open_paths = [name for name in unknown
+                      if not records[name]['notes'] or records[name]['notes'][-1]['digest'] != path_digest(state['workspace'], name)]
         if open_paths:
             argv = ['scope-note', '--path', open_paths[0], '--disposition', 'mine|not_mine|unknown', '--rationale', 'TEXT']
-            return _report('scope_note', argv, 'Inspect the observed change, then record a statement; it is not proof.', root)
+            return _report('scope_note', argv, 'Inspect the observed change, then record a statement; it is not proof.'
+                           + (' ' + str(len(open_paths)) + ' paths are open; a directory as --path covers all below it.' if len(open_paths) > 1 else ''),
+                           root)
         note = 'Report the final label, evidence and unresolved work.'
+        if unknown:
+            note += ' Undeclared changes of unknown origin, which gate refuses: ' + ', '.join(unknown[:MAX_NAMED_REVIEWS]) + '.'
         unconfirmed = [name for name, entry in state['steps'].items()
                        if (entry.get('discipline_outcome') or {}).get('red_green') == 'unconfirmed']
         if unconfirmed:
@@ -253,6 +279,8 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
         if stop == 'no_progress' and causes:
             note += (' The check could not finish, which is usually the environment: ' + '; '.join(causes) + '. If the work itself '
                      'can hang, look there first. Otherwise say what the check needs, such as a running service or a longer verify_timeout through revise.')
+        if stop in ('budget_exhausted', 'max_iterations'):
+            note += ' Resuming adds no attempts; a larger budget needs revise.'
         denied = [name for name, entry in state['steps'].items() if entry.get('approval_denied')]
         if denied:
             from .approvals import denied_text
@@ -278,8 +306,11 @@ def with_controller(report, state, installation, root):
     """After a skill upgrade every mutating command is refused until the change is acknowledged, so say that first."""
     recorded = state.get('controller')
     if (not recorded or recorded['engine_fingerprint'] == installation['engine_fingerprint']
-            or not report['argv'] or report['argv'][0] in READ_ONLY):
+            or report['argv'] and report['argv'][0] in READ_ONLY):
         return report
+    if not report['argv']:
+        return dict(report, note=report['note'] + ' The controller changed since this mission began, so commands that change state are '
+                    'refused until controller-adopt, which needs the user to confirm the upgrade.')
     return _report('controller_adopt', ['controller-adopt', '--rationale', 'TEXT'],
                    'The controller changed since this mission began (' + recorded['version'] + ' to ' + installation['version']
                    + '). Adopt it only if the user upgraded the skill on purpose; then: ' + report['action'] + '.', root, requires_user=True)

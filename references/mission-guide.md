@@ -26,7 +26,7 @@ directory; if it already holds a checkpoint, restore that one instead of draftin
    whether the combined outcome satisfies the original goal. Keep requirements separate from tactics.
 4. Decide who judges the work in `acceptance_panel`. With `enforce`, one subagent also compares the draft with the
    request before `init`; `validate` prints the command.
-5. Run `validate`, which names all problems it finds at once, then `init`. It refuses undecided template text.
+5. Run `validate`, which names all problems it finds at once, then `init`, which also refuses undecided template text.
 
 Present the COMPLETE draft with its assumptions. The user reviews or amends it; do not make them co-author it through
 questions, and ask only for consequential missing requirements. Step count never creates a gate, and existing

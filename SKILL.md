@@ -16,7 +16,7 @@ Preserve the user's scope, existing authorization, and host permissions.
 ## Activate the controller
 
 Before you change a project, have a mission with a started step. If `.mission/` holds a checkpoint, run
-`handoff --compact` and continue it; do not resume or start a competing mission just to refresh context. Otherwise
+`handoff --compact` and continue it (`brief --role worker --step ID` shows the whole step); do not resume or start a competing mission just to refresh context. Otherwise
 inspect, draft the complete contract, then `validate`, `init` and `start`. Only the mission root may be written before
 `start`. Read-only requests need no mission. Claim completion only from controller results, never from narration.
 Existing authority applies without extra approvals. Never delete the mission root. Report every refusal in your final message.
@@ -76,8 +76,8 @@ Hints grant no permission. Each call resends your whole context, so join command
 ## Small changes
 
 One small change needs only this file; read nothing else unless a command refuses. If the user asks for a panel or an
-independent review, use [larger missions](#larger-missions). Copy [the template](templates/small-fix-contract.json) to
-`.mission/draft-contract.json`, fill it in, and run the command path with the step `fix`. Use `test_first_exempt` only if no
+independent review, use [larger missions](#larger-missions). Create `.mission/`, copy
+[the template](templates/small-fix-contract.json) to `.mission/draft-contract.json`, fill it in, and run the command path with the step `fix`. Use `test_first_exempt` only if no
 test can apply. For a requested push: commit, run `python3 "$M" gate --commit SHA`, and push only on exit 0.
 
 ## Larger missions
@@ -87,8 +87,8 @@ The [mission guide](references/mission-guide.md) and [the template](templates/co
 one judges the work. Inspect the workspace, then present a COMPLETE contract; ask only about consequential gaps. Copy the
 user's request word for word into `request.text`, quote it in each criterion, and state your reading of ambiguous words.
 Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate
-destination. Before a push, commit after the passing `goal-review` and run `gate --commit SHA`; push only if it exits 0, and
-never remove a needed file to make it pass.
+destination. After `revise`, use only the new directory. Before a push of a strict mission, commit after the passing
+`goal-review` and run `gate --commit SHA`; push only if it exits 0, and never remove a needed file to make it pass.
 
 ## Rules while running
 
@@ -113,12 +113,13 @@ use `applied_incorrect`.
 
 When `finish` names a stale step, run `start --step ID --revalidate` on it, assess its manual checks again, `verify`, and
 review its criteria again; this also works after `finish`. Never `resume` for this, since it reopens every step, and never
-narrow `writes`, start a new mission or copy earlier verdicts to get around it. New work after `finish` needs a new mission.
+narrow `writes`, start a new mission or copy earlier verdicts to get around it. An `unmet` criterion is fixed the same way,
+after changing the files, or reported as a gap. New work after `finish` needs a new mission.
 
 ## Finish — Check the original goal before reporting success
 
 After `finish`, re-read the ORIGINAL user goal and constraints, inspect the combined artifacts, and verify that the
-completed steps together answer it. With `acceptance_panel`, first give `brief --role skeptic --save` and
+completed steps together answer it. With a panel (mode `observe` or `enforce`), first give `brief --role skeptic --save` and
 `brief --role reviewer --save` to explore subagents, save each whole reply under `.mission/replies/`, and record it with
 `skeptic-record` or `review-record --content FILE`. Then record `goal-review --verdict pass|fail --rationale TEXT`, citing
 evidence and any gap. If the goal is unmet or uncertain, record `fail`, explain the gap and propose a recovery. Never report
