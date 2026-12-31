@@ -31,7 +31,7 @@ Test results for each release are in [the validation record](references/operatio
 - A mission that was revised points to its revision, so a new session does not continue the old one. The pointer is `revisions.txt` in the mission directory.
 - Drafting names a demand that hides behind an inline code span, `etc.`, an indented line or a table row, and one common word no longer accounts for a sentence.
 - Only an empty file with the exact lock name counts as the controller's own; any other file of that kind is judged as work.
-- New files that are gone again need no `scope-note`, and one note can cover a directory. `handoff --compact` and `verify` name at most five undeclared paths.
+- One `scope-note` can cover the open paths of a directory. `handoff --compact` and `verify` name at most five undeclared paths.
 - The advice moves on after an `unmet` criterion, an unknown origin, a partial recovery and a refused panel, and asks for the reviewer's reply before a change. The panel refusals give the same advice.
 - `brief --role contract` refuses template text before a reviewer is asked, and `validate` mentions it. Votes and reviews may use emphasis or a final full stop.
 - `SKILL.md`, the running rules and the panel rules are shorter: a mission with a panel reads about 26 KB of documents instead of 45. The panel has its own reference, `references/acceptance-panel.md`.

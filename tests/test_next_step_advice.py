@@ -190,16 +190,20 @@ class Undeclared(Fixture):
             (self.work / 'out' / name).write_text(name, encoding='utf-8')
         return self.finish()
 
-    def test_new_files_that_are_gone_again_need_no_note(self):
-        self.verified('a.txt', 'b.txt')
-        self.assertEqual(self.advice()['action'], 'scope_note')
+    def test_a_file_the_work_needed_stays_open_after_it_is_deleted(self):
+        self.verified('a.txt')
         (self.work / 'out/a.txt').unlink()
-        self.assertIn('out/b.txt', self.advice()['argv'])
-        (self.work / 'out/b.txt').unlink()
-        self.assertEqual(self.advice()['action'], 'report_outcome')
+        self.assertIn('out/a.txt', self.advice()['argv'])
         self.git('add', 'app.py')
         self.git('commit', '-q', '-m', 'fix')
-        self.ok('gate', '--commit', self.git('rev-parse', 'HEAD'))
+        self.assertIn('open_scope_observation', self.refused('gate', '--commit', self.git('rev-parse', 'HEAD')))
+
+    def test_a_directory_note_leaves_earlier_statements_alone(self):
+        self.verified('a.txt', 'b.txt')
+        self.ok('scope-note', '--path', 'out/a.txt', '--disposition', 'not_mine', '--rationale', 'A build tool')
+        self.ok('scope-note', '--path', '.', '--disposition', 'mine', '--rationale', 'Mine')
+        records = json.loads(self.ok('status').stdout)['scope_observations']
+        self.assertEqual([records['out/' + name]['status'] for name in ('a.txt', 'b.txt')], ['stated_not_mine', 'stated_mine'])
 
     def test_a_deleted_tracked_file_still_needs_a_note(self):
         self.repository()
@@ -242,13 +246,22 @@ class Verdicts(Fixture):
                   '--evidence-ref', 'check:fix:0')
         self.assertEqual(json.loads(self.ok('coverage').stdout)['criteria'][0]['status'], 'unmet')
         self.assertEqual(self.advice()['action'], 'fix_unmet')
+        self.assertIn('declares it', self.advice()['note'])
+        self.call('criterion-review', '--criterion', 'AC-1', '--verdict', 'unverified', '--rationale', 'Not seen', '--evidence-ref', 'check:fix:0')
+        self.assertEqual(self.advice()['action'], 'obtain_evidence')
 
     def test_a_partial_recovery_is_reported_and_not_asked_again(self):
-        self.begin()
+        self.begin(lambda data: self.second(data, depends_on=[]))
         self.ok('block', '--step', 'fix', '--reason', 'stopped')
         self.call('resume')
         digest = json.loads(self.ok('recovery', '--step', 'fix').stdout)['digest']
         self.call('recover', '--step', 'fix', '--digest', digest, '--resolution', 'partial', '--rationale', 'Half of it')
+        self.assertEqual(self.advice()['argv'], ['start', '--step', 'second'])
+        self.ok('start', '--step', 'second')
+        self.ok('block', '--step', 'second', '--reason', 'stopped')
+        self.call('resume')
+        digest = json.loads(self.ok('recovery', '--step', 'second').stdout)['digest']
+        self.call('recover', '--step', 'second', '--digest', digest, '--resolution', 'unknown', '--rationale', 'Not seen')
         advice = self.advice()
         self.assertTrue(advice['requires_user'])
         self.assertIn('Recorded as partial', advice['note'])

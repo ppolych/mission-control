@@ -201,7 +201,7 @@ An attempt that ends in `block` or `resume` keeps its undeclared changes: the ne
 refuses in a dedicated workspace, until the path is back as that attempt found it. A revision made during such an
 attempt inherits them.
 
-`scope-note --path P --disposition mine|not_mine|unknown --rationale TEXT` records a statement, not proof. A directory as `P` covers every observed path below it.
+`scope-note --path P --disposition mine|not_mine|unknown --rationale TEXT` records a statement, not proof. A directory as `P` covers the paths below it that are still open, and `.` all of them.
 It changes no file, verification or stop reason, and accepts only an observed path.
 
 | Current | Event | New | Effect on `gate` |

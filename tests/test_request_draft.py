@@ -65,6 +65,8 @@ class Parts(Fixture):
                 ('```npm test``` must pass.\nNever delete the table.', 'Never delete the table.', 'must pass'),
                 ('Return 2.\n```\nnever closed\nNever delete the table.', 'Never delete the table.', 'Return 2.'),
                 ('```\nReturn 2.\nNever delete the table.\n```', 'Never delete the table.', 'Return 2.'),
+                ('Please do this:\n```text\nReturn 2 always.\nNever delete the table.\n```', 'Never delete the table.', 'Return 2 always'),
+                ('| Rule | Rank |\n| --- | --- |\n| Never delete it | high |\n| Return 2 | low |', '| Never delete it | high |', 'Rule | Rank'),
                 ('Fix lint, types, etc. Never delete the table.', 'Never delete the table.', 'Fix lint'),
                 ('Please do this:\n  Return 2 always\n  Never delete the table', 'Never delete the table', 'Return 2 always'),
                 ('- Return 2 always\n  Never delete the table', 'Never delete the table', 'Return 2 always'),
@@ -77,8 +79,11 @@ class Parts(Fixture):
                 self.named(text, part, quote)
 
     def test_a_code_block_a_table_head_and_a_continued_item_are_one_part(self):
-        self.accepted('Fix this output:\n```\nfirst line\n\nsecond line. more\n```', 'Fix this output', 'first line')
+        self.accepted('Fix this output:\n```log\nfirst line\n\nsecond line. more\n```', 'Fix this output', 'first line')
         self.accepted('Use these values:\n| name | value |\n| --- | --- |\n| alpha | 2 |', 'Use these values', '| name | value |', '| alpha | 2 |')
+        self.accepted('- Database: PostgreSQL\n- Name it `slugify`.', 'PostgreSQL', 'slugify')
+        log = '\n'.join(f'  line {number} failed here' for number in range(45))
+        self.accepted('Fix this:\n' + log, 'Fix this', background=[log])
         self.accepted('- Return 2 always\n  also for old callers', 'Return 2 always')
 
     def test_the_named_part_can_be_copied_as_printed(self):

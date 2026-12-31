@@ -53,6 +53,14 @@ class Problems(DraftFixture):
         for expected in ('AC-2', 'never said', 'Never delete the table.'):
             self.assertIn(expected, text)
 
+    def test_one_problem_in_several_steps_brings_no_invented_one(self):
+        def change(data):
+            other = json.loads(json.dumps(data['steps'][0]))
+            other.update(id='second', acceptance_refs=['AC-2'], risk='huge')
+            data['steps'].append(other)
+            data['acceptance'].append(dict(data['acceptance'][0], id='AC-2'))
+        self.assertNotIn('must map', self.refused(change))
+
     def test_the_number_of_problems_left_out_is_said(self):
         def change(data):
             data['steps'][0]['verify'] += [['unknown-' + str(number)] for number in range(25)]

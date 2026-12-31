@@ -88,8 +88,7 @@ def snapshot(workspace, root):
         name = name[len(prefix):] if name.startswith(prefix) else name
         if not excluded(name, mission, workspace):
             paths[name] = path_digest(workspace, name)
-    untracked = {item[3 + len(prefix):] if item[3:].startswith(prefix) else item[3:] for item in items if item.startswith('??')}
-    return {'status': 'available', 'head': head, 'prefix': prefix, 'paths': paths, 'untracked': untracked}
+    return {'status': 'available', 'head': head, 'prefix': prefix, 'paths': paths}
 
 
 def committed_paths(workspace, before, after, prefix):
@@ -130,8 +129,6 @@ def compare(start, end, declared, workspace, root):
         doubts = (['already_dirty_before_step'] if name in start['paths'] else []) + (['head_moved_during_step'] if moved else [])
         observed.append({'path': name, 'digest': end['paths'].get(name) or path_digest(workspace, name),
                          'ownership': OWNERSHIP, 'doubts': doubts})
-        if name in end.get('untracked', ()) and name not in start['paths'] and not in_commit:
-            observed[-1]['created'] = True
     return {'status': 'performed', 'head_moved': moved, 'observed': observed}
 
 
@@ -142,9 +139,6 @@ def merge_observations(state, step_id, observed):
         if record.get('digest') != item['digest']:
             record.update(status='open', digest=item['digest'])
         record.update(step=step_id, ownership=OWNERSHIP, doubts=item['doubts'])
-        record.pop('created', None)
-        if item.get('created'):
-            record['created'] = True
         records[item['path']] = record
 
 
@@ -156,7 +150,6 @@ def begin_step(contract, entry, state, root):
     if 'scope_start' in entry:
         carry(entry, state, root, sorted({name for step in contract['steps'] for name in step['effects']['writes']}))
     entry['scope_start'] = snapshot(state['workspace'], root)
-    entry['scope_start'].pop('untracked', None)
 
 
 def interrupt_attempt(step, entry, state, root):
@@ -255,9 +248,7 @@ def check_step(contract, state, step, entry, root):
 
 
 def current_status(record, name, workspace):
-    """A statement only applies to the content it described. A new file that is gone again left nothing to explain."""
-    if record.get('created') and not os.path.lexists(os.path.join(workspace, name)):
-        return 'removed'
+    """A statement only applies to the content it described."""
     return record['status'] if path_digest(workspace, name) == record['digest'] else 'open'
 
 
@@ -278,8 +269,10 @@ def record_note(contract, state, args):
     if not is_strict(contract):
         raise ValueError('scope-note requires discipline: strict')
     records = state.get('scope_observations', {})
-    # A directory names every observed path below it.
-    names = [args.path] if args.path in records else sorted(name for name in records if args.path and covered(name, [args.path]))
+    # A directory stands for the paths below it that are still open; a statement already made keeps its own words.
+    names = [args.path] if args.path in records else sorted(
+        name for name, record in records.items() if args.path and (args.path == '.' or covered(name, [args.path]))
+        and current_status(record, name, state['workspace']) == 'open')
     if not names:
         raise ValueError('scope-note applies only to an observed path; see the scope report')
     rationale = args.rationale if nonblank(args.rationale) else args.reason

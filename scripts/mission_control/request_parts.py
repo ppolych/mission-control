@@ -32,14 +32,15 @@ def shortened(part):
 
 
 def code_blocks(lines):
-    """First and last line of each closed code block, unless the whole request is one."""
+    """First and last line of each closed block of code; a block in no language, or a whole request in one, is ordinary text."""
     found, start = [], None
     for number, line in enumerate(lines):
         if FENCE.match(line):
             if start is None:
                 start = number
             else:
-                found.append((start, number))
+                if lines[start].strip().strip('`').strip().lower() not in ('', 'text', 'txt', 'md', 'markdown'):
+                    found.append((start, number))
                 start = None
     if len(found) == 1 and not any(line.strip() for line in lines[:found[0][0]] + lines[found[0][1] + 1:]):
         return []
@@ -49,14 +50,17 @@ def code_blocks(lines):
 def joined_lines(text):
     """The request's lines, with a code block, a table head and a sentence that continues on the next line each as one."""
     lines = text.splitlines()
-    inside = {number for first, last in code_blocks(lines) for number in range(first + 1, last + 1)}
+    blocks = code_blocks(lines)
+    inside = {number for first, last in blocks for number in range(first + 1, last + 1)}
     # One long line may be a whole message; only a text with several is wrapped at a width.
     wraps = sum(len(line.rstrip()) >= WRAPPED_LINE for line in lines) > 1
     rows, previous = [], ''
     for number, line in enumerate(lines):
         continues = (line.strip() and previous and not previous.endswith(':') and not LIST_ITEM.match(line) and line.lstrip()[0].islower()
                      and (wraps and len(previous) >= WRAPPED_LINE or line.startswith('  ') and LIST_ITEM.match(rows[-1])))
-        table_head = previous.startswith('|') and (TABLE_RULE.match(line) or TABLE_RULE.match(previous) and line.startswith('|'))
+        table_head = previous.startswith('|') and TABLE_RULE.match(line)
+        if FENCE.match(line) and not any(number in block for block in blocks):
+            line = ''  # a mark around ordinary text
         if number in inside or continues or table_head:
             rows[-1] += '\n' + line
         else:
@@ -101,7 +105,11 @@ def accounted_for(whole, letters, covered):
 
     def words(positions):
         return sum(at - 1 not in positions for at in positions)
-    return len(held) >= min(MIN_LETTERS, len(letters)) and words(set(held)) >= min(MIN_WORDS, words(set(letters)))
+    if len(held) < min(MIN_LETTERS, len(letters)):
+        return False
+    # One longer word is enough when the request says it only once, such as a name.
+    alone = held[-1] - held[0] == len(held) - 1 and whole.lower().count(whole[held[0]:held[-1] + 1].lower()) == 1
+    return alone or words(set(held)) >= min(MIN_WORDS, words(set(letters)))
 
 
 def unquoted_parts(text, quotes):

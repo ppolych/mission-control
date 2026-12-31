@@ -12,7 +12,7 @@ from .request_parts import plain, shortened, unquoted_parts
 RESERVATION = re.compile(r'^\W*CONTRACT\W*:\W*FAITHFUL\b.*\w')
 MAX_TEXT = 20_000
 MAX_SOURCE_BYTES = 256 * 1024
-MAX_PARTS = 20
+MAX_PARTS = 60
 DRAFT_LINE = re.compile(r'^\W*DRAFT\W*:\W*([0-9a-f]{12})\W*$', re.M)
 VERDICT_LINE = re.compile(r'^\W*CONTRACT\W*:\W*(?:(FAITHFUL)\W*|(DIFFERS)\b[\s*—:-]*(.*))$')
 
@@ -84,7 +84,7 @@ def validate_draft(contract, workspace):
         more = '\n- and ' + str(len(parts) - MAX_PARTS) + ' more' if len(parts) > MAX_PARTS else ''
         problems.append('no criterion accounts for these parts of the request. Cover each demand in a criterion and quote it there; '
                         'copy a part to request.background when it asks for nothing, or only for how you work or word your final '
-                        'message. A quote counts from about two words on:\n- '
+                        'message. A quote counts from about two words on, and one quote may span many lines, such as a pasted log:\n- '
                         + '\n- '.join(shortened(part) for part in parts[:MAX_PARTS]) + more)
     if problems:
         raise ValueError('\n'.join(problems))

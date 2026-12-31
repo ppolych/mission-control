@@ -1,6 +1,7 @@
 # Release validation history
 
 ## Contents
+- [Unreleased changes after 0.4.2.29, checked on 2026-12-31](#unreleased-changes-after-04229-checked-on-2026-12-31)
 - [Reliability patterns — same version, 2026-10-31](#reliability-patterns--same-version-2026-10-31)
 - [0.3.2 — quality, evidence and learning](#032--quality-evidence-and-learning)
 - [0.3.2 — five-pass corrective review, unchanged release](#032--five-pass-corrective-review-unchanged-release)
@@ -45,6 +46,15 @@ metrics exports require explicit retention/deduplication; handoffs do not prove
 live approval/workspace identity. Lesson scans are bounded historical context.
 Polling/retry classifications and review quality are agent guidance, not an
 external process monitor, permission system or measured autonomy benchmark.
+
+## Unreleased changes after 0.4.2.29, checked on 2026-12-31
+
+`evals/check_all.sh` passed on WSL2: 1,135 tests, run twice, the second time with a symlinked `TMPDIR`. All 211 mutants
+were caught at the commit before the last one; the mutants touched by the last commit were run again and caught.
+
+In a scripted three-step mission with an enforced panel, the commands print about 8.8 KB in all, without `status`. The
+documents such a mission reads are about 26 KB, down from about 45. This counts bytes; what a real agent saves was not
+measured, and no agent trials were run after these changes.
 
 ## Reliability patterns — same version, 2026-10-31
 Author explicitly requested no release bump. VERSION and skill metadata remain

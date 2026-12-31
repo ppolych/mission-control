@@ -85,6 +85,29 @@ class Identity(PanelFixture):
         self.assertIn('Fix what the refuting votes name', refused.stderr)
         self.assertNotIn('brief --role skeptic', refused.stderr)
 
+    def test_a_new_version_after_the_limit_gets_a_brief_with_findings_too(self):
+        self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'lifecycle': True, 'skeptics': 1}))
+        for number in range(1, 4):
+            self.votes(NO + ' ' * number, 1)
+            self.reply('review-record', BLOCKING)
+            if number == 3:
+                self.assertTrue(self.advice()['requires_user'])
+            self.change(number)
+        self.assertEqual(self.advice()['argv'], ['brief', '--role', 'skeptic', '--save'])
+
+    def test_a_confirmed_finding_waits_for_the_remaining_votes(self):
+        self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'lifecycle': True}))
+        self.votes(YES, 3)
+        self.reply('review-record', BLOCKING)
+        argv = [{'DISPOSITION': 'confirmed', 'check:STEP:INDEX': 'check:fix:0'}.get(word, word) for word in self.advice()['argv']]
+        self.setUp()
+        self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'lifecycle': True}))
+        self.votes(YES, 1)
+        self.reply('review-record', BLOCKING)
+        argv[argv.index('--digest') + 1] = json.loads(self.ok('status').stdout)['panel']['evidence_digest']
+        self.ok(*argv)
+        self.assertEqual(self.advice()['argv'][0], 'skeptic-record')
+
     def test_a_formatted_vote_counts_and_a_repeated_one_is_named(self):
         self.begin(lambda data: data.update(acceptance_panel={'mode': 'enforce', 'skeptics': 3, 'review': False}))
         for number, line in enumerate(('**VERDICT: NOT_REFUTED**', 'VERDICT: NOT_REFUTED.', '**VERDICT:** REFUTED - AC-1 returns 1')):

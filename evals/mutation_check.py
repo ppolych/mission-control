@@ -125,7 +125,7 @@ MUTANTS = (
      "            and (confidence is None or confidence >= BLOCKING_CONFIDENCE))"),
     ('circuit_never_opens', 'services.py', "if len(record['failures'])>=3 or record['until'] or retry_after:", 'if False:'),
     ('unknown_fields_allowed', 'contract.py', "    if names:\n        nested", "    if False:\n        nested"),
-    ('removed_file_is_always_settled', 'scope_check.py', "if record.get('created') and not", 'if not'),
+    ('directory_note_rewrites_statements', 'scope_check.py', "\n        and current_status(record, name, state['workspace']) == 'open')", ')'),
     ('unmet_verdict_lost', 'coverage.py', "review['verdict'] != 'supported'\n", 'False\n'),
     ('stale_failure_accepted', 'recovery.py', "if not entry.get('failed_verification'):", 'if False:'),
     ('corrective_retry_ignores_network', 'recovery.py', "if report['external_result'] != 'not_declared' or not step['effects']['reversible']:", "if step['effects']['external_actions'] or not step['effects']['reversible']:"),
