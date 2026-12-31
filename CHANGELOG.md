@@ -5,6 +5,7 @@ Test results for each release are in [the validation record](references/operatio
 ## Unreleased
 
 - Run test files in parallel in `check_all.sh`, and fail if a test did not run.
+- Read large checkpoints without copying the earlier parts again.
 
 ## 0.4.2.26
 

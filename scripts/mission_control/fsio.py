@@ -25,7 +25,7 @@ def read_bounded(path, cap, *, dir_fd=None):
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_size > cap:
             raise ValueError('file is not regular or exceeds read limit')
-        data = b''
+        data = bytearray()
         while len(data) <= cap:
             part = os.read(fd, min(65536, cap + 1 - len(data)))
             if not part:
@@ -36,7 +36,7 @@ def read_bounded(path, cap, *, dir_fd=None):
             raise ValueError('file exceeds read limit')
         if (info.st_size, info.st_mtime_ns, info.st_ctime_ns) != (after.st_size, after.st_mtime_ns, after.st_ctime_ns):
             raise ValueError('file changed during read')
-        return data, stat.S_IMODE(after.st_mode)
+        return bytes(data), stat.S_IMODE(after.st_mode)
     finally:
         os.close(fd)
 
