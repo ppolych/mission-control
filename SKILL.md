@@ -64,6 +64,8 @@ index and exit status, not their output; rerun the check yourself to diagnose it
 Use the latest hint in a continuous session (`next (advisory)` on stderr).
 Read `handoff --compact` after interruption or a missing hint. Inspect detailed
 evidence for decisions. Hints grant no permission. Uppercase words are placeholders.
+Each call costs a turn: join commands that need no look in between with `&&`, such as
+a step's reviews and the next `start`, but never a review with the `verify` it judges.
 
 ## Paths
 
@@ -74,9 +76,6 @@ Three paths cover the workflow; read the one you need.
 | Small fix | One localized, reversible change with a test | [Small changes](#small-changes) |
 | Standard | Ordinary multi-step work | [Larger missions](#larger-missions) |
 | Strict | Work needing stronger scope and regression evidence (`discipline: strict`) | [strict discipline](references/strict-discipline.md) |
-
-All paths share the activation rules and lifecycle above; the references
-hold the detail and exceptional cases.
 
 ## Small changes
 

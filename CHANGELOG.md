@@ -9,6 +9,9 @@ Test results for each release are in [the validation record](references/operatio
   directory for standard-library modules. Other installations load as before.
 - Measure a copy of the skill on another drive with `evals/benchmark.py
   --install-root`.
+- Name the criteria a finished step made ready for review in the next hint,
+  before the next `start`, with the step filled in the evidence reference.
+  Reviews and the following command can share one shell call.
 
 ## 0.4.2.27
 

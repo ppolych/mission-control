@@ -128,6 +128,72 @@ class NextActionReports(V3Fixture):
         self.assertIn('next (advisory): ', result.stderr)
 
 
+class ReviewsWhileEvidenceIsAtHand(V3Fixture):
+    """The hint names a finished step's criteria before the next step starts."""
+
+    def setUp(self):
+        super().setUp()
+        first = self.data['steps'][0]
+        first['acceptance_refs'] = ['AC-1', 'AC-2', 'AC-3']
+        self.data['steps'].append(dict(first, id='two', depends_on=['one'], acceptance_refs=['AC-3', 'AC-4']))
+        self.data['acceptance'] = [{'id': 'AC-' + str(number), 'description': 'd'} for number in range(1, 5)]
+        self.data['acceptance'][0]['evidence_kinds'] = ['content']
+
+    def next(self):
+        return json.loads(self.call('status').stdout)['next_action']
+
+    def record(self, criterion, verdict='supported', *more):
+        return self.call('criterion-review', '--criterion', criterion, '--verdict', verdict, '--rationale', 'inspected',
+                         '--evidence-ref', 'check:one:0', *more)
+
+    def test_only_criteria_with_every_step_completed_are_ready(self):
+        self.init()
+        self.complete()
+        report = self.next()
+        self.assertEqual(report['action'], 'criterion_review')
+        self.assertEqual(report['argv'][:9], ['criterion-review', '--criterion', 'AC-1', '--verdict', 'VERDICT', '--rationale',
+                                              'TEXT', '--evidence-ref', 'check:one:INDEX'])
+        self.assertEqual(report['argv'][9:11], ['--evidence-kind', 'content'])
+        self.assertIn('Also ready for review: AC-2.', report['note'])
+        self.assertIn('start --step two --mission', report['note'])
+
+    def test_the_next_step_follows_once_each_has_a_verdict_of_any_kind(self):
+        self.init()
+        self.complete()
+        self.assertEqual(self.record('AC-1', 'supported', '--evidence-kind', 'content').returncode, 0)
+        self.assertEqual(self.next()['argv'][2], 'AC-2')
+        self.assertEqual(self.record('AC-2', 'unmet').returncode, 1)
+        self.assertEqual(self.next()['argv'][:3], ['start', '--step', 'two'])
+
+    def test_an_active_step_and_recovery_come_first(self):
+        self.init()
+        self.complete()
+        self.assertEqual(self.call('start', '--step', 'two').returncode, 0)
+        self.assertEqual(self.next()['action'], 'verify')
+        self.assertEqual(self.call('block', '--step', 'two', '--reason', 'stuck').returncode, 0)
+        self.assertEqual(self.next()['action'], 'inspect_recovery')
+
+    def test_the_last_reviews_are_followed_by_finish(self):
+        self.init()
+        self.complete()
+        self.assertEqual(self.call('start', '--step', 'two').returncode, 0)
+        self.assertEqual(self.call('verify', '--step', 'two').returncode, 0)
+        report = self.next()
+        self.assertIn('Also ready for review: AC-2, AC-3, AC-4.', report['note'])
+        self.assertIn('reviews and finish --mission', report['note'])
+        self.record('AC-1', 'supported', '--evidence-kind', 'content')
+        self.record('AC-2')
+        self.assertEqual(self.next()['argv'][8], 'check:STEP:INDEX')
+
+    def test_a_long_list_is_cut_with_a_count(self):
+        self.data['acceptance'] = [{'id': 'AC-' + str(number), 'description': 'd'} for number in range(12)]
+        self.data['steps'][0]['acceptance_refs'] = [item['id'] for item in self.data['acceptance']]
+        self.data['steps'][1]['acceptance_refs'] = []
+        self.init()
+        self.complete()
+        self.assertIn('AC-8 and 3 more.', self.next()['note'])
+
+
 class SchemaTwo(unittest.TestCase):
     setUp = fixtures.ControlledMode.setUp
     call = fixtures.ControlledMode.call

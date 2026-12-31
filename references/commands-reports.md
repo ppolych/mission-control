@@ -74,6 +74,12 @@ to refresh an outstanding request against the current watched inputs.
 | `requires_user` | True when only the user can decide what happens next |
 | `advisory`, `retry_authorized` | Always true and false: the hint grants nothing |
 
+After a step is verified, the hint names the criteria that are ready for review before the next `start`:
+the first in `argv`, up to eight more in `note`. A criterion is ready when every step it maps to is
+completed and nobody has reviewed it. Inspect the evidence of each one first. The reviews and the command
+named after them can then share one shell call joined with `&&`, which stops at a refusal or an `unmet`
+verdict. A review is a judgment, so never join it to the `verify` it depends on.
+
 Steps are taken in contract order, so a waiting approval can be named while an independent step is also ready. A `finish` hint does not prove coverage is current: `finish` checks that itself.
 When current coverage cannot be read, continuation advice calls for inspection.
 Handoff derives its advice and summary from one coverage report. Each report

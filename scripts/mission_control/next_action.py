@@ -1,6 +1,7 @@
 """Name the next lifecycle command from recorded state; the hint never grants authority."""
 
 DEFAULT_MISSION = '.mission'
+MAX_NAMED_REVIEWS = 8
 
 
 def _report(action, argv, note, root, step=None, requires_user=False):
@@ -71,6 +72,35 @@ def _open_step(contract, state, root):
     return None
 
 
+def _review_advice(contract, items, root, following):
+    """Name the first criterion to review, the others that are ready, and what can follow in the same shell call."""
+    import shlex
+    first = items[0]
+    mapped = [step['id'] for step in contract['steps'] if first['id'] in step.get('acceptance_refs', [])]
+    argv = ['criterion-review', '--criterion', first['id'], '--verdict', 'VERDICT', '--rationale', 'TEXT',
+            '--evidence-ref', 'check:' + (mapped[0] if len(mapped) == 1 else 'STEP') + ':INDEX']
+    for kind in first.get('evidence_kinds', []):
+        argv += ['--evidence-kind', kind]
+    others = [item['id'] for item in items[1:]]
+    note = 'Inspect the evidence, then record what it shows.'
+    if others:
+        note += ' Also ready for review: ' + ', '.join(others[:MAX_NAMED_REVIEWS])
+        note += ' and ' + str(len(others) - MAX_NAMED_REVIEWS) + ' more.' if len(others) > MAX_NAMED_REVIEWS else '.'
+    note += ' After inspecting, one shell call can join the reviews and ' + shlex.join(following) + ' with &&.'
+    return _report('criterion_review', argv, note, root)
+
+
+def _ready_reviews(contract, state):
+    """Criteria nobody has reviewed yet although every step they map to is completed."""
+    from .contract_index import requirement_steps
+    if contract.get('schema_version') != 3:
+        return []
+    index = requirement_steps(contract)
+    reviewed = state.get('acceptance_reviews', {})
+    return [item for item in contract['acceptance'] if item['id'] not in reviewed and index[item['id']]
+            and all(state['steps'].get(step['id'], {}).get('status') == 'completed' for step in index[item['id']])]
+
+
 def _completion_action(contract, state, root, coverage):
     """Use a single read-only coverage projection for the next command and its explanation."""
     if contract['schema_version'] != 3:
@@ -94,12 +124,7 @@ def _completion_action(contract, state, root, coverage):
             return _report('resume', ['resume'], 'Acceptance evidence needs a new review for: '
                            + ', '.join(row['id'] for row in unsupported)
                            + '. Inspect the evidence, then resume for checks-only revalidation and a new goal review.', root)
-        item = unsupported[0]
-        argv = ['criterion-review', '--criterion', item['id'], '--verdict', 'VERDICT', '--rationale', 'TEXT',
-                '--evidence-ref', 'check:STEP:INDEX']
-        for kind in item.get('evidence_kinds', []):
-            argv += ['--evidence-kind', kind]
-        return _report('criterion_review', argv, 'Inspect `coverage`, then record what the evidence shows.', root)
+        return _review_advice(contract, unsupported, root, _report('finish', ['finish'], '', root)['argv'])
     return None
 
 
@@ -168,6 +193,11 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
                      'needs, such as a running service or a longer verify_timeout through revise.')
         return _report('inspect_stop_reason', [], note, root, requires_user=True)
     found = _active_step(contract, state, root, guidance_rows) or _open_step(contract, state, root)
+    if found and found['action'] == 'start':
+        # Review a finished step while its evidence is at hand, before the next one begins.
+        reviews = _ready_reviews(contract, state)
+        if reviews:
+            return _review_advice(contract, reviews, root, found['argv'])
     if found:
         return found
     if all(state['steps'].get(step['id'], {}).get('status') == 'completed' for step in contract['steps']):

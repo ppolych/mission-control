@@ -25,7 +25,7 @@ unknown references and requirements with no mapped step fail validation.
 Housekeeping steps may have empty references. At most 128 requirements and 256
 entries in each path/reference list are accepted.
 
-After mapped steps complete, inspect the actual combined outcome and record:
+As soon as the mapped steps complete, inspect the actual combined outcome and record:
 
 ```bash
 python3 "$SKILL/scripts/mission.py" criterion-review --criterion AC-1 \
