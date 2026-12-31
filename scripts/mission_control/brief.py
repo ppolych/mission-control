@@ -10,7 +10,8 @@ DIFF_BYTES = 60 * 1024
 MAX_IGNORED = 20
 # The agent that asked reads each reply and writes it to a file again, so every word of it is paid three times.
 LENGTH = 'Check as thoroughly as you need, but keep the reply short: {}At most 60 words for each problem, without a summary of the work. '
-RUBRIC = """Flag a finding only when all hold: it is a discrete, actionable bug introduced by this work; it would affect
+RUBRIC = """Flag a finding only when all hold: it is a discrete, actionable bug introduced by this work, or one
+in code this work relies on that breaks a rule of the request or its documents; it would affect
 correctness, security, data or the stated requirements; it does not rest on unstated assumptions; and you can name
 the inputs or conditions that trigger it in the described use, and the code that is provably affected. Do not flag style, naming,
 missing comments or speculative risks. Priority: 0 drop everything, 1 urgent, 2 normal, 3 low. Use 0 or 1 only for
@@ -148,6 +149,13 @@ def header(contract, state, role):
             + '\nMission: ' + contract['mission'] + '\n\n' + request_block(contract) + 'Acceptance criteria:\n' + criteria_text(contract) + '\n')
 
 
+# A diff shows what changed, so neither the author nor the judges looked at old code that the work relies on.
+EVERY_CASE = ('Where the request or a document it names states a rule for every case, such as every call or every kind of input, list the places in '
+              'this work\'s path where it applies, also in code that the work uses and did not change, because the diff does not show that code. Check '
+              'each one. A criterion that names only some of them does not limit the rule. Take one failure at a time: two independent failures '
+              'together, such as a cleanup that fails after an error, are a gap only where the request says what happens then. ')
+
+
 def ticket_text(contract, state, form):
     from .panel_rounds import ticket
     name = ticket(contract, state)
@@ -170,7 +178,7 @@ def skeptic(contract, state):
             'You are the requirement skeptic. Judge the work against what was asked, not against its description. '
             'Look only for: a criterion the work does not satisfy; a claim the work makes that its own output does not '
             'support; or an integration the work leaves incomplete (a criterion met in isolation but not end to end). '
-            + unchanged_text(state) +
+            + EVERY_CASE + unchanged_text(state) +
             'Do not flag style, naming, missing comments, or improvements beyond what was asked. Refute when you can name '
             'the demand in its own words, a case it covers, what should happen and what the work does instead. The case must be '
             'able to happen in the use that was described, or be named by the demand. Contrived values, limits nobody set and '
@@ -199,7 +207,7 @@ def reviewer(contract, state):
     known = ('Earlier reviewers reported these problems in an earlier version. Check each one first, and report it again under '
              'the same title if it is still there:\n- ' + '\n- '.join(earlier) + '\n\n') if earlier else ''
     return (header(contract, state, 'bug reviewer') + checks + '\nThe work:\n```\n' + work_text(contract, state) + '\n```\n\n' + known
-            + RUBRIC + '\n\n' + USER_PERSPECTIVE + '\n\n'
+            + RUBRIC + '\n' + EVERY_CASE + '\n\n' + USER_PERSPECTIVE + '\n\n'
             'For each finding, name the requirement it breaks, the affected artifact, the expected and observed behavior, '
             'its impact, and how to verify it, using the fields below. Keep each field to one short sentence, two for body.\n\n'
             'Reply with only this JSON, no prose around it:\n' + schema + '\n')

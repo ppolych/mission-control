@@ -4,6 +4,7 @@ Test results for each release are in [the validation record](references/operatio
 
 ## Unreleased
 
+- Skeptics, reviewers and the contract reader check each place where a rule for every case applies, also in code that the work uses and did not change. The diff does not show that code, and reviewers had passed an ignored failure in it.
 - The refusal of a reply about another version of the work or the draft no longer prints the code that would be accepted.
 - Refuse further skeptic votes on work that a majority already refuted. Before, votes on unchanged work could be added until they passed. Later objections still count.
 - Refuse a panel reply that judges another version of the work. Briefs name the version and replies repeat it.

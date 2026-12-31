@@ -136,7 +136,7 @@ def review_brief(contract, workspace=None):
                 'background', [])) or '- (none)\n') + '\nRead the documents and the code the request names. Then look only for:\n'
             '1. A criterion or constraint that contradicts the request or its documents, also in part.\n'
             '2. A demand of the request or its documents, for this work, that no criterion covers, such as what happens on failure, '
-            'or that a criterion quotes without saying it.\n'
+            'or that a criterion quotes without saying it, or a rule for every case that a criterion limits to some.\n'
             '3. Work in the contract that the request excludes, or that goes well beyond it.\n'
             'Report a difference only when the user would say "that is not what I asked for". Where the request and its documents '
             'are silent, the agent decides, so a detail that it settled is not a difference, and neither are different wording with '

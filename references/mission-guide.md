@@ -22,7 +22,8 @@ directory; if it already holds a checkpoint, restore that one instead of draftin
    quote the exact words in each criterion's `quotes`: a paraphrase is where a requirement changes its meaning. State your
    reading in `request.readings` where the words allow two results. Sentences that ask for nothing go to `background`.
 3. Write criteria as concrete GIVEN/WHEN/THEN outcomes, with failure cases, and map each to steps. Include one that tests
-   whether the combined outcome satisfies the original goal. Keep requirements separate from tactics.
+   whether the combined outcome satisfies the original goal. A rule for every call or input also holds for existing code
+   that the work uses: name each place, and declare its file. Keep requirements separate from tactics.
 4. Decide who judges the work in `acceptance_panel`. With `enforce`, one subagent also compares the draft with the
    request before `init`; `validate` prints the command.
 5. Run `validate`, which names all problems it finds at once, then `init`, which also refuses undecided template text.
