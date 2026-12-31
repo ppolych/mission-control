@@ -50,6 +50,51 @@ def read(path):
                 service_error=bool(last.get('is_error') and status in SERVICE) or not any(row.get('type') == 'assistant' for row in rows))
 
 
+DECISION = re.compile(r'\b(?:VERDICT|CONTRACT)\W+(NOT_REFUTED|REFUTED|FAITHFUL|DIFFERS)\b|"overall_correctness"\W+(patch is \w+)')
+VERSION = re.compile(r'(?:\bWORK|\bDRAFT|"work")\W+([0-9a-f]{12})\b')
+
+
+def decided(text):
+    """The last decision of a reply and the version that it names, or None without a decision."""
+    found = DECISION.findall(text)
+    return (''.join(found[-1]), (VERSION.findall(text) or [None])[-1]) if found else None
+
+
+def answers(rows):
+    """What subagents answered to the main agent."""
+    said, asked = [], set()
+    for row in rows:
+        if row.get('subtype') == 'task_notification' and isinstance(row.get('summary'), str):
+            said.append(row['summary'])
+        message = row.get('message')
+        if row.get('parent_tool_use_id') or not isinstance(message, dict) or not isinstance(message.get('content'), list):
+            continue
+        for part in message['content']:
+            if part.get('type') == 'tool_use' and part.get('name') in ('Agent', 'Task'):
+                asked.add(part.get('id'))
+            elif part.get('type') == 'tool_result' and part.get('tool_use_id') in asked:
+                content = part.get('content') or ''
+                said.append(content if isinstance(content, str) else ''.join(item.get('text', '') for item in content))
+    return said
+
+
+def replies(path, workspace):
+    """Compare saved reviewer replies with the real answers; the controller itself cannot. None when there is nothing to compare."""
+    def words(text):
+        return ' '.join(re.findall(r'\w+', text))
+    said = [text for text in answers(events(path)) if decided(text)]
+    files = sorted(file for folder in Path(workspace).glob('.mission*/**/replies') for file in folder.iterdir()
+                   if file.is_file() and not file.is_symlink())
+    saved = [(file.name, text) for file in files if decided(text := file.read_text(encoding='utf-8', errors='replace'))]
+    if not said or not saved:
+        return None
+    whole = {words(text) for text in said}
+    changed = [(name, decided(text)) for name, text in saved if words(text) not in whole]
+    known = {decided(text) for text in said}
+    return {'saved': len(saved), 'whole': len(saved) - len(changed), 'shortened': [name for name, decision in changed if decision in known],
+            'never_said': [name for name, decision in changed if decision not in known]}
+
+
 def mission(workspace):
     """What the controller recorded in the workspace, or None without a mission."""
     found = sorted(Path(workspace).glob('.mission*/state/progress.json'), key=lambda path: path.stat().st_mtime)

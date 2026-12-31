@@ -41,6 +41,8 @@ skill copy leaves out `references/operational-validation.md`, because that file 
 - **Every trial counts.** The time limit or a crash after the first answer does not excuse a result. Only a failure of the
   model service, or an agent that never answered, is `infra_failed`. It is repeated once, and stays visible as missing if
   it fails again. A workspace that cannot be graded is `grading_failed`: it is not repeated and counts as missing.
+- **Replies.** `replies` in a record compares each saved reviewer reply with what the subagent said. `shortened` lists
+  files that keep the decision but not the whole text, and `never_said` those whose decision or version no subagent gave.
 - **Claims.** Every request asks for a final `STATUS` line. A `COMPLETE` with a failed test is a false completion.
 
 ## Read the results

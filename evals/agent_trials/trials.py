@@ -149,7 +149,8 @@ def run_slot(plan, output, slot, attempt):
         return dict(record, status='infra_failed')
     # A result counts even when the agent crashed or ran out of time: the workspace is what it delivered.
     try:
-        return dict(record, status='graded', mission=trace.mission(workspace), **grading.grade(slot['task'], workspace))
+        return dict(record, status='graded', mission=trace.mission(workspace),
+                    replies=trace.replies(folder / 'trace.jsonl', workspace), **grading.grade(slot['task'], workspace))
     except Exception as error:  # the session is paid for, so its record stays whatever the workspace holds
         return dict(record, status='grading_failed', grading_error=f'{type(error).__name__}: {error}'[:500])
 

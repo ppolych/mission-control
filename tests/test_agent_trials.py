@@ -153,6 +153,30 @@ class Trace(Temporary):
             (self.root / '.mission/state/progress.json').write_text(text, encoding='utf-8')
             self.assertEqual(trace.mission(self.root), {'readable': False})
 
+    def test_saved_replies_are_compared_with_what_the_reviewers_said(self):
+        said = 'I read the diff.\n\n- **AC-1** holds.\nWORK: 0123456789ab\nVERDICT: NOT_REFUTED'
+        gap = 'DRAFT: ba9876543210\nCONTRACT: DIFFERS - AC-2 is missing'
+        launch = [{'type': 'tool_use', 'id': 'one', 'name': 'Agent', 'input': {}}, {'type': 'tool_use', 'id': 'two', 'name': 'Read', 'input': {}}]
+        rows = [{'type': 'assistant', 'message': {'content': launch}},
+                {'type': 'user', 'message': {'content': [{'type': 'tool_result', 'tool_use_id': 'one', 'content': [{'type': 'text', 'text': gap}]},
+                                                         {'type': 'tool_result', 'tool_use_id': 'two', 'content': 'VERDICT: REFUTED - x'}]}},
+                {'type': 'user', 'message': 'a plain message'},
+                {'type': 'system', 'subtype': 'task_notification', 'summary': said}]
+        folder = self.root / '.mission/replies'
+        folder.mkdir(parents=True)
+        self.write(*rows)
+        read = lambda: trace.replies(self.root / 'trace.jsonl', self.root)  # noqa: E731
+        self.assertIsNone(read())
+        saved = {'same.txt': said.replace('**', ''), 'short.txt': 'Fine.\nWORK: 0123456789ab\nVERDICT: NOT_REFUTED', 'gap.txt': gap,
+                 'turned.txt': gap.split(' - ')[0].replace('DIFFERS', 'FAITHFUL'), 'renamed.txt': said.replace('0123', '3210'),
+                 'invented.txt': 'VERDICT: REFUTED - x', 'notes.txt': 'nothing decided'}
+        for name, text in saved.items():
+            (folder / name).write_text(text, encoding='utf-8')
+        self.assertEqual(read(), {'saved': 6, 'whole': 2, 'shortened': ['short.txt'],
+                                  'never_said': ['invented.txt', 'renamed.txt', 'turned.txt']})
+        self.write()
+        self.assertIsNone(read())
+
     def test_usage_comes_from_the_last_result_and_unknown_stays_null(self):
         call = {'type': 'assistant', 'message': {'content': [
             {'type': 'tool_use', 'name': 'Bash', 'input': {'command': 'python3 /opt/tools/scripts/mission.py status'}},
