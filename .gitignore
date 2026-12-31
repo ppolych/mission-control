@@ -23,3 +23,7 @@ mission-control.zip.sha256
 
 # Local pointer for Claude Code; the rules live in AGENTS.md
 CLAUDE.md
+
+# The author's local working notes
+/plan.md
+/session.md
