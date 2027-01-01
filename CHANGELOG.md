@@ -2,8 +2,11 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
-## Unreleased
+## 0.4.3
 
+- `red` and `prove` no longer take a run for red when the runner ran no tests, as Python 3.12 reports with a failing status. `red` also asks for a declared test file that does not exist yet, and `prove` copies declared tests that git ignores, so that their failure is not blamed on the missing implementation.
+- Refusals name the command that is accepted then: after `resume`, for work that is already verified, after an approval request that a watched input made old, and for names that start with `-` or need quotes. Agents had spent several calls on a finished step.
+- `validate` and the contract brief name a declared path inside the mission directory, which `init` refused only after the review was spent. The `init` command they show keeps `--workspace`, and a `verify` that is no list no longer hides the other problems.
 - Fewer calls after a failed check. `verify` prints the last failure of a test run, which is not stored, and the hints and refusals join the commands up to the next `verify`; three of six recorded sessions needed six calls there. Steps with uncertain effects, manual checks or a spent budget keep the separate inspection. The templates declare `retry: safe` for steps that only edit local files; a contract that says nothing still means `inspect`.
 - Fewer calls while drafting. `validate` names steps that change the same files, because each correction then has to be verified and reviewed twice. Background words that `request.text` lacks are noted, marked for the contract reader and no longer refuse a draft; a request sentence that nothing accounts for still does. A quote may leave out code marks, and the templates show `background`. Once the one contract review is saved, every hint and refusal names the `init` command that uses it; before, a session with four reviews found no way on.
 - Hints join `finish` with the panel briefs, `init` with the first `start`, and the goal review with the metrics export. `coverage --compact` shows the start of long texts without quotes, and the skill and its drafting guides repeat less.
@@ -16,18 +19,17 @@ Test results for each release are in [the validation record](references/operatio
 - A reviewer sees the blocking findings of the previous version, and with `lifecycle` the checks that it can cite.
 - After a refuted vote, the next action is to fix the work instead of asking for more votes. After three refused versions it is to report to the user.
 - A schema-3 contract can hold the user's `request` word for word, and each criterion then quotes the words it stands for. Drafting refuses a quote that is not in the request or its documents, and a sentence or document that nothing accounts for. A criterion that misread the request used to pass its own tests.
-- `brief --role contract` lets a subagent compare the draft with the request before `init`. With an enforced panel, `init` needs that review (`--contract-review`). There is one review: after a difference the agent corrects the draft and goes on.
+- `brief --role contract` lets a subagent compare the draft with the request before `init`. With an enforced panel, `init` needs that review (`--contract-review`). There is one review: after a difference the agent corrects the draft and goes on. It refuses template text before a reviewer is asked, and `validate` mentions it. Votes and reviews may use emphasis or a final full stop. `init` also refuses template text in `request.text`.
 - Every brief shows the request, and it wins over a criterion that disagrees with it. A skeptic refutes only for something that was asked, with a case it covers.
 - The advice after a refuted vote names the commands that reopen the step. After an accepted version it is to report minor findings instead of starting another round.
 - A skeptic compares what was asked to stay the same with the code from before the mission.
 - `brief --save` warns when earlier versions got a brief but no recorded reply, because rounds that are not recorded never reach the limit.
 - The scope check no longer reports the untracked bytecode that Python writes in `__pycache__`. A repository without a `.gitignore` made agents explain each file.
 - Both contract templates leave the acceptance panel to decide, and `init` refuses the undecided text. `{"mode": "none"}` records that nobody else judges the work. Agents asked for a panel had finished without one.
-- `init` also refuses template text in `request.text`.
 - The mission guide and the contract template are now enough to draft a mission, and both drafting documents are shorter. Agents had read up to 45 KB of references before starting.
 - After a draft was sent to its contract review, `validate` and `brief` say to `init` with that reply instead of asking for another review.
 - A revision may live at `.mission/r2`. The controller's own lock and the parent mission are no longer counted as work, which had made `gate` refuse correct revisions.
-- The advice names a command that works when the change came before `start`, when a confirmed finding must be fixed, when the user denied a step, and when an approval went stale. It also names the mission directory when that is not `.mission`.
+- The advice names a command that works when the change came before `start`, when a confirmed finding must be fixed, when the user denied a step, and when an approval went stale. It also names the mission directory when that is not `.mission`. It moves on after an `unmet` criterion, an unknown origin, a partial recovery and a refused panel, and asks for the reviewer's reply before a change. The panel refusals give the same advice.
 - `prove` works while a step is only checked again, so a regression test added for a refutation can be confirmed. It also works after `verify` while red/green is `unconfirmed`, and the next step then names it. Before, its refusal named a command that was refused too, and three of nine recorded sessions ran into that.
 - Refusals name the active step or the open dependency. `finish` prints why red/green is unconfirmed.
 - `revise` prints a summary and the next command, and `revision-diff` leaves out criteria that did not change.
@@ -37,8 +39,6 @@ Test results for each release are in [the validation record](references/operatio
 - Drafting names a demand that hides behind an inline code span, `etc.`, an indented line or a table row, and one common word no longer accounts for a sentence.
 - Only an empty file with the exact lock name counts as the controller's own; any other file of that kind is judged as work.
 - One `scope-note` can cover the paths of a directory that have no statement yet. It never changes a statement already made, also not `unknown`. `handoff --compact` and `verify` name at most five undeclared paths.
-- The advice moves on after an `unmet` criterion, an unknown origin, a partial recovery and a refused panel, and asks for the reviewer's reply before a change. The panel refusals give the same advice.
-- `brief --role contract` refuses template text before a reviewer is asked, and `validate` mentions it. Votes and reviews may use emphasis or a final full stop.
 - `COMMAND --help` lists only the options of that command, and `--help` alone lists the commands. `status --compact` prints the compact handoff, and a full `status` starts with the next command.
 - Skeptics, reviewers and the contract reader are asked for short replies, because the agent reads each reply and writes it to a file again.
 - The strict discipline and lifecycle references are split. What a mission usually needs stays in them; the gate tables, how `prove` works and special cases moved to `references/strict-gate-and-proof.md` and `references/lifecycle-details.md`. `SKILL.md` is shorter and says that the mission guide is enough to draft a strict contract.

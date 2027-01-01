@@ -1,7 +1,7 @@
 # Release validation history
 
 ## Contents
-- [Unreleased changes after 0.4.2.29, checked on 2027-01-01](#unreleased-changes-after-04229-checked-on-2027-01-01)
+- [Release 0.4.3 verification, 2027-01-01](#release-043-verification-2027-01-01)
 - [Reliability patterns — same version, 2026-10-31](#reliability-patterns--same-version-2026-10-31)
 - [0.3.2 — quality, evidence and learning](#032--quality-evidence-and-learning)
 - [0.3.2 — five-pass corrective review, unchanged release](#032--five-pass-corrective-review-unchanged-release)
@@ -17,7 +17,7 @@
 - [Agent-usability review at unchanged 0.3.3](#agent-usability-review-at-unchanged-033)
 - [Performance measurement](#performance-measurement)
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
-are appended below; current release is **0.4.2.29**.
+are appended below; current release is **0.4.3**.
 Test counts are the number `unittest` reports (`Ran N tests`), which equals
 `unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
 `def test_` is lower, because test classes inherit test methods from shared fixtures.
@@ -47,11 +47,11 @@ live approval/workspace identity. Lesson scans are bounded historical context.
 Polling/retry classifications and review quality are agent guidance, not an
 external process monitor, permission system or measured autonomy benchmark.
 
-## Unreleased changes after 0.4.2.29, checked on 2027-01-01
+## Release 0.4.3 verification, 2027-01-01
 
-`evals/check_all.sh` passed on WSL2: 1,233 tests in each of two passes, the second with a symlinked `TMPDIR`. All 211
-mutants of that time were caught at commit `23a0cfc`. Those of the modules changed later were run again after each change,
-with seventeen new ones, and all were caught.
+`evals/check_all.sh` passed on WSL2: 1254 tests in each of two passes, the second with a symlinked `TMPDIR`. All 233 mutants were caught.
+
+Two further independent reviews of the changes since 0.4.2.29 reproduced 16 defects, and all were fixed. Two of them had recorded a false red: a runner that ran no tests, and a declared test that git ignores. One reviewer followed the hints of about 3,400 random missions and continued about 1,100 missions begun under seven older releases, without a crash or a checkpoint changed by a refusal. Median command times equal those of 0.4.2.29, about 70 ms. No macOS run was performed.
 
 In a scripted three-step mission with an enforced panel, the commands print about 8.6 KB in all, without `status`. The documents such a mission needs are about 25 KB. `--help` for one command went from 6.1 KB to under 1.6 KB. The strict discipline reference went from 19 to 12 KB and the lifecycle reference from 22 to 9 KB, because details moved to files of their own. This counts bytes.
 
@@ -69,7 +69,7 @@ session goes on now. No check failed, so the shorter retry was not tried. One se
 
 At `aa7999c`, `guarded_change` ran three times with `haiku` and an enforced panel: 3 of 3 correct and reported as complete, with one contract review each, $0.12 to $0.29 and 7 to 14 minutes. Earlier panel sessions had 4 of 14 correct on this task, which guided the changes, so this is a development result. Red/green stayed unconfirmed in all three. No session has used the later `prove` yet.
 
-`trials.py check-tasks --repeat 10` found no problem in the six tasks; the author of the changes matched tests and sentences, not an independent reader. Grading the 96 kept deliveries again changed one verdict: a `realm_admin` delivery of the first calibration is right under the task as corrected since. Over all rounds, versions and unequal task mixes, `haiku` was correct in 21 of 30 sessions without Mission Control, 8 of 12 with a strict mission and 31 of 48 in the panel arm, with 9, 4 and 8 false completions. This shows no gain in correct results. A session used 0.31 million tokens on average without Mission Control, 1.12 with a strict mission and 4.47 in the panel arm; about 90% of them were cached context read again. Subagents took 44% of the cost of the panel sessions.
+`trials.py check-tasks --repeat 10` found no problem in the six tasks; the author of the changes matched tests and sentences, not an independent reader. Grading the 96 kept deliveries again changed one verdict: a `realm_admin` delivery of the first calibration is right under the task as corrected since. Over all rounds, versions and unequal task mixes, `haiku` was correct in 21 of 30 sessions without Mission Control, 8 of 12 with a strict mission and 31 of 48 in the panel arm, with 9, 4 and 8 false completions. This shows no gain in correct results. A session used 0.31 million tokens on average without Mission Control, 1.12 with a strict mission and 4.47 in the panel arm; about 90% of them were cached context read again. Subagents took about 27% of the cost of the 47 panel sessions; an earlier figure of 44% ignored the higher price of long contexts.
 
 ## Reliability patterns — same version, 2026-10-31
 Author explicitly requested no release bump. VERSION and skill metadata remain
