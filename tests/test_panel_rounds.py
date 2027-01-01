@@ -179,9 +179,6 @@ class WorkerBrief(PanelFixture):
         self.ok('red', '--step', 'fix')
         (self.work / 'app.py').write_text('def value():\n    return 3\n', encoding='utf-8')
         self.assertNotEqual(self.call('verify', '--step', 'fix').returncode, 0)
-        report = json.loads(self.ok('recovery', '--step', 'fix').stdout)
-        self.ok('recover', '--step', 'fix', '--digest', report['digest'], '--resolution', 'applied_incorrect',
-                '--rationale', 'The value is wrong')
         self.ok('start', '--step', 'fix')
         before = self.checkpoint()
         text = self.ok('brief', '--role', 'worker', '--step', 'fix').stdout

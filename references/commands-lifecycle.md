@@ -78,7 +78,8 @@ array such as `["file", "report.txt"]` or `{"manual": "Assess accuracy"}`.
 or step fields, naming them; fields starting with `_` are comments. Frozen contracts are
 not rechecked. Step `verify_timeout` takes 0 < seconds <= 86400 and overrides
 `VERIFY_TIMEOUT`. `verify` prints `PASS|FAIL: KIND (check N, exit S)`, with a signal,
-`timeout after Ns` or error type in place of the exit status; check output stays discarded.
+`timeout after Ns` or error type in place of the exit status. A failed test check also
+prints the last failure of its output, each line after `| `. Output is never stored.
 
 `validate --advisory` emits JSON warnings after successful validation. It uses
 declared `behavior` and `integration` evidence kinds to flag existence-only

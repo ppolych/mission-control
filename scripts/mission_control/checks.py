@@ -1,9 +1,13 @@
-import os, subprocess
+import os, re, subprocess
 from pathlib import Path
 
 
 MISSING_TEXT={'file':lambda args:args[0]+' missing','not_file':lambda args:args[0]+' exists',
               'grep':lambda args:'pattern not found in '+args[1],'not_grep':lambda args:'pattern found in '+args[1]}
+
+
+EXCERPT_LINES,EXCERPT_WIDTH,EXCERPT_TEXT=25,200,2500
+FAILURE_LINE=re.compile(r'\s*(?:--- FAIL|(?:FAIL|ERROR): |E  |panic: |[\w.]*(?:Error|Exception)(?: \[|:|$)|.*panicked at)')
 
 
 def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=False, require_tests=False, census=None, output_digest=False):
@@ -78,7 +82,26 @@ def run_check(check, quiet=False, cwd=None, timeout=None, index=None, grade=Fals
     suffix=' ('+', '.join(details)+')' if details else ''
     print(('PASS' if result['code']==0 else 'FAIL')+': '+kind+suffix)
     if explanation:print('  '+explanation)
+    excerpt=failure_excerpt(output) if result['code'] else ''
+    if excerpt:print(excerpt)
     return result
+
+
+def failure_excerpt(output):
+    """The last failure of a test run, printed and never stored, so nobody has to run it again just to read it.
+
+    Output that a program buffered can follow the failure; then the lines up to the failure are shown. The mark at each
+    line keeps the text of a command apart from what the controller says."""
+    lines=[''.join(char if char.isprintable() else ' ' for char in line.expandtabs(4)).rstrip()[:EXCERPT_WIDTH] for line in output.splitlines()]
+    lines=[line for line in lines if line.strip('=-^~ ')]
+    last=next((number for number in range(len(lines)-1,-1,-1) if FAILURE_LINE.match(lines[number])),None)
+    if last is not None and last<len(lines)-EXCERPT_LINES:lines=lines[:last+3]
+    shown,size=[],0
+    for line in reversed(lines):
+        size+=len(line)
+        if len(shown)==EXCERPT_LINES or size>EXCERPT_TEXT:break
+        shown.append('| '+line)
+    return '\n'.join(reversed(shown))
 
 
 def run_captured(cmd,cwd,limit,with_limit=False,metadata=None):

@@ -29,6 +29,44 @@ def may_start_again(contract, step, entry):
                 or is_strict(contract) and step.get('retry') == 'safe' and 'discipline_outcome' not in entry)
 
 
+def starts_again(contract, state, step, entry):
+    """Whether a plain start, not a recheck, is what an interrupted safe step needs: checks alone cannot finish missing work."""
+    from .budgets import attempts_per_step, mission_attempts
+    from .discipline import is_strict
+    if not entry.get('needs_revalidation') or not may_start_again(contract, step, entry):
+        return False
+    spent = entry.get('attempts', 0) >= attempts_per_step(contract) or state['attempts'] >= mission_attempts(contract)
+    return bool(entry.get('failed_verification') or is_strict(contract) and 'discipline_outcome' not in entry and not spent)
+
+
+def step_flag(identifier):
+    """The option as a shell reads it: quoted, and joined when the name looks like an option."""
+    import shlex
+    return ' --step=' + shlex.quote(identifier) if identifier.startswith('-') else ' --step ' + shlex.quote(identifier)
+
+
+def joined_retry(contract, state, step, entry):
+    """What can follow the correction of a failed check in one shell call, or an empty text.
+
+    Each separate command resends the agent's whole context. Uncertain effects, manual checks and a spent budget need a look in between."""
+    from .budgets import attempts_per_step, mission_attempts
+    if (contract['schema_version'] != 3 or not entry.get('failed_verification') or entry.get('environment_failure') or entry.get('status') != 'pending'
+            or any(isinstance(check, dict) for check in step['verify'])
+            or step['effects']['network'] != 'none' or step['effects']['external_actions'] or not step['effects']['reversible']):
+        return ''
+    again = bool(entry.get('needs_revalidation')) and not starts_again(contract, state, step, entry)
+    if not again and (entry.get('attempts', 0) >= attempts_per_step(contract) or state['attempts'] >= mission_attempts(contract)):
+        return ''
+    name = step_flag(step['id'])
+    commands = ['start' + name + (' --revalidate' if again else ''), 'verify' + name]
+    note = 'Correct the files first. Then one call can join '
+    if requires_recovery(contract, step, entry):
+        commands.insert(0, 'recover' + name + ' --digest DIGEST --resolution ' + ('completed' if again else 'applied_incorrect') + ' --rationale TEXT')
+        note = 'Correct the files first, because the digest covers them. Then read the report, and one call can join '
+    prove = ', with prove' + name + ' before verify if a test file changed' if 'test_first' in step else ''
+    return note + '`' + ' && '.join(commands) + '`' + prove + '.'
+
+
 def recovery_report(contract, state, step):
     from .approvals import validate_approval_workspace
     from .observations import artifact_observations

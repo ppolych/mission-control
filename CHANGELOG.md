@@ -4,9 +4,9 @@ Test results for each release are in [the validation record](references/operatio
 
 ## Unreleased
 
+- Fewer calls after a failed check. `verify` prints the last failure of a test run, which is not stored, and the hints and refusals join the commands up to the next `verify`; three of six recorded sessions needed six calls there. Steps with uncertain effects, manual checks or a spent budget keep the separate inspection. The templates declare `retry: safe` for steps that only edit local files; a contract that says nothing still means `inspect`.
 - Skeptics, reviewers and the contract reader check each place where a rule for every case applies, also in code that the work uses and did not change. The diff does not show that code, and reviewers had passed an ignored failure in it.
-- The refusal of a reply about another version of the work or the draft no longer prints the code that would be accepted.
-- Agent trials compare each saved reviewer reply with what the subagent said, which the controller cannot do.
+- The refusal of a reply about another version of the work or the draft no longer prints the code that would be accepted. Agent trials compare each saved reviewer reply with what the subagent said, which the controller cannot do.
 - Refuse further skeptic votes on work that a majority already refuted. Before, votes on unchanged work could be added until they passed. Later objections still count.
 - Refuse a panel reply that judges another version of the work. Briefs name the version and replies repeat it.
 - `brief --save` keeps a long brief in the mission directory and prints a short prompt that names the file.

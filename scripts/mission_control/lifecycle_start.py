@@ -15,7 +15,7 @@ def start_step(contract, state, step, entry, args, path):
         from .recovery import requires_recovery
         validate_approval_workspace(state)
         if requires_recovery(contract, step, entry):
-            raise ValueError(recovery_needed(step))
+            raise ValueError(recovery_needed(contract, state, step, entry))
     def refuse_out_of_order():
         active = next((name for name, value in state['steps'].items() if value.get('status') == 'in_progress'), None)
         if active == step['id']:
@@ -35,6 +35,7 @@ def start_step(contract, state, step, entry, args, path):
         return 1
     # A later step may change files an earlier completed step declared. Rerunning
     # that step's checks refreshes its receipt; it reopens no other step.
+    from .recovery import may_start_again, step_flag
     stale = args.revalidate and schema3 and entry.get('status') == 'completed' and not entry.get('needs_revalidation')
     if stale:
         from .coverage import verification_is_current
@@ -43,8 +44,9 @@ def start_step(contract, state, step, entry, args, path):
         # Keep it a checks-only revalidation through an approval request, approve or block; verify clears it.
         entry['needs_revalidation'] = True
     elif args.revalidate and not entry.get('needs_revalidation'):
-        raise ValueError('no interrupted or completed work to revalidate')
-    from .recovery import may_start_again
+        refuse_out_of_order()
+        raise ValueError('no interrupted or completed work to revalidate' + (
+            '; run start' + step_flag(step['id']) + ' without --revalidate' if entry.get('status') != 'completed' else ''))
     if entry.get('needs_revalidation') and not args.revalidate and not may_start_again(contract, step, entry):
         raise ValueError('inspect prior work and start --revalidate first')
     if entry.get('status') == 'completed' and not stale:
@@ -120,7 +122,10 @@ def reopen_finished_mission(step, state):
     state['stop_reason'] = None
 
 
-def recovery_needed(step):
+def recovery_needed(contract, state, step, entry):
+    from .recovery import joined_retry
+    joined = joined_retry(contract, state, step, entry)
     return ('interrupted work needs reconciliation before retry or revalidation: recovery --step ' + step['id']
             + ' shows the report and its digest, then recover --step ' + step['id'] + ' --digest DIGEST --resolution '
-            'completed|not_applied|applied_incorrect|partial|unknown --rationale TEXT (references/evidence-recovery.md)')
+            'completed|not_applied|applied_incorrect|partial|unknown --rationale TEXT (references/evidence-recovery.md)'
+            + ('. ' + joined if joined else ''))

@@ -258,7 +258,7 @@ class Verdicts(Fixture):
         self.assertEqual(self.advice()['action'], 'obtain_evidence')
 
     def test_a_partial_recovery_is_reported_and_not_asked_again(self):
-        self.begin(lambda data: self.second(data, depends_on=[]))
+        self.begin(lambda data: (data['steps'][0].update(retry='inspect'), self.second(data, depends_on=[])))
         self.ok('block', '--step', 'fix', '--reason', 'stopped')
         self.call('resume')
         digest = json.loads(self.ok('recovery', '--step', 'fix').stdout)['digest']

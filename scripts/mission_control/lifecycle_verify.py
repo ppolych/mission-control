@@ -34,8 +34,8 @@ def verify_step(contract, state, step, entry, args=None, path=None):
     if entry.get('status') != 'in_progress':
         if entry.get('recovery_required'):
             from .lifecycle_start import recovery_needed
-            raise ValueError(recovery_needed(step))
-        raise ValueError('start step first: start --step ' + step['id'])
+            raise ValueError(recovery_needed(contract, state, step, entry))
+        raise ValueError('start step first: start --step ' + step['id'] + (' --revalidate' if entry.get('needs_revalidation') else ''))
     require_approval(contract, step, state, entry.get('revalidating', False))
     if schema3 or requires_approval(contract, step):
         validate_approval_workspace(state)

@@ -51,7 +51,7 @@ A step that writes declares `test_first`, or `test_first_exempt` with a `reason`
 ```json
 {"id": "client", "description": "HTTP client with typed errors", "depends_on": ["scaffold"],
  "verify": [["exit0", "go", "test", "-v", "./..."]], "risk": "low", "needs_approval": false, "commands": [],
- "acceptance_refs": ["AC-1"], "watch": [], "retry": "inspect",
+ "acceptance_refs": ["AC-1"], "watch": [], "retry": "safe",
  "effects": {"reads": [], "writes": ["client/client.go", "client/client_test.go"], "network": "none",
              "external_actions": [], "reversible": true},
  "test_first": {"command": ["go", "test", "-v", "./..."], "test_paths": ["client/client_test.go"]}}
@@ -61,7 +61,8 @@ The `test_first` command must also appear as an `exit0` check, and `test_paths` 
 least one file that is not a test. `verify` counts the tests that ran and fails a `test_first` command that ran none; a Go
 command needs `-v` or `-json` for that. Each check has a 60-second limit. Set step `verify_timeout` for slower suites,
 because two timeouts stop the mission as `no_progress`. Checks must be safe to rerun and must not start persistent
-background work.
+background work. `retry` is `safe` for a step that only edits files here, so a failed check needs only a correction and a new
+`start`; use `inspect` when repeating the work could do harm, as with network or external actions.
 
 When there is no live service to test against, base fixtures on official sources, such as the service's published OpenAPI
 file or upstream tests, and record them with `--evidence-kind source`. Hand long research to an explore subagent with

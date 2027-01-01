@@ -59,7 +59,7 @@ If the change came before `red`, run `prove --step STEP` before `verify`. Upperc
 `supported` and `pass` only if results show it.
 
 Exit codes: 0 success; 1 refusal, check failure or exhausted work; 2 invalid input or transition; 3 waiting for the user's
-decision. A failed check reports its index and exit status; rerun it yourself to see the output.
+decision. A failed test check also shows the end of its output; rerun other checks yourself to see theirs.
 
 Use the latest hint in a continuous session (`next (advisory)` on stderr) and `handoff --compact` after interruption.
 Hints grant no permission. Each call resends your whole context, so join commands that need no look in between with
@@ -100,9 +100,9 @@ request.
 
 Checks must be safe to rerun; manual judgments cannot override them. Each has a 60-second limit (`VERIFY_TIMEOUT`, or step
 `verify_timeout`), and two timeouts stop the mission as `no_progress`. Respect budgets and never reset counters. Never replay
-uncertain side effects: use `recovery`, inspect files and external outcomes, then `recover`. `partial` or `unknown` stays
-blocked, and `not_applied` must not be recorded for work that happened; for reversible local work that failed verification,
-use `applied_incorrect`.
+uncertain side effects: when a hint names `recovery`, inspect files and external outcomes, then `recover`. `partial` or
+`unknown` stays blocked, and `not_applied` must not be recorded for work that happened; for reversible local work that failed
+verification, use `applied_incorrect`.
 
 When `finish` names a stale step, run `start --step ID --revalidate` on it, assess its manual checks again, `verify`, and
 review its criteria again; this also works after `finish`. Never `resume` for this, since it reopens every step, and never

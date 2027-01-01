@@ -21,7 +21,7 @@
       "commands": [],
       "acceptance_refs": ["AC-1"],
       "watch": [],
-      "retry": "inspect",
+      "retry": "safe",
       "effects": {
         "reads": [],
         "writes": ["example.py", "tests/test_example.py"],

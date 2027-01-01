@@ -13,7 +13,7 @@ class InterruptedStrict(DraftFixture):
         data.update(changes.pop('contract', {}))
         if 'test_first_exempt' in changes:
             data['steps'][0].pop('test_first')
-        data['steps'][0].update(changes)
+        data['steps'][0].update({'retry': 'inspect', **changes})
         (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
         self.ok('init', '--contract', DRAFT)
         self.ok('start', '--step', 'fix')

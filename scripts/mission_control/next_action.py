@@ -76,9 +76,11 @@ def _open_step(contract, state, root):
                            + ', so the step stays blocked. Report what is unclear to the user; run recover again once it is known.',
                            root, identifier, requires_user=True)
             continue
+        from .recovery import joined_retry
+        retry = joined_retry(contract, state, step, state['steps'].get(identifier, {}))
         if action == 'inspect_recovery':
             return _report('inspect_recovery', ['recovery', '--step', identifier],
-                           'Inspect files and external outcomes before any retry.', root, identifier)
+                           retry or 'Inspect files and external outcomes before any retry.', root, identifier)
         if action == 'wait_for_approval':
             digest = state['steps'][identifier]['approval_request']['digest']
             argv = ['approve', '--step', identifier, '--digest', digest, '--rationale', 'TEXT']
@@ -88,10 +90,12 @@ def _open_step(contract, state, root):
                            root, identifier, requires_user=True)
         if action == 'inspect_then_revalidate':
             return _report('revalidate', ['start', '--step', identifier, '--revalidate'],
-                           'Run checks only; do not repeat the work.', root, identifier)
+                           retry or 'Run checks only; do not repeat the work.', root, identifier)
         if action == 'inspect_then_start':
             return _report('start', ['start', '--step', identifier],
-                           'Inspect the current workspace first. Exit 3 means a user decision is required.', root, identifier)
+                           retry or 'Inspect the current workspace first. Exit 3 means a user decision is required.'
+                           + (' If the interrupted work is complete, add --revalidate to run only the checks.'
+                              if state['steps'].get(identifier, {}).get('needs_revalidation') else ''), root, identifier)
     return waiting
 
 

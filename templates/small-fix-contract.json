@@ -20,7 +20,7 @@
       "commands": [],
       "acceptance_refs": ["AC-1"],
       "watch": [],
-      "retry": "inspect",
+      "retry": "safe",
       "effects": {
         "reads": [],
         "writes": ["app.py", "test_app.py"],

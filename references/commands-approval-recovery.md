@@ -165,8 +165,9 @@ manual checks regardless of contract order. The first failure stops evaluation;
 checks absent from that evidence list did not run. Failed manual criteria also
 stop evaluation. All checks must pass in the same verification run.
 
-Lifecycle verification discards subprocess stdout/stderr instead of buffering or
-persisting it. Evidence contains check definitions and manual rationale verbatim:
+Lifecycle verification never stores subprocess stdout/stderr. When a test check
+fails, it prints the last failure, at most 25 lines, so tests must not print
+secrets. Evidence contains check definitions and manual rationale verbatim:
 never embed credentials in either. For diagnostics, run the specific trusted
 check interactively with `verify.sh`, which inherits terminal output; review any
 output before retaining it. The program cannot guarantee redaction of caller

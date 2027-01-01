@@ -17,6 +17,7 @@ class Guidance(DraftFixture):
         self.repository()
         data = json.loads((self.work / DRAFT).read_text(encoding='utf-8'))
         step = data['steps'][0]
+        step['retry'] = 'inspect'
         step['effects']['writes'].append('config.example')
         step['verify'].append(['file', 'config.example'])
         (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
