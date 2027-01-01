@@ -34,7 +34,8 @@ def separate(contract, workspace):
     from .validation import check_args
     steps = contract.get('steps') if isinstance(contract, dict) else None
     for step in steps if isinstance(steps, list) else ():
-        for check in step.get('verify', []) if isinstance(step, dict) else ():
+        checks = step.get('verify') if isinstance(step, dict) else None
+        for check in checks if isinstance(checks, list) else ():
             if isinstance(check, list):
                 yield lambda check=check: check_args(check)
         for rule in (validate_discipline, validate_draft_fields):

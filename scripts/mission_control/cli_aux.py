@@ -90,12 +90,19 @@ def run_migrate(args, root):
     return 0
 
 
-def print_undecided(contract):
+def require_startable(contract, root, workspace):
+    """init would refuse the draft after the review, and the review would be spent."""
+    from .discipline import require_decided
+    from .transitions import require_mission_outside_outputs
+    require_decided(contract)
+    require_mission_outside_outputs(contract, workspace.resolve(), root)
+
+
+def print_undecided(contract, root):
     """The templates themselves are valid, so this is a note; init refuses."""
     import sys
-    from .discipline import require_decided
     try:
-        require_decided(contract)
+        require_startable(contract, root, Path.cwd())
     except ValueError as error:
         print('init will refuse this draft: ' + str(error), file=sys.stderr)
 
@@ -107,16 +114,14 @@ def run_contract_brief(args, root):
     from .request_text import refuse_second_review, review_brief
     contract = read_draft(args.contract or root / 'contract.json')
     require_valid(contract, Path(args.workspace or Path.cwd()))
-    from .discipline import require_decided
-    # init would refuse the draft after the review, and the review would be spent.
-    require_decided(contract)
+    require_startable(contract, root, Path(args.workspace or Path.cwd()))
     text = review_brief(contract, Path(args.workspace or Path.cwd()).resolve())
-    refuse_second_review(root, contract, args.contract or root / 'contract.json')
+    refuse_second_review(root, contract, args.contract or root / 'contract.json', args.workspace)
     if args.save:
         import sys
         from .brief_file import save
         from .request_text import asked_before
-        print(asked_before(root, contract, args.contract or root / 'contract.json'), end='', file=sys.stderr)
+        print(asked_before(root, contract, args.contract or root / 'contract.json', args.workspace), end='', file=sys.stderr)
         text = save(root, args.role, text)
     print(text)
     return 0
@@ -186,7 +191,7 @@ def run_helper(args, root):
         from .validation import advisory_diagnostics
         contract = read_draft(args.contract or root / 'contract.json')
         require_valid(contract, Path.cwd())
-        print_undecided(contract)
+        print_undecided(contract, root)
         print(draft_notes(contract), end='', file=sys.stderr)
         from .request_text import print_draft_notes
         print_draft_notes(contract, args.contract or root / 'contract.json', root)

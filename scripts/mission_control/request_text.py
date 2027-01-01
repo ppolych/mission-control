@@ -154,7 +154,7 @@ def review_needed(contract):
     return 'request' in contract and (contract.get('acceptance_panel') or {}).get('mode') == 'enforce'
 
 
-def read_review(contract, path, root=None, draft=None):
+def read_review(contract, path, root=None, draft=None, workspace=None):
     """What init records about the draft review: this draft is faithful, or it was corrected after the review.
 
     One review, never a loop: a reader who is asked again keeps finding new details, and no work gets done."""
@@ -190,7 +190,7 @@ def read_review(contract, path, root=None, draft=None):
         raise ValueError('the contract differs from the request: ' + gap + '. Correct the criteria, or state your reading under '
                          'request.readings when the words allow it. Then init with this same review; a second one is not needed')
     if not same and not differs:
-        way_on = asked_before(root, contract, draft or root / 'contract.json').rstrip('\n') if root else ''
+        way_on = asked_before(root, contract, draft or root / 'contract.json', workspace).rstrip('\n') if root else ''
         raise ValueError('the contract review judged another version of the draft (' + named[-1] + ') than the one init reads: --contract FILE, '
                          'or contract.json in the mission directory'
                          + ('\n' + way_on if way_on else '. Name the draft that was judged, or print a new brief and ask again'))
@@ -200,7 +200,8 @@ def read_review(contract, path, root=None, draft=None):
 def command(root, *argv):
     """The command as it can be run, with the mission directory when it is not the default one."""
     import shlex
-    return shlex.join([*argv, *(['--mission', str(root)] if str(root) != '.mission' else [])])
+    from .next_action import mission_option
+    return shlex.join([*argv, *(mission_option(root) if str(root) != '.mission' else [])])
 
 
 def drafts_named(root, directory, pattern, limit):
@@ -224,7 +225,7 @@ def saved_reviews(root, draft):
     return rows
 
 
-def asked_before(root, contract, path):
+def asked_before(root, contract, path, workspace=None):
     """What to do when a review was asked for an earlier version of the draft; empty when a new one may be asked for.
 
     A saved reply that passed the earlier draft, or that cannot be read, leaves the later one without a review."""
@@ -244,7 +245,7 @@ def asked_before(root, contract, path):
         first = command(given, 'revise', '--contract', str(path), '--destination', target, '--reason', 'TEXT')
         last = 'init the new directory with --contract-review ' + reply
     else:
-        first = command(given, 'init', '--contract', str(path), '--contract-review', reply)
+        first = command(given, 'init', '--contract', str(path), '--contract-review', reply, *(['--workspace', str(workspace)] if workspace else []))
         last = 'this init'
     if differing:
         return ('next (advisory): ' + first + ' -- The draft was corrected after its one review, whose saved reply says DIFFERS. That is '
@@ -255,9 +256,9 @@ def asked_before(root, contract, path):
             'let a subagent follow ' + str(asked[-1][2]) + '\n')
 
 
-def refuse_second_review(root, contract, path):
+def refuse_second_review(root, contract, path, workspace=None):
     """Before init, one reader judges the draft once: agents that only read this as advice asked up to five times."""
-    note = '' if (root / 'state/progress.json').exists() else asked_before(root, contract, path)
+    note = '' if (root / 'state/progress.json').exists() else asked_before(root, contract, path, workspace)
     if note:
         raise ValueError('this request already has its contract review, so no new brief is printed\n' + note.rstrip('\n'))
 

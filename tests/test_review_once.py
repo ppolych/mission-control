@@ -102,6 +102,21 @@ class WayOn(Fixture):
         self.assertEqual(self.init_in(self.call(*BRIEF, self.save()).stderr), argv)
         self.ok(*argv)
 
+    def test_the_command_keeps_the_workspace_that_was_named(self):
+        draft = self.asked()[1]
+        self.saved('1.txt', DIFFERS, draft)
+        self.draft['mission'] += ' as asked'
+        argv = self.init_in(self.call(*BRIEF, self.save(), '--workspace', str(self.work)).stderr)
+        self.assertEqual(argv[-2:], ['--workspace', str(self.work)])
+        self.ok(*argv)
+
+    def test_a_declared_path_that_init_refuses_spends_no_review(self):
+        self.draft['steps'][0]['effects']['writes'].append('.mission/notes.md')
+        self.assertIn('init will refuse this draft: declared path .mission/notes.md', self.validate().stderr)
+        refused = self.call(*BRIEF, self.save())
+        self.assertEqual((refused.returncode, refused.stdout), (2, ''))
+        self.assertIn('inside the mission directory', refused.stderr)
+
     def test_a_pass_for_an_older_draft_leads_to_the_saved_difference(self):
         draft = self.asked()[1]
         self.saved('1.txt', DIFFERS, draft)

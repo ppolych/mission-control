@@ -7,7 +7,8 @@ from test_draft_in_mission import DRAFT, DraftFixture
 
 class Problems(DraftFixture):
     def refused(self, change):
-        self.repository()
+        if not (self.work / '.git').exists():
+            self.repository()
         data = json.loads(decided('contract.json'))
         change(data)
         (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
@@ -80,6 +81,13 @@ class Problems(DraftFixture):
             self.assertNotIn('is not a container', text)
         self.setUp()
         self.assertIn('risk must be', self.refused(lambda data: (data.update(acceptance=5), data['steps'][0].update(risk='huge'))))
+
+    def test_checks_that_are_no_list_are_named(self):
+        for value in (None, True, 3):
+            with self.subTest(value):
+                text = self.refused(lambda data: data['steps'][0].update(verify=value))
+                self.assertIn('verify must be', text)
+                self.assertNotIn('iterable', text)
 
     def test_a_valid_draft_is_accepted_silently(self):
         self.repository()
