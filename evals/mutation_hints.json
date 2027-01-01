@@ -94,6 +94,7 @@
   "goal_pass_ignores_evidence": "test_v03_part2.py",
   "hidden_mount_decides": "test_loader.py",
   "hide_a_filled_lock": "test_next_step_advice.py",
+  "hide_background_from_reader": "test_draft_notes.py",
   "hide_controller_drift": "test_validation_identity.py",
   "hide_identity_changes": "test_observation_boundaries.py",
   "hide_identity_loss": "test_observation_boundaries.py",

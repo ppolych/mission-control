@@ -182,12 +182,12 @@ def run_helper(args, root):
     if command == 'validate':
         from .contract import read_draft
         import sys
-        from .draft_problems import require_valid, source_note
+        from .draft_problems import draft_notes, require_valid
         from .validation import advisory_diagnostics
         contract = read_draft(args.contract or root / 'contract.json')
         require_valid(contract, Path.cwd())
         print_undecided(contract)
-        print(source_note(contract), end='', file=sys.stderr)
+        print(draft_notes(contract), end='', file=sys.stderr)
         from .request_text import print_draft_notes
         print_draft_notes(contract, args.contract or root / 'contract.json', root)
         if getattr(args, 'advisory', False):

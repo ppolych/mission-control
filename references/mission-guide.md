@@ -86,8 +86,8 @@ the controller. Keep the mission root out of git before the first commit, for ex
 passing `goal-review` commit, run `gate --commit SHA`, and push only if it exits 0.
 
 Files up to 1 MiB get SHA-256 receipts; larger files and directories get weaker metadata receipts. A directory over 50,000
-entries, a FIFO or a symlink cannot be observed and needs a contract revision. When a later step makes an earlier receipt
-stale, revalidate that step alone.
+entries, a FIFO or a symlink cannot be observed and needs a contract revision. Steps that change the same file make each
+other's checks and reviews stale, and both must be repeated: make them one step, apart from a first step as above.
 
 Schema 3 may declare mission-level `allowed_paths` (e.g. `["out", "build"]`): every step artifact path must then stay
 inside it, also reads and watched files. Keep `["."]` unless the user limits where you may work. This validates declarations; it does not create a sandbox.

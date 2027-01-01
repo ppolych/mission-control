@@ -19,7 +19,7 @@ HINTS = ROOT / 'evals/mutation_hints.json'
 MUTANTS = (
     ('judge_own_lock_as_work', 'scope_check.py', 'return stat.S_ISREG(found.st_mode) and not found.st_size', 'return False'),
     ('judge_parent_mission_as_work', 'scope_check.py', '        root = root.parent\n', '        break\n'),
-    ('accept_invalid_draft', 'draft_problems.py', "    raise ValueError('\\n'.join(kept))", '    return'),
+    ('accept_invalid_draft', 'draft_problems.py', "    raise ValueError('\\n'.join(kept + draft_notes(contract).splitlines()))", '    return'),
     ('hide_a_filled_lock', 'scope_check.py', 'S_ISREG(found.st_mode) and not found.st_size', 'S_ISREG(found.st_mode)'),
     ('confirm_finding_forever', 'next_action.py', 'any(not decided(item) for', 'any(True for'),
     ('undeclared_file_in_directory', 'gate.py', 'and below <= declared', ''),
@@ -131,6 +131,7 @@ MUTANTS = (
     ('joined_retry_ignores_manual_checks', 'recovery.py', "            or any(isinstance(check, dict) for check in step['verify'])\n", ''),
     ('joined_retry_ignores_budget', 'recovery.py', "    if not again and (entry.get('attempts', 0) >=", "    if False and (entry.get('attempts', 0) >="),
     ('output_passes_for_controller', 'checks.py', "shown.append('| '+line)", 'shown.append(line)'),
+    ('hide_background_from_reader', 'request_text.py', "' (not in the request above)'", "''"),
     ('stale_failure_accepted', 'recovery.py', "if not entry.get('failed_verification'):", 'if False:'),
     ('corrective_retry_ignores_network', 'recovery.py', "if report['external_result'] != 'not_declared' or not step['effects']['reversible']:", "if step['effects']['external_actions'] or not step['effects']['reversible']:"),
     ('tree_limit_after_full_read', 'observations.py', "                if count > MAX_TREE_ENTRIES:\n                    raise OverflowError('directory_too_large')\n                items.append(item)", "                items.append(item)\n        if count > MAX_TREE_ENTRIES:\n            raise OverflowError('directory_too_large')"),

@@ -54,6 +54,14 @@ class StepNames(Fixture):
         self.assertIn('already active', self.refused('start', '--step', 'fix', '--revalidate'))
 
 
+class Plans(Fixture):
+    def test_a_first_step_for_files_that_tests_need_is_not_called_shared(self):
+        from mission_control.draft_problems import shared_files_note
+        steps = [{'id': 'setup', 'test_first_exempt': {'kind': 'config'}, 'effects': {'writes': ['go.mod']}},
+                 {'id': 'fix', 'effects': {'writes': ['go.mod', 'app.go']}}]
+        self.assertEqual(shared_files_note({'steps': steps}), '')
+
+
 class Excerpts(Fixture):
     def shown(self, *lines):
         from mission_control.checks import failure_excerpt

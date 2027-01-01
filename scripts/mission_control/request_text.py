@@ -71,11 +71,12 @@ def validate_draft(contract, workspace):
     A paraphrase changes a meaning and a skipped sentence loses one; neither shows in a passing test."""
     names = contract['request'].get('sources', [])
     texts = [plain(contract['request']['text']), *read_sources(contract, workspace)]
-    rows = quotes(contract)
+    # Background that the text lacks asks for nothing and accounts for nothing: a note says so, and no turn is lost on it.
+    rows = [row for row in quotes(contract) if row[0] != 'background']
     # All problems at once: each refusal costs the agent a turn.
     problems = ['the words that ' + owner + ' quotes are not in the request or its sources: ' + repr(quote[:200])
                 + '; copy them exactly' for owner, quote in rows if not any(plain(quote) in text for text in texts)][:MAX_PARTS]
-    unused = [name for name, text in zip(names, texts[1:]) if not any(plain(quote) in text for _, quote in rows)]
+    unused = [name for name, text in zip(names, texts[1:]) if not any(plain(quote) in text for _, quote in quotes(contract))]
     if unused:
         problems.append('nothing quotes ' + ', '.join(unused) + ', although the request relies on it: read it again for rules this '
                         'work must follow, such as how a failure shows, and quote them in the criteria, or take it out of sources')
@@ -132,7 +133,8 @@ def review_brief(contract, workspace=None):
             + '\nTheir paths start in the workspace: ' + str(workspace or Path.cwd()) + '\n\nThe contract\nGoal: ' + contract['mission'] + '\nConstraints:\n'
             + (''.join('- ' + text + '\n' for text in contract.get('constraints', [])) or '- (none)\n')
             + 'Criteria:\n' + rows + 'Steps:\n' + steps + 'Stated readings:\n' + (readings or '- (none)\n') + '\n'
-            + 'Marked as background, which asks for nothing:\n' + (''.join('- "' + plain(text) + '"\n' for text in value.get(
+            + 'Marked as background, which asks for nothing:\n' + (''.join('- "' + plain(text) + '"' + (
+                '' if plain(text) in plain(value['text']) else ' (not in the request above)') + '\n' for text in value.get(
                 'background', [])) or '- (none)\n') + '\nRead the documents and the code the request names. Then look only for:\n'
             '1. A criterion or constraint that contradicts the request or its documents, also in part.\n'
             '2. A demand of the request or its documents, for this work, that no criterion covers, such as what happens on failure, '
