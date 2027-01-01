@@ -49,27 +49,15 @@ external process monitor, permission system or measured autonomy benchmark.
 
 ## Unreleased changes after 0.4.2.29, checked on 2027-01-01
 
-`evals/check_all.sh` passed on WSL2: 1,208 tests in each of two passes, the second with a symlinked `TMPDIR`. All 211
+`evals/check_all.sh` passed on WSL2: 1,233 tests in each of two passes, the second with a symlinked `TMPDIR`. All 211
 mutants of that time were caught at commit `23a0cfc`. Those of the modules changed later were run again after each change,
-with fourteen new ones, and all were caught.
+with seventeen new ones, and all were caught.
 
-In a scripted three-step mission with an enforced panel, the commands print about 8.6 KB in all, without `status`. The
-documents such a mission needs are about 25 KB. `--help` for one command went from 6.1 KB to under 1.6 KB. The strict
-discipline reference went from 19 to 12 KB and the lifecycle reference from 22 to 9 KB, because details moved to files of
-their own. This counts bytes.
+In a scripted three-step mission with an enforced panel, the commands print about 8.6 KB in all, without `status`. The documents such a mission needs are about 25 KB. `--help` for one command went from 6.1 KB to under 1.6 KB. The strict discipline reference went from 19 to 12 KB and the lifecycle reference from 22 to 9 KB, because details moved to files of their own. This counts bytes.
 
-Six agent trials then ran at the same time with `haiku` and an enforced panel: `container_tools`, `guarded_change` and
-`money_units`, once each at `82798a3` and once at `9fc2d2a`. The main thread's context at turn 15 averaged 52 thousand
-tokens before and 46 thousand after, at turn 30 73 and 61 thousand, lower in every pair. Skeptic replies averaged 1,840
-and 890 characters. The sessions still cost more in all, $0.36 before and $0.47 after, because two of the later ones
-needed a second panel round and one asked for five contract reviews. Correct results were 1 of 3 before and 2 of 3 after;
-`guarded_change` failed the same hidden test in both and was reported as complete. Three of the six drafts asked for
-`source` evidence about project files, which only accepts a web address.
+Six agent trials then ran at the same time with `haiku` and an enforced panel: `container_tools`, `guarded_change` and `money_units`, once each at `82798a3` and once at `9fc2d2a`. The main thread's context at turn 15 averaged 52 thousand tokens before and 46 thousand after, at turn 30 73 and 61 thousand, lower in every pair. Skeptic replies averaged 1,840 and 890 characters. The sessions still cost more in all, $0.36 before and $0.47 after, because two of the later ones needed a second panel round and one asked for five contract reviews. Correct results were 1 of 3 before and 2 of 3 after; `guarded_change` failed the same hidden test in both and was reported as complete. Three of the six drafts asked for `source` evidence about project files, which only accepts a web address.
 
-Both `guarded_change` deliveries ignored a failure in a method that the work used and did not change. 25 `haiku` skeptics then
-judged saved deliveries. On the wrong one, 0 of 3 found the defect with the brief of `fedfea0` and 3 of 3 with the present one.
-Of the correct ones, the old brief refuted 0 of 5 and the present one 1 of 8; a first wording refuted 2 of 3 and was dropped.
-The wording was written for this defect, so it shows no general gain. The reviewer and contract briefs were not measured.
+Both `guarded_change` deliveries ignored a failure in a method that the work used and did not change. 25 `haiku` skeptics then judged saved deliveries. On the wrong one, 0 of 3 found the defect with the brief of `fedfea0` and 3 of 3 with the present one. Of the correct ones, the old brief refuted 0 of 5 and the present one 1 of 8; a first wording refuted 2 of 3 and was dropped. The wording was written for this defect, so it shows no general gain. The reviewer and contract briefs were not measured.
 In 197 saved replies of earlier trials, 165 were whole and 32 shortened; none had a decision that no subagent gave.
 Three of the six sessions spent six calls between a failed check and the next complete one. A scripted repeat of one took 9
 calls with 4 refusals before, and 2 without a refusal now. The texts read to draft with a panel went from 25.1 to 23.5 KB.
@@ -78,6 +66,10 @@ The same tasks then ran once each at `ea14148` and at `a46f02b`: 3 of 3 correct 
 $0.12 and $0.08, `money_units` $0.35 and $0.32, the latter correct but reported as PARTIAL. `guarded_change` stopped without
 code at `a46f02b`, after four contract readers and a refusal that named no way on, a defect of both versions. A copy of that
 session goes on now. No check failed, so the shorter retry was not tried. One session per task shows no general improvement.
+
+At `aa7999c`, `guarded_change` ran three times with `haiku` and an enforced panel: 3 of 3 correct and reported as complete, with one contract review each, $0.12 to $0.29 and 7 to 14 minutes. Earlier panel sessions had 4 of 14 correct on this task, which guided the changes, so this is a development result. Red/green stayed unconfirmed in all three. No session has used the later `prove` yet.
+
+`trials.py check-tasks --repeat 10` found no problem in the six tasks; the author of the changes matched tests and sentences, not an independent reader. Grading the 96 kept deliveries again changed one verdict: a `realm_admin` delivery of the first calibration is right under the task as corrected since. Over all rounds, versions and unequal task mixes, `haiku` was correct in 21 of 30 sessions without Mission Control, 8 of 12 with a strict mission and 31 of 48 in the panel arm, with 9, 4 and 8 false completions. This shows no gain in correct results. Subagents took 44% of the cost of the panel sessions.
 
 ## Reliability patterns — same version, 2026-10-31
 Author explicitly requested no release bump. VERSION and skill metadata remain
