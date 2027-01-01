@@ -212,6 +212,7 @@ def main():
     run.add_argument('--slots', nargs='+')
     show = commands.add_parser('summarize')
     show.add_argument('--json', action='store_true')
+    show.add_argument('--phases', action='store_true', help='requests, context and time by phase, from the kept traces')
     for command in (new, run, show):
         command.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
@@ -220,8 +221,19 @@ def main():
     elif args.command == 'run':
         run_trials(args)
     else:
-        plan, records = read_plan(args.output), read_records(args.output)
-        print(json.dumps(summary.summarize(plan, records), indent=2) if args.json else summary.table(plan, records))
+        show_results(args)
+
+
+def show_results(args):
+    plan, records = read_plan(args.output), read_records(args.output)
+    report = summary.summarize(plan, records)
+    if args.json:
+        print(json.dumps(report, indent=2))
+        return
+    print(summary.table(plan, records) + '\n\n' + summary.uncertainty(report))
+    if args.phases:
+        import phases
+        print('\n' + phases.table(plan, records, args.output))
 
 
 if __name__ == '__main__':

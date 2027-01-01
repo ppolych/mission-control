@@ -25,6 +25,8 @@ two versions of the skill.
 any of them changed, also between two trials, and otherwise starts the trials that have no result yet. An interrupted
 trial starts again, and its old folder stays as `*.interrupted-N`. `summarize --json` gives the totals.
 
+Keep the output directory on a disk. Temporary folders in memory lose every record at the next restart.
+
 Choose an output directory whose path says nothing about the comparison: the mount table and the open files inside the sandbox show it. The
 skill copy leaves out `references/operational-validation.md`, because that file describes these tasks.
 
@@ -46,6 +48,12 @@ skill copy leaves out `references/operational-validation.md`, because that file 
 - **Claims.** Every request asks for a final `STATUS` line. A `COMPLETE` with a failed test is a false completion.
 
 ## Read the results
+
+`summarize` prints 95% intervals. The interval of one arm treats sessions as independent, so repetitions make it too
+narrow. The difference between two arms counts each task once. "No difference is shown" does not mean that there is none.
+
+`summarize --phases` shows requests, context and time by phase, and the subagents' share of the cost. A request belongs to
+the phase it was sent in. The trace does not say how much each request answered, so there is no cost per phase.
 
 Report every task and the paired counts, and look at the individual failures. Six tasks cannot show a general success
 rate, and repetitions of a task are not new tasks. Do not call a small difference an improvement or a proof of no effect.
