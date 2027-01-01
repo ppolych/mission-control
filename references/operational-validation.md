@@ -1,7 +1,7 @@
 # Release validation history
 
 ## Contents
-- [Unreleased changes after 0.4.2.29, checked on 2026-12-31](#unreleased-changes-after-04229-checked-on-2026-12-31)
+- [Unreleased changes after 0.4.2.29, checked on 2027-01-01](#unreleased-changes-after-04229-checked-on-2027-01-01)
 - [Reliability patterns — same version, 2026-10-31](#reliability-patterns--same-version-2026-10-31)
 - [0.3.2 — quality, evidence and learning](#032--quality-evidence-and-learning)
 - [0.3.2 — five-pass corrective review, unchanged release](#032--five-pass-corrective-review-unchanged-release)
@@ -47,11 +47,11 @@ live approval/workspace identity. Lesson scans are bounded historical context.
 Polling/retry classifications and review quality are agent guidance, not an
 external process monitor, permission system or measured autonomy benchmark.
 
-## Unreleased changes after 0.4.2.29, checked on 2026-12-31
+## Unreleased changes after 0.4.2.29, checked on 2027-01-01
 
-`evals/check_all.sh` passed on WSL2: 1,158 tests in each of two passes, the second with a symlinked `TMPDIR`. All 211
+`evals/check_all.sh` passed on WSL2: 1,202 tests in each of two passes, the second with a symlinked `TMPDIR`. All 211
 mutants of that time were caught at commit `23a0cfc`. Those of the modules changed later were run again after each change,
-with six new ones, and all were caught.
+with eleven new ones, and all were caught.
 
 In a scripted three-step mission with an enforced panel, the commands print about 8.6 KB in all, without `status`. The
 documents such a mission needs are about 25 KB. `--help` for one command went from 6.1 KB to under 1.6 KB. The strict
@@ -74,6 +74,9 @@ judged saved deliveries. On the wrong one, 0 of 3 found the defect with the brie
 Of the correct ones, the old brief refuted 0 of 5 and the present one 1 of 8; a first wording refuted 2 of 3 and was dropped.
 The wording was written for this defect, so it shows no general gain. The reviewer and contract briefs were not measured.
 In 197 saved replies of earlier trials, 165 were whole and 32 shortened; none had a decision that no subagent gave.
+Three of the six sessions spent six calls between a failed check and the next complete one. A scripted repeat of one took 9
+calls with 4 refusals before, and 2 without a refusal now. The texts read to draft a mission with a panel went from 25.1 to
+23.5 KB. No agent has worked with these changes yet, so no saving in tokens or money is shown.
 
 ## Reliability patterns — same version, 2026-10-31
 Author explicitly requested no release bump. VERSION and skill metadata remain
