@@ -95,7 +95,8 @@ def uncertainty(report):
             if found['difference'] is None:
                 continue
             settled = found['interval'] and (found['interval'][0] > 0 or found['interval'][1] < 0)
+            unclear = not settled and (found['interval'] or not found['difference'])
             lines.append(f"{pair['arms'][1]} minus {pair['arms'][0]}, {label}: {100 * found['difference']:+.0f} points over {found['tasks']} tasks, "
                          + (f"95% interval {100 * found['interval'][0]:+.0f} to {100 * found['interval'][1]:+.0f}" if found['interval'] else 'no interval: ' + found['reason'])
-                         + ('' if settled else '. No difference is shown'))
+                         + ('. No difference is shown' if unclear else ''))
     return '\n'.join(lines)

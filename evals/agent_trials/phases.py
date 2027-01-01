@@ -4,9 +4,13 @@ import re
 
 from trace import events
 
+# Longer requests have a higher price, so the cost of such a session cannot be divided by these weights.
+LONG_CONTEXT = 100_000
 # What one token costs relative to an input token: cache read, five-minute and one-hour cache write, output.
 READ, WRITE_SHORT, WRITE_LONG, OUTPUT = 0.1, 1.25, 2, 5
-CONTROLLER = re.compile(r'(?:mission\.py["\']?|\$\{?\w+\}?["\']?|\bmc)\s+(validate|brief|init|start|finish|goal-review)\b')
+CONTROLLER = re.compile(r'(?:mission\.py["\']?|\$\{?\w+\}?["\']?|\bmc)(?:\s+--mission(?:=|\s+)(?:"[^"]*"|\'[^\']*\'|\S+))?\s+'
+                        r'(validate|brief|init|start|verify|finish|goal-review)\b')
+EXIT = re.compile(r'\bexit(?: code)?\W{0,3}(\d+)', re.I)
 ORDER = ('reading', 'drafting', 'work', 'review', 'rework', 'closing')
 
 
@@ -33,10 +37,21 @@ def session_units(models):
     return total
 
 
-def after(phase, commands):
-    """The phase that the controller commands of a request lead to."""
-    for name in CONTROLLER.findall(commands):
-        if name == 'start':
+def refused(result):
+    """Whether the output of a call says that its last command failed."""
+    content = result.get('content') or ''
+    text = content if isinstance(content, str) else '\n'.join(str(part.get('text', '')) for part in content if isinstance(part, dict))
+    codes = EXIT.findall(text)
+    return bool(result.get('is_error')) or bool(codes) and codes[-1] != '0'
+
+
+def after(phase, commands, failed=False):
+    """The phase that the controller commands of a call lead to. Nothing starts when the init before it was refused."""
+    names = CONTROLLER.findall(commands)
+    for name in names:
+        if name == 'start' and failed and 'init' in names and phase in ('reading', 'drafting'):
+            phase = 'drafting'
+        elif name == 'start' or name == 'verify' and phase in ('reading', 'drafting'):
             phase = 'rework' if phase in ('review', 'rework') else 'work'
         elif name == 'finish' and phase in ('work', 'rework'):
             phase = 'review'
@@ -58,32 +73,39 @@ def read(path):
     A request belongs to the phase it was sent in; its commands decide the next one. The stream does not say how much
     each request answered, so money can only be split between the main agent and all its subagents together."""
     rows = events(path)
-    requests, calls = {}, {}
+    requests, calls, results = {}, {}, {}
     for row in rows:
-        if row.get('type') != 'assistant' or not isinstance(row.get('message'), dict):
+        if not isinstance(row.get('message'), dict):
+            continue
+        for part in row['message'].get('content') or []:
+            if isinstance(part, dict) and part.get('type') == 'tool_result':
+                results[part.get('tool_use_id')] = part
+        if row.get('type') != 'assistant':
             continue
         message, parent = row['message'], row.get('parent_tool_use_id')
-        found = requests.setdefault(message.get('id'), {'parent': parent, 'at': row.get('timestamp'), 'commands': ''})
+        found = requests.setdefault(message.get('id'), {'parent': parent, 'at': row.get('timestamp'), 'commands': []})
         found['context'] = context(message.get('usage') or {})
         for part in message.get('content') or []:
             if isinstance(part, dict) and part.get('type') == 'tool_use':
                 given = part.get('input') or {}
-                found['commands'] += '\n' + str(given.get('command', ''))
+                found['commands'].append((part.get('id'), str(given.get('command', ''))))
                 if part.get('name') in ('Agent', 'Task'):
                     calls[part.get('id')] = role(given)
-    results = [row for row in rows if row.get('type') == 'result']
+    ended = [row for row in rows if row.get('type') == 'result']
     main = [item for item in requests.values() if not item['parent']]
-    controlled = any(CONTROLLER.search(item['commands']) for item in main)
+    controlled = any(CONTROLLER.search(command) for item in main for _, command in item['commands'])
     phase, phases, roles = 'reading' if controlled else 'work', {}, {}
-    ends = [item['at'] for item in main[1:]] + [results[-1].get('written_at') if results else None]
+    ends = [item['at'] for item in main[1:]] + [ended[-1].get('written_at') if ended else None]
     for item, end in zip(main, ends):
         add(phases, phase, item['context'], seconds(item['at'], end))
-        phase = after(phase, item['commands'])
+        for call, command in item['commands']:
+            phase = after(phase, command, refused(results.get(call, {})))
     for item in requests.values():
         add(roles, calls.get(item['parent'], 'other') if item['parent'] else 'main', item['context'])
-    models = results[-1].get('modelUsage') if results else None
-    total = session_units(models) if models else None
-    parts = [units(row.get('usage') or {}) for row in results]
+    models = ended[-1].get('modelUsage') if ended else None
+    long = any(item['context'] > LONG_CONTEXT for item in requests.values())
+    total = session_units(models) if models and not long else None
+    parts = [units(row.get('usage') or {}) for row in ended]
     known = sum(sum(row.get(key, 0) for key in ('inputTokens', 'cacheReadInputTokens', 'cacheCreationInputTokens')) for row in (models or {}).values())
     return {'phases': {name: phases[name] for name in ORDER if name in phases}, 'roles': roles,
             'main_cost_share': round(sum(parts) / total, 3) if total and None not in parts else None,
@@ -104,14 +126,20 @@ def seconds(first, last):
         return None
 
 
+def sessions(plan, records, output):
+    """What `read` found in each graded session, by slot."""
+    from summary import latest
+    rows = latest(records)
+    return {slot['id']: read(output / 'runs' / f"{rows[slot['id']]['slot']}-{rows[slot['id']]['attempt']}" / 'trace.jsonl')
+            for slot in plan['slots'] if rows.get(slot['id'], {}).get('status') == 'graded'}
+
+
 def table(plan, records, output):
     """One line per arm and phase: the mean of the graded sessions of that arm, including those that never reached it."""
-    from summary import latest
-    rows, lines = latest(records), ['| Arm | Phase | Requests | Context tokens | Minutes |', '| --- | --- | --- | --- | --- |']
+    read_sessions, lines = sessions(plan, records, output), ['| Arm | Phase | Requests | Context tokens | Minutes |', '| --- | --- | --- | --- | --- |']
     notes = []
     for arm in plan['arms']:
-        found = [read(output / 'runs' / f"{row['slot']}-{row['attempt']}" / 'trace.jsonl') for slot in plan['slots'] if slot['arm'] == arm
-                 and (row := rows.get(slot['id'])) and row['status'] == 'graded']
+        found = [read_sessions[slot['id']] for slot in plan['slots'] if slot['arm'] == arm and slot['id'] in read_sessions]
         for name in ORDER:
             cells = [one['phases'].get(name, {'requests': 0, 'context_tokens': 0, 'seconds': 0}) for one in found]
             if any(cell['requests'] for cell in cells):
@@ -122,5 +150,5 @@ def table(plan, records, output):
         shares = [one['main_cost_share'] for one in found if one['main_cost_share'] is not None]
         if shares:
             notes.append(f'{arm}: subagents took {100 * (1 - sum(shares) / len(shares)):.0f}% of the cost of a session on average '
-                         f'({len(shares)} of {len(found)} sessions known).')
+                         f'({len(shares)} of {len(found)} sessions known; the price of a request above {LONG_CONTEXT:,} tokens differs).')
     return '\n'.join(lines + [''] + notes)

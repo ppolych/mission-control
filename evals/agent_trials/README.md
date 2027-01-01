@@ -64,7 +64,8 @@ of earlier runs again and reports every changed verdict. Whether a sentence real
 narrow. The difference between two arms counts each task once. "No difference is shown" does not mean that there is none.
 
 `summarize --phases` shows requests, context and time by phase, and the subagents' share of the cost. A request belongs to
-the phase it was sent in. The trace does not say how much each request answered, so there is no cost per phase.
+the phase it was sent in. The trace does not say how much each request answered, so there is no cost per phase. The share
+is unknown for a session with a request above 100,000 tokens, whose price differs; the known ones are the shorter sessions.
 
 Report every task and the paired counts, and look at the individual failures. Six tasks cannot show a general success
 rate, and repetitions of a task are not new tasks. Do not call a small difference an improvement or a proof of no effect.

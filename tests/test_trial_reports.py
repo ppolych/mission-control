@@ -68,12 +68,19 @@ class Report(unittest.TestCase):
         self.assertLess(report['pairs'][0]['false_completion']['interval'][1], 0)
         self.assertNotIn('No difference is shown', summary.uncertainty(report))
 
+    def test_without_an_interval_only_an_equal_result_shows_no_difference(self):
+        self.assertNotIn('No difference is shown', summary.uncertainty(self.report([(False, True)] * 6)))
+        self.assertEqual(summary.uncertainty(self.report([(True, True)] * 6)).count('No difference is shown'), 2)
+
 
 class Phases(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / 'trace.jsonl'
+
+    def answer(self, number, text, error=False):
+        return [{'type': 'user', 'message': {'content': [{'type': 'tool_result', 'tool_use_id': f'call{number}', 'content': text, 'is_error': error}]}}]
 
     def request(self, number, command='', parent=None, **call):
         parts = [{'type': 'tool_use', 'id': f'call{number}', 'name': 'Agent' if call else 'Bash', 'input': call or {'command': command}}]
@@ -108,6 +115,26 @@ class Phases(unittest.TestCase):
         model = {'inputTokens': 20, 'outputTokens': 12, 'cacheReadInputTokens': 100, 'cacheCreationInputTokens': 5,
                  'cacheCreationEphemeral5mInputTokens': 0, 'cacheCreationEphemeral1hInputTokens': 5}
         self.assertEqual(self.read([], usage=usage, modelUsage={'small': model})['main_cost_share'], 0.5)
+
+    def test_the_share_of_a_session_with_a_long_context_stays_unknown(self):
+        usage = {'input_tokens': 10, 'cache_creation': {}}
+        model = {'inputTokens': 20, 'cacheCreationEphemeral1hInputTokens': 0}
+        row = self.request(0, 'ls')
+        self.assertEqual(self.read([row], usage=usage, modelUsage={'small': model})['main_cost_share'], 0.5)
+        for part in row:
+            part['message']['usage']['cache_read_input_tokens'] = phases.LONG_CONTEXT
+        self.assertIsNone(self.read([row], usage=usage, modelUsage={'small': model})['main_cost_share'])
+
+    def test_work_starts_only_after_an_init_that_was_accepted(self):
+        joined = 'python3 "$M" init --contract d.json && python3 "$M" start --step one; echo "exit=$?"'
+        for text, error, phase in (('unknown check\nexit=2', False, 'drafting'), ('unknown check', True, 'drafting'), ('next: red\nexit=0', False, 'work')):
+            with self.subTest(text):
+                found = self.read([self.request(0, joined), self.answer(0, text, error), self.request(1, 'ls')])
+                self.assertEqual(list(found['phases']), ['reading', phase])
+
+    def test_a_mission_directory_before_the_command_hides_nothing(self):
+        found = self.read([self.request(0, 'python3 "$M" --mission "my mission" start --step one'), self.request(1, 'mc --mission=.m finish'), self.request(2)])
+        self.assertEqual(list(found['phases']), ['reading', 'work', 'review'])
 
     def test_what_the_trace_does_not_say_stays_unknown(self):
         found = self.read([self.request(0, 'ls')], usage={'input_tokens': 1}, modelUsage={'small': {'inputTokens': 1}})

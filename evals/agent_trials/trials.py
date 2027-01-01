@@ -235,6 +235,9 @@ def show_results(args):
     plan, records = read_plan(args.output), read_records(args.output)
     report = summary.summarize(plan, records)
     if args.json:
+        if args.phases:
+            import phases
+            report['phases'] = phases.sessions(plan, records, args.output)
         print(json.dumps(report, indent=2))
         return
     print(summary.table(plan, records) + '\n\n' + summary.uncertainty(report))
@@ -247,6 +250,9 @@ def check_tasks(args):
     import task_check
     if args.repeat < 1:
         raise ValueError('--repeat must be at least 1')
+    for output in args.deliveries:
+        if not (output / 'records.jsonl').is_file():
+            raise ValueError('no trial records in ' + str(output))
     isolated = sandbox.available()
     # The tests mostly wait for their own small servers, so several tasks fit beside each other.
     with ThreadPoolExecutor(6) as pool:
@@ -254,7 +260,7 @@ def check_tasks(args):
         reports += pool.map(lambda output: dict(task_check.regrade(output, read_records(output), isolated), output=str(output)), args.deliveries)
     for report in reports:
         print(json.dumps(report))
-    return int(any(report.get('problems') or report.get('changed') for report in reports))
+    return int(any(report.get('problems') or report.get('changed') or report.get('missing') for report in reports))
 
 
 if __name__ == '__main__':
