@@ -261,22 +261,43 @@ def describe(run):
 
 
 def prove(contract, state, step, entry, root):
-    """Record a base proof for the active step and return it."""
+    """Record a base proof for the active step, or for a verified one that is still unconfirmed, and return it."""
     from .approvals import require_approval, validate_approval_workspace
     from .discipline import is_strict
     from .publication import now
     if not is_strict(contract) or 'test_first' not in step:
         raise ValueError('prove requires discipline: strict and a step declaring test_first')
     revalidating = entry.get('revalidating', False)
-    if entry.get('status') != 'in_progress':
-        raise ValueError('prove requires the active step before verify; verify records the result as red_green. Start it first: '
-                         'start --step ' + step['id'] + (' --revalidate' if entry.get('status') == 'completed' else ''))
+    verified = entry.get('status') == 'completed'
+    if verified:
+        require_unconfirmed(state, step, entry)
+    elif entry.get('status') != 'in_progress':
+        raise ValueError(NOT_ACTIVE + 'start --step ' + step['id'])
     require_approval(contract, step, state, revalidating)
     validate_approval_workspace(state)
     proof = make_proof(contract, state, step, root)
+    if verified:
+        # The label may only speak about the files that the checks passed on.
+        require_unconfirmed(state, step, entry)
     proof['timestamp'] = now()
     entry['base_proof'] = proof
+    if verified:
+        from .test_first import refresh_outcome
+        entry['discipline_outcome'] = refresh_outcome(step, entry, state['workspace'])
     return proof
+
+
+NOT_ACTIVE = 'prove requires the active step, or a verified step whose red/green is unconfirmed. Start it first: '
+
+
+def require_unconfirmed(state, step, entry):
+    """A verified step takes a late proof only while its checks are current and nothing confirms its tests yet."""
+    from .coverage import verification_is_current
+    label = (entry.get('discipline_outcome') or {}).get('red_green')
+    if not verification_is_current(step, state):
+        raise ValueError(NOT_ACTIVE + 'start --step ' + step['id'] + ' --revalidate, because its files changed after verify')
+    if label != 'unconfirmed':
+        raise ValueError('step ' + step['id'] + ' is verified and its red/green is ' + str(label) + ', so there is nothing to prove')
 
 
 def validate_proof(proof):

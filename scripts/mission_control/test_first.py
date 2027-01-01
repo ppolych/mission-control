@@ -231,3 +231,26 @@ def test_first_advice(contract, step, entry, workspace):
     if result is None:
         return 'prove'
     return 'note' if result != 'red_against_base' and not notes else None
+
+
+def late_proof(contract, state):
+    """The first verified step that prove can still confirm, or None.
+
+    Only a test that changed after its red, or that never had one, is worth a proof. A recorded reason settles the
+    question, and a proof of the current files is not asked for twice, whatever it found."""
+    from .base_proof import current_result
+    from .coverage import verification_is_current
+    from .observations import artifact_observations, observations
+    workspace = state.get('workspace')
+    for step in contract['steps']:
+        entry = state['steps'].get(step['id'], {})
+        outcome = entry.get('discipline_outcome') or {}
+        if (not workspace or 'test_first' not in step or entry.get('status') != 'completed' or outcome.get('red_green') != 'unconfirmed'
+                or entry.get('test_first_notes') or not verification_is_current(step, state)):
+            continue
+        seen = [*observations(workspace, step['test_first']['test_paths']).values(),
+                *artifact_observations(workspace, implementation_paths(step)).values()]
+        if (not any(value.get('status') == 'unavailable' for value in seen) and current_result(step, entry, workspace) is None
+                and red_problem(step, entry, workspace) in ('no red was recorded', 'test files changed after red')):
+            return step['id']
+    return None

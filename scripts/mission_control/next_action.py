@@ -333,6 +333,14 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
     if 'workspace' not in state:
         return _report('resume', ['resume', '--workspace', 'PATH'], 'This checkpoint pins no workspace. Name the directory the mission works in.', root)
     found = _active_step(contract, state, root, guidance_rows) or _open_step(contract, state, root)
+    complete = not found and all(state['steps'].get(step['id'], {}).get('status') == 'completed' for step in contract['steps'])
+    if complete or found and found['action'] == 'start':
+        from .test_first import late_proof
+        late = late_proof(contract, state)
+        if late:
+            return _report('prove', ['prove', '--step', late], 'The test changed after its red, or had none. This shows in a temporary copy '
+                           'that it fails without the work. Run it before the criterion reviews, because they also cover its record.',
+                           root, late)
     if found and found['action'] == 'start':
         # Review a finished step while its evidence is at hand, before the next one begins.
         reviews = _ready_reviews(contract, state)
@@ -340,7 +348,7 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
             return _review_advice(contract, reviews, root, [found['argv']])
     if found:
         return found
-    if all(state['steps'].get(step['id'], {}).get('status') == 'completed' for step in contract['steps']):
+    if complete:
         return _completion_action(contract, state, root, coverage) or _finish_advice(contract, state, root)
     return _report('ask_user', [], 'No step can run: inspect denials, budgets and dependencies, then report them.',
                    root, requires_user=True)

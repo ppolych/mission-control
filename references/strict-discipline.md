@@ -142,7 +142,9 @@ Handling a wrong or changed test never requires undoing work:
 
 Neither the controller nor these documents ask for the workspace to be reverted. `prove --step STEP`, on the active step
 after the work, shows the same thing in a temporary copy: the tests must pass there on the current files and fail once the
-implementation is put back as it was at the mission base. It spends no attempt.
+implementation is put back as it was at the mission base. It spends no attempt. It also works on a verified step whose label
+is `unconfirmed`, while its checks are current and before `finish`: the label is then updated, and its criteria are reviewed
+after that, because a review also covers this record.
 
 | Result | Meaning |
 |---|---|

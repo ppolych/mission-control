@@ -11,7 +11,7 @@ running a strict mission are in `references/strict-discipline.md`.
 
 ## How prove works
 
-`prove --step STEP`, on the active step after the work:
+`prove --step STEP`, on the active step after the work, or on a verified step whose red/green is `unconfirmed`:
 
 1. It copies the repository's current files, tracked and untracked but not ignored, to a temporary directory
    outside the workspace. `.git`, the mission directory and `__pycache__` bytecode are left out, links are copied

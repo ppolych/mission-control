@@ -101,6 +101,11 @@ def step_transition(contract, state, args, path):
             if contract['schema_version'] != 3:
                 raise ValueError('mission is done_verified; to check it again run resume, which reopens every step for checks only; new work '
                                  'needs a new mission')
+            if args.command == 'prove' and (entry.get('discipline_outcome') or {}).get('red_green') == 'unconfirmed':
+                from .coverage import verification_is_current
+                if verification_is_current(step, state):
+                    raise ValueError('mission is done_verified, and prove comes before finish. Report red/green of step ' + step['id']
+                                     + ' as unconfirmed')
             raise ValueError('mission is done_verified; a step a later change made stale reopens alone with start --step ID '
                              '--revalidate, new work needs a new mission, and resume reopens every step')
         from .lifecycle_start import reopen_finished_mission

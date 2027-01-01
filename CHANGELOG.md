@@ -28,7 +28,7 @@ Test results for each release are in [the validation record](references/operatio
 - After a draft was sent to its contract review, `validate` and `brief` say to `init` with that reply instead of asking for another review.
 - A revision may live at `.mission/r2`. The controller's own lock and the parent mission are no longer counted as work, which had made `gate` refuse correct revisions.
 - The advice names a command that works when the change came before `start`, when a confirmed finding must be fixed, when the user denied a step, and when an approval went stale. It also names the mission directory when that is not `.mission`.
-- `prove` works while a step is only checked again, so a regression test added for a refutation can be confirmed.
+- `prove` works while a step is only checked again, so a regression test added for a refutation can be confirmed. It also works after `verify` while red/green is `unconfirmed`, and the next step then names it. Before, its refusal named a command that was refused too, and three of nine recorded sessions ran into that.
 - Refusals name the active step or the open dependency. `finish` prints why red/green is unconfirmed.
 - `revise` prints a summary and the next command, and `revision-diff` leaves out criteria that did not change.
 - Drafting accepts short exact quotes, keeps separate chat lines apart, prints parts that can be copied back, and names the command for a review that says DIFFERS.
