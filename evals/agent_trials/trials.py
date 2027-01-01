@@ -213,6 +213,10 @@ def main():
     show = commands.add_parser('summarize')
     show.add_argument('--json', action='store_true')
     show.add_argument('--phases', action='store_true', help='requests, context and time by phase, from the kept traces')
+    tasks = commands.add_parser('check-tasks', help='check the tasks themselves; starts no agent')
+    tasks.add_argument('--tasks', nargs='+', choices=grading.task_names(), default=grading.task_names())
+    tasks.add_argument('--repeat', type=int, default=10)
+    tasks.add_argument('--deliveries', nargs='+', type=Path, default=[], help='output directories whose kept results are graded again')
     for command in (new, run, show):
         command.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
@@ -220,8 +224,11 @@ def main():
         print('\n'.join(' '.join(map(str, slot.values())) for slot in write_plan(args)['slots']))
     elif args.command == 'run':
         run_trials(args)
+    elif args.command == 'check-tasks':
+        return check_tasks(args)
     else:
         show_results(args)
+    return 0
 
 
 def show_results(args):
@@ -236,9 +243,23 @@ def show_results(args):
         print('\n' + phases.table(plan, records, args.output))
 
 
+def check_tasks(args):
+    import task_check
+    if args.repeat < 1:
+        raise ValueError('--repeat must be at least 1')
+    isolated = sandbox.available()
+    # The tests mostly wait for their own small servers, so several tasks fit beside each other.
+    with ThreadPoolExecutor(6) as pool:
+        reports = list(pool.map(lambda task: task_check.check(task, args.repeat, isolated), args.tasks))
+        reports += pool.map(lambda output: dict(task_check.regrade(output, read_records(output), isolated), output=str(output)), args.deliveries)
+    for report in reports:
+        print(json.dumps(report))
+    return int(any(report.get('problems') or report.get('changed') for report in reports))
+
+
 if __name__ == '__main__':
     try:
-        main()
+        sys.exit(main())
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(str(error), file=sys.stderr)
         sys.exit(2)

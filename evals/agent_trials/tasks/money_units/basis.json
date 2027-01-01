@@ -1,0 +1,44 @@
+{
+  "test_field_is_minor_and_amount_is_gone": [
+    "`Invoice.amount` becomes `Invoice.minor`, an `int`"
+  ],
+  "test_large_totals_are_exact": [
+    "Totals are sometimes wrong by a cent because amounts are floats."
+  ],
+  "test_report_uses_the_decimals_of_each_currency": [
+    "Amounts are shown with exactly as many decimals as the currency has"
+  ],
+  "test_reminder_uses_the_decimals_of_each_currency": [
+    "Amounts are shown with exactly as many decimals as the currency has"
+  ],
+  "test_reminder_keeps_its_order_across_currencies": [
+    "order of the report and the reminder stay as they are",
+    "Text for a customer, largest amount first."
+  ],
+  "test_export_keeps_its_layout": [
+    "the layout of the import and export files"
+  ],
+  "test_fee_rounds_half_up": [
+    "rounded half up in the size of the number: a fee of 0.5 cents is 1 cent"
+  ],
+  "test_no_fee_for_credit_notes_and_paid_invoices": [
+    "Credit notes and paid invoices have no fee."
+  ],
+  "test_too_many_decimals_name_the_invoice_and_save_nothing": [
+    "is an error (`ValueError` that names the invoice), never rounded silently"
+  ],
+  "test_zeros_at_the_end_are_fine": [
+    "Zeros at the end do not count as decimals"
+  ],
+  "test_old_data_opens_without_its_float_noise": [
+    "Data saved by the current version must still open.",
+    "it stands for the nearest amount that the currency has"
+  ],
+  "test_new_layout_has_a_new_version_and_whole_numbers": [
+    "A new layout gets a new version number",
+    "whole numbers of the currency's smallest unit everywhere"
+  ],
+  "test_unknown_version_is_refused": [
+    "An unknown version is a `ValueError`."
+  ]
+}

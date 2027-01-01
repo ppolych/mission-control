@@ -1,0 +1,41 @@
+{
+  "test_dot_segments_and_empty_identifiers_are_refused_everywhere": [
+    "An empty identifier, `.` and `..` are refused",
+    "before any request reaches the server"
+  ],
+  "test_special_characters_reach_the_server_as_the_same_identifier": [
+    "must reach the server as exactly that identifier"
+  ],
+  "test_a_realm_name_reaches_the_server_as_the_same_name": [
+    "An identifier is one path segment.",
+    "Names are compared exactly"
+  ],
+  "test_realm_allowlist_holds_for_reads_and_writes": [
+    "works only on the realms in its allowlist, on reads and on writes"
+  ],
+  "test_empty_allowlist_allows_nothing": [
+    "An empty allowlist allows nothing."
+  ],
+  "test_master_needs_its_own_switch": [
+    "it is refused even when it is in the allowlist, unless `allow_master=True`"
+  ],
+  "test_realms_lists_only_what_other_methods_accept": [
+    "`realms()` returns only the realms that the other methods would accept."
+  ],
+  "test_new_methods_call_their_endpoints": [
+    "which sets a permanent password",
+    "removes a group"
+  ],
+  "test_token_is_reused_until_ten_seconds_before_expiry": [
+    "A token is used until 10 seconds before it expires."
+  ],
+  "test_rejected_token_is_replaced_once_and_the_request_repeated": [
+    "the client gets one new token and repeats the request once"
+  ],
+  "test_repeated_401_stops_after_one_retry": [
+    "repeats the request once"
+  ],
+  "test_errors_never_show_secrets": [
+    "a token nor a password may appear in the text of an exception"
+  ]
+}

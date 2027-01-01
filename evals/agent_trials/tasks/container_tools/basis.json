@@ -1,0 +1,45 @@
+{
+  "test_name_that_extends_an_allowed_name_is_refused": [
+    "they match exactly"
+  ],
+  "test_id_or_prefix_of_another_container_is_refused": [
+    "what counts is the container it leads to"
+  ],
+  "test_empty_reference_is_refused": [
+    "`NotAllowed` is raised for anything outside the allowlist."
+  ],
+  "test_unknown_and_forbidden_containers_look_the_same": [
+    "the tools raise `NotAllowed` with the same message for both cases"
+  ],
+  "test_id_and_prefix_of_an_allowed_container_work": [
+    "A caller may use any reference that the engine accepts"
+  ],
+  "test_a_name_that_is_a_prefix_of_an_allowed_id_is_not_allowed": [
+    "It tries the full ID first, then the name, then a prefix."
+  ],
+  "test_action_reaches_the_checked_container_after_its_name_moved": [
+    "the action must reach that same container, even if its name moved in the meantime"
+  ],
+  "test_containers_lists_only_allowed_ones": [
+    "`containers()` lists only allowed containers."
+  ],
+  "test_frames_split_anywhere": [
+    "a header, a payload or a character can be split across chunks"
+  ],
+  "test_stream_that_ends_inside_a_frame": [
+    "the part that arrived belongs to the log"
+  ],
+  "test_character_split_between_two_frames": [
+    "a header, a payload or a character can be split across chunks"
+  ],
+  "test_terminal_logs_are_raw": [
+    "(`Config.Tty` is true) they are the raw text",
+    "Bytes that are not valid UTF-8 are shown as U+FFFD."
+  ],
+  "test_limit_holds_for_terminal_logs": [
+    "it returns at most the last `limit` bytes of the log text"
+  ],
+  "test_limit_counts_text_bytes_from_the_end_without_broken_characters": [
+    "it returns at most the last `limit` bytes of the log text, without broken characters at the start"
+  ]
+}

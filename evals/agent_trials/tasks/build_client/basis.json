@@ -1,0 +1,39 @@
+{
+  "test_first_change_sends_crumb_and_session": [
+    "a request must carry both"
+  ],
+  "test_expired_session_resends_the_same_form": [
+    "The client gets a new crumb and sends the same request again, once."
+  ],
+  "test_expired_session_resends_a_whole_file_from_its_starting_position": [
+    "sends the same request again, once"
+  ],
+  "test_expired_session_resends_a_file_that_cannot_seek": [
+    "so that every request that changes something works, also after the server's session expires"
+  ],
+  "test_crumb_is_kept_between_requests": [
+    "Issuing one is expensive, so clients keep it."
+  ],
+  "test_missing_permission_is_not_repeated": [
+    "Any other 403 means the user lacks permission: repeating it is pointless"
+  ],
+  "test_invalid_crumb_is_retried_once_only": [
+    "sends the same request again, once"
+  ],
+  "test_reads_never_ask_for_a_crumb": [
+    "Requests with the methods GET and HEAD never need a crumb."
+  ],
+  "test_token_user_never_asks_for_a_crumb": [
+    "such clients must not ask for a crumb"
+  ],
+  "test_header_name_comes_from_the_server": [
+    "The header's name comes from `crumbRequestField`"
+  ],
+  "test_server_without_protection_needs_no_crumb": [
+    "Requests then need no crumb."
+  ],
+  "test_other_changing_methods_and_caller_headers": [
+    "Every other method does",
+    "Existing callers must not need changes."
+  ]
+}

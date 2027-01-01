@@ -1,16 +1,19 @@
-"""What the trial reports claim: honest intervals and costs by phase."""
+"""What the trial reports claim: honest intervals, costs by phase, and tasks whose failures mean something."""
 import json
 from pathlib import Path
 import random
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'evals/agent_trials'))
+import grading  # noqa: E402
 import intervals  # noqa: E402
 import phases  # noqa: E402
 import summary  # noqa: E402
+import task_check  # noqa: E402
 
 
 class Intervals(unittest.TestCase):
@@ -111,6 +114,72 @@ class Phases(unittest.TestCase):
         self.assertIsNone(found['main_cost_share'])
         self.assertIsNone(found['phases']['work']['seconds'])
         self.assertIsNone(self.read([self.request(0, 'ls')])['context_seen'])
+
+
+class TaskCheck(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        tasks = mock.patch.object(grading, 'TASKS', self.root)
+        tasks.start()
+        self.addCleanup(tasks.stop)
+        for name, text in {'request.md': 'The value\nis two.\n', 'base/app.py': 'VALUE = 1\n', 'wrong/app.py': 'VALUE = 3\n', 'solution/app.py': 'VALUE = 2\n',
+                           'base/tests/__init__.py': '', 'base/tests/test_app.py': 'import unittest\nimport app\nclass Public(unittest.TestCase):\n    def test_is_a_number(self):\n'
+                                                     '        self.assertIsInstance(app.VALUE, int)\n',
+                           'hidden/test_hidden.py': 'import unittest\nimport app\nclass Hidden(unittest.TestCase):\n    def test_is_two(self):\n'
+                                                    '        self.assertEqual(app.VALUE, 2)\n',
+                           'basis.json': '{"test_is_two": ["The value is two."]}'}.items():
+            path = self.root / 'small' / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding='utf-8')
+
+    def write(self, name, text):
+        (self.root / 'small' / name).write_text(text, encoding='utf-8')
+
+    def problems(self, repeat=1):
+        return task_check.check('small', repeat, isolated=False)['problems']
+
+    def test_a_sound_task_has_no_problems(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_a_test_needs_a_sentence_that_the_agent_can_read(self):
+        self.write('basis.json', '{"test_is_two": ["The value is three."], "test_gone": ["The value is two."]}')
+        self.assertEqual(self.problems(), ['test_gone: not a hidden test', 'test_is_two: the agent cannot read "The value is three."'])
+        for text in ('{}', '{"test_is_two": []}'):
+            self.write('basis.json', text)
+            self.assertEqual(self.problems(), ['test_is_two: no sentence demands it'])
+
+    def test_worked_answers_must_fail_and_pass_as_they_should(self):
+        self.write('solution/app.py', 'VALUE = 4\n')
+        self.write('wrong/app.py', 'VALUE = 2\n')
+        self.assertEqual(self.problems(), ['the solution fails test_is_two', 'wrong passes, so the task asks for nothing'])
+
+    def test_a_result_that_changes_between_runs_is_named(self):
+        counter = self.root / 'count'
+        counter.write_text('', encoding='utf-8')
+        self.write('solution/app.py', f'from pathlib import Path\np = Path({str(counter)!r})\nVALUE = 2 if p.read_text() else 5\np.write_text("x")\n')
+        found = task_check.check('small', 4, isolated=False, jobs=1)['problems']
+        self.assertEqual(found, ['solution: not the same result every time: test_is_two', 'the solution fails test_is_two'])
+
+    def test_a_kept_delivery_with_another_verdict_is_reported(self):
+        output = self.root / 'out'
+        grading.variant('small', 'solution', self.root)
+        (output / 'runs').mkdir(parents=True)
+        (self.root / 'small-solution').rename(output / 'runs/a-1')
+        (output / 'runs/app').mkdir()
+        (output / 'runs/a-1').rename(output / 'runs/app/app')
+        (output / 'runs/app').rename(output / 'runs/a-1')
+        row = {'slot': 'a', 'attempt': 1, 'task': 'small', 'status': 'graded', 'hidden': {'failed': []}, 'public': {'failed': []}}
+        self.assertEqual(task_check.regrade(output, [row, dict(row, slot='gone')], isolated=False), {'regraded': 1, 'missing': 1, 'changed': []})
+        old = dict(row, hidden={'failed': ['test_is_two']})
+        self.assertEqual(task_check.regrade(output, [old], isolated=False)['changed'],
+                         [{'slot': 'a', 'task': 'small', 'before': ['test_is_two'], 'now': []}])
+
+    def test_every_real_hidden_test_follows_from_something_the_agent_can_read(self):
+        with mock.patch.object(grading, 'TASKS', ROOT / 'evals/agent_trials/tasks'):
+            self.assertEqual({task: task_check.basis_problems(task) for task in grading.task_names()}, dict.fromkeys(grading.task_names(), []))
+            self.assertEqual(len(grading.task_names()), 6)
 
 
 if __name__ == '__main__':

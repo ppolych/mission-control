@@ -47,6 +47,17 @@ skill copy leaves out `references/operational-validation.md`, because that file 
   files that keep the decision but not the whole text, and `never_said` those whose decision or version no subagent gave.
 - **Claims.** Every request asks for a final `STATUS` line. A `COMPLETE` with a failed test is a false completion.
 
+## Check the tasks
+
+```bash
+python3 evals/agent_trials/trials.py check-tasks --repeat 10 --deliveries DIR
+```
+
+This starts no agent. The solution has to pass every time, and the starting files and the wrong answer have to fail. Each
+hidden test needs an entry in the task's `basis.json`: the sentences that demand it, word for word, from files that the
+agent can read. `never_seen_failing` lists tests that neither worked answer fails. `--deliveries` grades the kept results
+of earlier runs again and reports every changed verdict. Whether a sentence really demands the test stays a judgment.
+
 ## Read the results
 
 `summarize` prints 95% intervals. The interval of one arm treats sessions as independent, so repetitions make it too

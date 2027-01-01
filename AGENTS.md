@@ -100,7 +100,7 @@ shellcheck scripts/*.sh
 python3 scripts/package_release.py
 ```
 
-Run everything from the repository root, because tests resolve `scripts/mission.py` relative to the working directory. No formatter or build step exists. A change to the skill needs both the unit suite and the behavioral baseline. The baseline covers CLI conformance only, so do not claim autonomy gains without reviewed real agent runs (`evals/agent_trials/`, `evals/nestor_trials.py`, `evals/agent-scenarios.md`). `evals/agent_trials/trials.py run` starts real sessions on the logged-in account: run it only when the author asks (tests/test_agent_trials.py). Reports never call a difference shown when its interval contains zero (tests/test_trial_reports.py).
+Run everything from the repository root, because tests resolve `scripts/mission.py` relative to the working directory. No formatter or build step exists. A change to the skill needs both the unit suite and the behavioral baseline. The baseline covers CLI conformance only, so do not claim autonomy gains without reviewed real agent runs (`evals/agent_trials/`, `evals/nestor_trials.py`, `evals/agent-scenarios.md`). `evals/agent_trials/trials.py run` starts real sessions on the logged-in account: run it only when the author asks (tests/test_agent_trials.py). Each hidden test needs a sentence in its task's `basis.json`, and reports never call a difference shown when its interval contains zero (tests/test_trial_reports.py).
 
 `evals/run_tests.py` runs the same tests as the serial command, one process per file and up to eight at a time, and fails if any discovered test did not run (tests/test_parallel_runner.py). Tests must therefore not share state outside their own temporary directory.
 

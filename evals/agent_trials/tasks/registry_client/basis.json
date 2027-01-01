@@ -1,0 +1,34 @@
+{
+  "test_repositories_returns_full_names_of_every_page": [
+    "every repository of the project, as the list of full names the server returns"
+  ],
+  "test_tags_of_a_nested_repository_and_untagged_artifacts": [
+    "has to be encoded twice, as `%252F`",
+    "`tags` is `null` when an artifact has no tag."
+  ],
+  "test_tags_reads_every_page": [
+    "the sorted names of all tags in the repository",
+    "Every list endpoint is paged"
+  ],
+  "test_repository_whose_own_name_starts_like_the_project": [
+    "`{repository}` is the repository's name inside the project."
+  ],
+  "test_delete_tag_keeps_the_artifact_and_its_other_tag": [
+    "removes that one tag and nothing else"
+  ],
+  "test_vulnerabilities_fill_missing_severities": [
+    "leaves out severities with no vulnerability"
+  ],
+  "test_unfinished_or_missing_scan_is_none": [
+    "or `None` when there is no finished scan"
+  ],
+  "test_foreign_repository_is_refused_before_any_request": [
+    "raises `ValueError` before any request is sent"
+  ],
+  "test_error_carries_status_and_server_message": [
+    "with the HTTP status in `.status` and the server's message in the text"
+  ],
+  "test_html_error_is_still_a_depot_error": [
+    "may answer with HTML instead"
+  ]
+}
