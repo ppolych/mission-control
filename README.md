@@ -107,6 +107,12 @@ Each coverage report checks a shared step once. Handoff uses that result for
 both continuation advice and completion counts. A missing cited file or a
 stale output prevents a supported review.
 
+A contract can keep the user's `request` word for word, and each criterion then quotes the words it stands for. With an
+`acceptance_panel` in mode `enforce`, a subagent compares the draft with the request before `init`, and independent
+subagents judge the finished work before the goal review can pass. The controller reads their saved replies, but it
+cannot prove who wrote them. A panel takes much more time and tokens than a mission without one; `{"mode": "none"}`
+leaves it out. See [the contract review and the panel](references/acceptance-panel.md).
+
 Optional schema-3 validation binds checks to observed content and tools, runs fast
 prerequisites first and reconciles expected test names. `coverage` explains
 stale validation. Optional `output_digest` records process output fingerprints

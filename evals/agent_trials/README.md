@@ -23,7 +23,8 @@ two versions of the skill.
 
 `plan` copies the skill and freezes the tasks, settings, instructions and random order. `run` refuses to continue when
 any of them changed, also between two trials, and otherwise starts the trials that have no result yet. An interrupted
-trial starts again, and its old folder stays as `*.interrupted-N`. `summarize --json` gives the totals.
+trial starts again, and its old folder stays as `*.interrupted-N`. `summarize --json` gives the totals, and with `--phases` also the
+phases of each session.
 
 Keep the output directory on a disk. Temporary folders in memory lose every record at the next restart.
 
@@ -56,7 +57,8 @@ python3 evals/agent_trials/trials.py check-tasks --repeat 10 --deliveries DIR
 This starts no agent. The solution has to pass every time, and the starting files and the wrong answer have to fail. Each
 hidden test needs an entry in the task's `basis.json`: the sentences that demand it, word for word, from files that the
 agent can read. `never_seen_failing` lists tests that neither worked answer fails. `--deliveries` grades the kept results
-of earlier runs again and reports every changed verdict. Whether a sentence really demands the test stays a judgment.
+of earlier runs again and reports every changed verdict. The command exits with 1 for a problem, a changed verdict or a
+missing delivery, and refuses a directory without trial records. Whether a sentence really demands the test stays a judgment.
 
 ## Read the results
 

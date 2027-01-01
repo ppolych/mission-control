@@ -84,6 +84,8 @@ revision. A decision with a stale/missing digest, altered presented snapshot,
 blank rationale or no pending request returns 2 without changing the checkpoint.
 Schema 3 additionally binds declared watched input observations; input changes
 invalidate approval even when the contract text and workspace path are unchanged.
+After such a change the next hint is `start`, in the mode of the old request. It prints a new
+request for the user, because an answer to the old one is refused.
 Assessment and verification recheck approval before accepting manual judgments
 or running checks. Approval, start, assessment and verification also require the
 pinned canonical workspace to remain available and resolve to its stored path;

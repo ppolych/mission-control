@@ -88,8 +88,8 @@ housekeeping files such as `.gitignore` in the step that creates them, or `gate`
 configuration files without a `.env` suffix, such as `env.example`: hosts such as Nestor refuse to write `*.env` files.
 `network` is `none`, `self_hosted` or `external`. `watch` takes files up to 1 MiB, never directories.
 
-Leave mission setup out of the steps: `init` refuses declared paths inside the mission directory, and checks should not run
-the controller. Keep the mission root out of git before the first commit, for example with `.mission/` in
+Leave mission setup out of the steps: `init` refuses declared paths inside the mission directory, `validate` warns about them,
+and the contract brief is not printed for such a draft. Checks should not run the controller. Keep the mission root out of git before the first commit, for example with `.mission/` in
 `.git/info/exclude`: `gate` refuses a commit that carries it. Keep a push out of the steps too.
 
 Files up to 1 MiB get SHA-256 receipts; larger files and directories get weaker metadata receipts. A directory over 50,000

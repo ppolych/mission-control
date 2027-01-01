@@ -41,7 +41,8 @@ with `skeptic-record --content FILE` for each vote and `review-record --content 
   revision with mode `none`.
 - A late objection can still overturn a passing majority. If the panel is no longer satisfied, the passing goal review is
   archived and a new one is needed.
-- Once the panel is satisfied, report minor findings instead of fixing them.
+- Once the panel is satisfied, report minor findings in your final answer instead of fixing them. They need no record:
+  `finding-record` is for blocking findings with `lifecycle`.
 
 With `lifecycle: true`, a clean reply cannot close a blocker: `finding-record` records its disposition with the current
 evidence digest and a passed check.

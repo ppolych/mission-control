@@ -26,7 +26,7 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 - `revision-diff --contract FILE`: compare the proposed contract with the stored parent without mutation.
 - `revise --contract FILE --destination NEW_PATH --reason TEXT`: publish a separate linked schema-3 revision; parent state and approvals stay unchanged.
 - `history`: print schema-3 committed transition events; legacy schema 2 yields an empty list.
-- `start --step ID [--context TEXT] [--revalidate]`: begin an attempt with dependencies complete, where `--context` labels the whole attempt; controlled gates return 3 before reserving an attempt. In schema 3, `--revalidate` also reopens one completed step whose receipt is stale, for checks only; other steps stay completed, and a current step refuses it. On a `done_verified` mission it reopens the mission for that step alone, archiving the goal review; `finish` and `goal-review` are then needed again.
+- `start --step ID [--context TEXT] [--revalidate]`: begin an attempt with dependencies complete, where `--context` labels the whole attempt; controlled gates return 3 before reserving an attempt. In schema 3, `--revalidate` also reopens one completed step whose receipt is stale, for checks only; other steps stay completed, and a current step refuses it and names the next command. On a `done_verified` mission it reopens the mission for that step alone, archiving the goal review; `finish` and `goal-review` are then needed again.
 - `approve|deny --step ID --digest HASH --rationale TEXT`: record an explicit user decision for the current presented controlled-mode request.
 - `assess --step ID --check INDEX --verdict pass|fail|unverified --rationale TEXT`: record a manual check judgment; indexes start at zero. Unverified leaves checks waiting, not failed.
 - `verify --step ID`: execute checks and save evidence; exit 1 means failure.
@@ -105,11 +105,11 @@ point-in-time filesystem checks and do not prevent concurrent filesystem changes
 
 `red --step STEP`, `test-first-note --step STEP --reason TEXT`, `prove --step STEP`, `verify --already-satisfied --rationale TEXT` and
 `scope-note --path P --disposition D --rationale TEXT` apply to contracts with `discipline: strict`. `prove` runs
-the step's tests in a temporary copy with and without its implementation and exits 0 only for `red_against_base`. Their rules
+the step's tests in a temporary copy with and without its implementation and exits 0 only for `red_against_base`; it works on the active step, and on a verified one whose red/green is unconfirmed. Their rules
 are in the strict discipline reference. `test-first-note` also accepts `--rationale`, and `scope-note` also accepts `--reason`.
 
 `brief --role researcher|tester|skeptic|reviewer|worker [--step ID] [--query TOPIC] [--save]` and
-`brief --role contract --contract FILE [--save]`, which needs no mission yet, print a prompt for a
+`brief --role contract --contract FILE [--workspace PATH] [--save]`, which needs no mission yet, print a prompt for a
 subagent and change no mission state. `--save` keeps the prompt under `briefs/` in the mission directory and prints a short
 one that names the file; `skeptic-record --content FILE` and `review-record --content FILE` record a subagent's reply for a contract
 with `acceptance_panel`; `controller-adopt --rationale TEXT` acknowledges a controller the user changed during the
