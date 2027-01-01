@@ -32,10 +32,11 @@ def verify_step(contract, state, step, entry, args=None, path=None):
     from .settings import MAX_JOURNAL_EVENTS
     schema3 = contract['schema_version'] == 3
     if entry.get('status') != 'in_progress':
-        if entry.get('recovery_required'):
-            from .lifecycle_start import recovery_needed
-            raise ValueError(recovery_needed(contract, state, step, entry))
-        raise ValueError('start step first: start --step ' + step['id'] + (' --revalidate' if entry.get('needs_revalidation') else ''))
+        from .coverage import verification_is_current
+        from .lifecycle_start import way_on, way_to_start
+        if schema3 and entry.get('status') == 'completed' and verification_is_current(step, state):
+            raise ValueError('step already verified, and its checks are current' + way_on(contract, state, path))
+        raise ValueError('start step first: ' + way_to_start(contract, state, step, entry))
     require_approval(contract, step, state, entry.get('revalidating', False))
     if schema3 or requires_approval(contract, step):
         validate_approval_workspace(state)

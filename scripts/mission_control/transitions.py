@@ -109,7 +109,7 @@ def step_transition(contract, state, args, path):
             raise ValueError('mission is done_verified; a step a later change made stale reopens alone with start --step ID '
                              '--revalidate, new work needs a new mission, and resume reopens every step')
         from .lifecycle_start import reopen_finished_mission
-        reopen_finished_mission(step, state)
+        reopen_finished_mission(contract, step, state, path)
     elif state.get('stop_reason'):
         if entry.get('approval_denied'):
             from .approvals import denied_text

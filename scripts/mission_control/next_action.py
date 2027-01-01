@@ -5,6 +5,11 @@ MAX_NAMED_REVIEWS = 8
 READ_ONLY = ('recovery', 'brief', 'coverage', 'gate', 'handoff')
 
 
+def mission_option(root):
+    """argparse reads a directory such as -m as a flag unless it is joined to the option."""
+    return ['--mission=' + str(root)] if str(root).startswith('-') else ['--mission', str(root)]
+
+
 def _report(action, argv, note, root, step=None, requires_user=False):
     command = []
     for word in argv:
@@ -14,9 +19,10 @@ def _report(action, argv, note, root, step=None, requires_user=False):
         else:
             command.append(word)
     if root is not None and str(root) != DEFAULT_MISSION:
-        command += ['--mission', str(root)] if command else []
+        command += mission_option(root) if command else []
         if any(sign in note for sign in ('`', ' --', 'gate ')):
-            note += ' Add --mission ' + str(root) + ' to every command.'
+            import shlex
+            note += ' Add ' + shlex.join(mission_option(root)) + ' to every command.'
     return {'action': action, 'step': step, 'argv': command, 'note': note, 'requires_user': requires_user,
             'advisory': True, 'retry_authorized': False}
 
@@ -33,8 +39,7 @@ def _active_step(contract, state, root, guidance_rows):
                            'The approval no longer covers this step, because something it covered changed. After block, follow '
                            'the next hint, which leads back to an approval request.', root, identifier, requires_user=True)
         if guidance['suggested_action'] == 'inspect_validation':
-            return _report('inspect_validation', [], 'Inspect the workspace, tools and controller before reassessing or verifying.',
-                           root, identifier)
+            return _report('inspect_validation', [], 'Inspect the workspace, tools and controller before reassessing or verifying.', root, identifier)
         from .test_first import test_first_advice
         advice = test_first_advice(contract, step, state['steps'][identifier], state.get('workspace'))
         if advice == 'red':
@@ -82,8 +87,12 @@ def _open_step(contract, state, root):
             return _report('inspect_recovery', ['recovery', '--step', identifier],
                            retry or 'Inspect files and external outcomes before any retry.', root, identifier)
         if action == 'wait_for_approval':
-            digest = state['steps'][identifier]['approval_request']['digest']
-            argv = ['approve', '--step', identifier, '--digest', digest, '--rationale', 'TEXT']
+            from .approvals import request_is_current
+            request = state['steps'][identifier]['approval_request']
+            if not request_is_current(contract, step, state):
+                return _report('start', ['start', '--step', identifier] + ['--revalidate'] * request['revalidate'], 'A watched input changed after '
+                               'the approval request, so an answer to it no longer counts. This prints a new request for the user.', root, identifier)
+            argv = ['approve', '--step', identifier, '--digest', request['digest'], '--rationale', 'TEXT']
             return _report('wait_for_user_decision', argv,
                            "Show the complete current request and wait. If missing, repeat start with the same mode. "
                            "Run approve or deny only with the user's explicit reply.",
@@ -260,7 +269,8 @@ def panel_step(contract, state, root):
     return _report('acceptance_panel', ['brief', '--role', role, '--save'],
                    note + 'Give the printed prompt to ' + receivers + ' whole reply verbatim under '
                    + str(root or DEFAULT_MISSION) + '/replies/, then ' + command
-                   + ' --content THAT_FILE. Record every reply before changing the work, also one that refutes. Panel needs: ' + needs + '.', root)
+                   + ' --content THAT_FILE. Record every reply before changing the work, also one that '
+                   'refutes: a version the panel accepts needs no change for minor findings. Panel needs: ' + needs + '.', root)
 
 
 def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
@@ -270,7 +280,7 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
         from .revisions import successor
         later = successor(root)
         if later:
-            return _report('continue_revision', ['handoff', '--compact', '--mission', later], 'This mission was revised. Continue only the '
+            return _report('continue_revision', ['handoff', '--compact', *mission_option(later)], 'This mission was revised. Continue only the '
                            'revision, and use its directory in every command.', None)
     stop = state.get('stop_reason')
     if stop == 'done_verified':
@@ -285,8 +295,9 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
             return _report('goal_review', ['goal-review', '--verdict', 'VERDICT', '--rationale', 'TEXT'],
                            'Compare the combined outcome with ' + ('each sentence of request.text in the contract.' if 'request' in contract
                                                                    else 'the original goal.')
-                           + (' The panel accepted this version: report minor findings instead of fixing them, because any change '
-                              'needs a new panel.' if contract.get('acceptance_panel', {}).get('mode') == 'enforce' else '')
+                           + (' The panel accepted this version: report minor findings in your answer, where they need '
+                              'no record, instead of fixing them, because any change needs a new panel.'
+                              if contract.get('acceptance_panel', {}).get('mode') == 'enforce' else '')
                            + ' Join the export to it with &&: ' + shlex.join(_report('metrics', ['metrics'], '', root)['argv'])
                            + ' >> ' + shlex.quote(str(root or DEFAULT_MISSION) + '/metrics.jsonl') + '.', root)
         from .scope_check import current_status, unanswered

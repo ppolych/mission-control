@@ -40,7 +40,7 @@ def start_step(contract, state, step, entry, args, path):
     if stale:
         from .coverage import verification_is_current
         if verification_is_current(step, state):
-            raise ValueError('verification is current; nothing to revalidate')
+            raise ValueError('verification is current; nothing to revalidate' + way_on(contract, state, path))
         # Keep it a checks-only revalidation through an approval request, approve or block; verify clears it.
         entry['needs_revalidation'] = True
     elif args.revalidate and not entry.get('needs_revalidation'):
@@ -50,7 +50,7 @@ def start_step(contract, state, step, entry, args, path):
     if entry.get('needs_revalidation') and not args.revalidate and not may_start_again(contract, step, entry):
         raise ValueError('inspect prior work and start --revalidate first')
     if entry.get('status') == 'completed' and not stale:
-        raise ValueError('step already completed')
+        raise ValueError('step already completed' + way_on(contract, state, path))
     refuse_out_of_order()
     if not args.revalidate and state['attempts'] >= mission_attempts(contract):
         state['stop_reason'] = 'max_iterations'
@@ -112,20 +112,38 @@ def start_step(contract, state, step, entry, args, path):
     return None
 
 
-def reopen_finished_mission(step, state):
+def way_on(contract, state, path):
+    """An agent that is told only that nothing is left here spends further calls to find out where to go."""
+    import shlex
+    from .next_action import next_action
+    following = next_action(contract, state, Path(path).parent.parent if path else None)
+    return '; the next command is ' + shlex.join(following['argv']) if following['argv'] else ''
+
+
+def way_to_start(contract, state, step, entry):
+    """The command that makes this step active, which depends on how its last attempt ended."""
+    from .recovery import requires_recovery, starts_again, step_flag
+    if contract['schema_version'] == 3 and requires_recovery(contract, step, entry):
+        return recovery_needed(contract, state, step, entry)
+    checks_only = entry.get('status') == 'completed' or entry.get('needs_revalidation') and not starts_again(contract, state, step, entry)
+    return 'start' + step_flag(step['id']) + (' --revalidate' if checks_only else '')
+
+
+def reopen_finished_mission(contract, step, state, path):
     """Reopen a finished mission for one stale step; the caller commits only if start succeeds."""
     from .coverage import verification_is_current
     if state['steps'].get(step['id'], {}).get('status') != 'completed' or verification_is_current(step, state):
-        raise ValueError('verification is current; nothing to revalidate')
+        raise ValueError('verification is current; nothing to revalidate' + way_on(contract, state, path))
     if 'goal_review' in state:
         state.setdefault('goal_review_history', []).append(state.pop('goal_review'))
     state['stop_reason'] = None
 
 
 def recovery_needed(contract, state, step, entry):
-    from .recovery import joined_retry
+    from .recovery import joined_retry, step_flag
+    named = step_flag(step['id'])
     joined = joined_retry(contract, state, step, entry)
-    return ('interrupted work needs reconciliation before retry or revalidation: recovery --step ' + step['id']
-            + ' shows the report and its digest, then recover --step ' + step['id'] + ' --digest DIGEST --resolution '
+    return ('interrupted work needs reconciliation before retry or revalidation: recovery' + named
+            + ' shows the report and its digest, then recover' + named + ' --digest DIGEST --resolution '
             'completed|not_applied|applied_incorrect|partial|unknown --rationale TEXT (references/evidence-recovery.md)'
             + ('. ' + joined if joined else ''))

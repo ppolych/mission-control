@@ -109,7 +109,8 @@ def work_text(contract, state):
             # Repository configuration can name a textconv or external diff command; a read-only brief runs neither.
             diff = run_git(workspace, 'diff', '--no-color', '--no-ext-diff', '--no-textconv', base['commit'], '--',
                            *writes, literal=True).stdout
-            parts.append(diff.decode('utf-8', 'replace'))
+            # Cut before decoding: one character can take several bytes.
+            parts.append(diff[:DIFF_BYTES].decode('utf-8', 'ignore' if len(diff) > DIFF_BYTES else 'replace'))
             size = len(diff)
         untracked = set(null_separated(run_git(workspace, 'ls-files', '-z', '--others', '--exclude-standard', '--', *writes)))
         ignored = null_separated(run_git(workspace, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', *writes))
@@ -125,7 +126,7 @@ def work_text(contract, state):
         size += len(content)
         parts.append('new file ' + name + '\n' + content.decode('utf-8', 'replace'))
     if size > DIFF_BYTES and parts:
-        parts[0] = parts[0][:DIFF_BYTES] + '\n[diff cut at ' + str(DIFF_BYTES) + ' bytes]'
+        parts[0] += '\n[diff cut at ' + str(DIFF_BYTES) + ' bytes]'
     note = '\nNot included for size; read them yourself: ' + ', '.join(omitted) if omitted else ''
     ignored = sorted(set(ignored) - untracked)
     if ignored:
@@ -251,7 +252,8 @@ def last_failures(step, entry):
 def worker(contract, state, step):
     entry = state['steps'].get(step['id'], {})
     if entry.get('status') != 'in_progress':
-        raise ValueError('brief --role worker is for the active step; run start --step ' + step['id'] + ' first')
+        from .recovery import step_flag
+        raise ValueError('brief --role worker is for the active step; run start' + step_flag(step['id']) + ' first')
     effects = step.get('effects', {})
     failures = last_failures(step, entry)
     checks = [' '.join(check) for check in step['verify'] if isinstance(check, list)]

@@ -203,7 +203,7 @@ def summary_line_counts(output):
             return 0, 0, 0, 'tests'
         timed = re.search(r' in [\d.]+m?s\b', line)
         if timed and re.search(r'\d+ (?:deselected|skipped)', line) and not re.search(r'\d+ (?:passed|failed)', line):
-            return 0, 0, number_before(line, 'skipped'), 'tests'
+            return 0, number_before(line, 'errors?'), number_before(line, 'skipped'), 'tests'
         if re.search(r'\d+ (?:passed|failed|xfailed|xpassed)', line) and (re.search(r' in [\d.]+m?s\b', line) or re.match(r'\s*Tests:?\s', line)):
             failed = number_before(line, 'failed') + number_before(line, 'errors?')
             passed = number_before(line, 'passed') + number_before(line, 'xfailed') + number_before(line, 'xpassed')
@@ -269,6 +269,11 @@ def grade(check, output, require_tests=False):
     record = {'tier': ASSERTIONS if passed + failed > 0 else BUILD_ONLY, 'runner': program,
               'passed': passed, 'failed': failed, 'skipped': skipped, 'unit': unit}
     return record
+
+
+def ran_nothing(record):
+    """The runner said that it ran no test at all, so its failing status shows no failing test."""
+    return 'passed' in record and not record['passed'] and not record['failed']
 
 
 def describe(record):

@@ -68,6 +68,19 @@ def refuse(message):
     return 1
 
 
+def instead_of_red(contract, state, step, entry):
+    """Once work was verified, only prove can still show that a test fails without it."""
+    from .lifecycle_start import way_to_start
+    from .recovery import step_flag
+    label = (entry.get('discipline_outcome') or {}).get('red_green')
+    if entry.get('status') != 'completed':
+        way = way_to_start(contract, state, step, entry)
+        return 'start it first: ' + way + (', then prove' + step_flag(step['id']) if way.endswith(' --revalidate') else '')
+    if label == 'unconfirmed':
+        return 'this one is verified. prove' + step_flag(step['id']) + ' can still show that its tests fail without the implementation'
+    return 'this one is verified and its red/green is ' + str(label)
+
+
 def record_red(contract, state, step, entry):
     """Return 1 when the command is not red; None when a new red record must be committed."""
     import re
@@ -76,12 +89,13 @@ def record_red(contract, state, step, entry):
     from .discipline import is_strict
     from .observations import artifact_observations, observations, readable_observations
     from .publication import now
+    from .recovery import step_flag
     if not is_strict(contract) or 'test_first' not in step:
         raise ValueError('red requires discipline: strict and a step declaring test_first')
     if entry.get('status') != 'in_progress':
-        raise ValueError('red requires the active step; start it first: start --step ' + step['id'])
+        raise ValueError('red requires the active step; ' + instead_of_red(contract, state, step, entry))
     if entry.get('revalidating'):
-        raise ValueError('red is not for checks-only revalidation; prove --step ' + step['id'] + ' shows that a new or changed test '
+        raise ValueError('red is not for checks-only revalidation; prove' + step_flag(step['id']) + ' shows that a new or changed test '
                          'fails without the implementation')
     require_approval(contract, step, state)
     validate_approval_workspace(state)
@@ -99,6 +113,8 @@ def record_red(contract, state, step, entry):
         raise ValueError('implementation changed since the last red; record test-first-note --reason TEXT instead of undoing work')
     digests = observations(workspace, declared['test_paths'])
     readable_observations(digests)
+    if all(value['status'] == 'absent' for value in digests.values()):
+        return refuse('no declared test file exists yet (' + ', '.join(declared['test_paths']) + '); write the test first')
     limit = step.get('verify_timeout', float(os.environ.get('VERIFY_TIMEOUT', '60')))
     try:
         status, output = run_captured(declared['command'], workspace, limit)
@@ -108,9 +124,12 @@ def record_red(contract, state, step, entry):
         return refuse('command could not run: ' + type(error).__name__)
     if status == 0:
         return refuse('command passed; a failing test must come first. If the work was finished before this step began, also in a '
-                      'mission this one revises, run prove --step ' + step['id'] + ' and follow the next hint')
+                      'mission this one revises, run prove' + step_flag(step['id']) + ' and follow the next hint')
     if status < 0 or status in NOT_RUNNABLE_STATUSES:
         return refuse('command could not run to a test result (status ' + str(status) + ')')
+    from .validation_tier import grade, ran_nothing
+    if ran_nothing(grade(['exit0', *declared['command']], output, require_tests=True)):
+        return refuse('the command ran no tests, so nothing failed; check the test names and the file pattern of the runner')
     pattern = declared.get('failure_matches')
     if pattern is not None and not re.search(pattern, output):
         return refuse('failure output did not match failure_matches; this looks like a different failure. Fix the test, record test-first-note '

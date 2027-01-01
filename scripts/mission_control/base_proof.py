@@ -56,12 +56,14 @@ def control_problem(control, counted):
 
 def judge(control, without, counted):
     """The result and its reason from the two runs."""
-    from .validation_tier import ASSERTIONS
+    from .validation_tier import ASSERTIONS, ran_nothing
     problem = control_problem(control, counted)
     if problem:
         return 'inconclusive', problem
     if without.get('error'):
         return 'inconclusive', 'the run without the implementation ' + without['error']
+    if ran_nothing(without['grade']):
+        return 'inconclusive', 'the run without the implementation ran no tests, so nothing failed there'
     if without['exit_status'] == 0:
         if counted and without['grade']['tier'] != ASSERTIONS:
             return 'inconclusive', 'the run without the implementation executed no counted tests'
@@ -208,6 +210,8 @@ def run_in_copy(contract, state, step, root, record):
     try:
         copy = temporary / 'control'
         budget = make_copy(top, copy, skip)
+        # The copy leaves out ignored files. A declared test that git ignores must pass here before its failure counts.
+        bring_tests(top, copy, test_names, budget)
         unchanged(workspace, step, record)
         print('prove: ' + str(budget.files) + ' files copied to a temporary directory; the workspace is not changed')
         control = run_tests(declared['command'], copy / prefix, limit, None)
@@ -241,6 +245,14 @@ def run_in_copy(contract, state, step, root, record):
             'copied_files': budget.files}
 
 
+def bring_tests(top, copy, names, budget):
+    from .base_copy import keep_tests_current
+    try:
+        keep_tests_current(top, copy, names, budget)
+    except OSError as error:
+        raise Unavailable('the declared tests could not be copied: ' + str(error)) from error
+
+
 def unchanged(workspace, step, record):
     from .observations import artifact_observations, observations
     from .test_first import implementation_paths
@@ -272,7 +284,8 @@ def prove(contract, state, step, entry, root):
     if verified:
         require_unconfirmed(state, step, entry)
     elif entry.get('status') != 'in_progress':
-        raise ValueError(NOT_ACTIVE + 'start --step ' + step['id'])
+        from .lifecycle_start import way_to_start
+        raise ValueError(NOT_ACTIVE + way_to_start(contract, state, step, entry))
     require_approval(contract, step, state, revalidating)
     validate_approval_workspace(state)
     proof = make_proof(contract, state, step, root)
@@ -293,9 +306,10 @@ NOT_ACTIVE = 'prove requires the active step, or a verified step whose red/green
 def require_unconfirmed(state, step, entry):
     """A verified step takes a late proof only while its checks are current and nothing confirms its tests yet."""
     from .coverage import verification_is_current
+    from .recovery import step_flag
     label = (entry.get('discipline_outcome') or {}).get('red_green')
     if not verification_is_current(step, state):
-        raise ValueError(NOT_ACTIVE + 'start --step ' + step['id'] + ' --revalidate, because its files changed after verify')
+        raise ValueError(NOT_ACTIVE + 'start' + step_flag(step['id']) + ' --revalidate, because its files changed after verify')
     if label != 'unconfirmed':
         raise ValueError('step ' + step['id'] + ' is verified and its red/green is ' + str(label) + ', so there is nothing to prove')
 

@@ -75,7 +75,8 @@ def revalidation_hint(contract, state):
     names = stale_steps(contract, state)
     if not names:
         return 'complete and verify the mapped steps first'
-    return ('stale steps: ' + ', '.join(names) + '; for each, run start --step ' + names[0]
+    from .recovery import step_flag
+    return ('stale steps: ' + ', '.join(names) + '; for each, run start' + step_flag(names[0])
             + ' --revalidate, assess any manual check again, verify, then criterion-review')
 
 

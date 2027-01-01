@@ -70,11 +70,12 @@ def publish_revision(root, contract, state, args):
     shown = {key: value for key, value in proposed['revision'].items() if key != 'changes'}
     shown['changed'] = [change.get('step') or change['field'] for change in changes['changes']]
     print(json.dumps({'destination': str(Path(args.destination).absolute()), 'revision': shown}, indent=2))
-    argv = ['init', '--mission', str(args.destination), '--workspace', str(state.get('workspace', 'PATH'))]
+    from .next_action import mission_option
+    argv = ['init', *mission_option(args.destination), '--workspace', str(state.get('workspace', 'PATH'))]
     from .request_text import review_needed
     if review_needed(proposed):
         argv += ['--contract-review', 'REPLY_FILE']
-    print('next (advisory): ' + shlex.join(argv) + ' -- Then add --mission ' + shlex.quote(str(args.destination))
+    print('next (advisory): ' + shlex.join(argv) + ' -- Then add ' + shlex.join(mission_option(args.destination))
           + ' to every command; nothing done or approved in the parent counts here yet.', file=sys.stderr)
 
 

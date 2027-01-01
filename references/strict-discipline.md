@@ -106,7 +106,8 @@ not invisibly.
 Flow within one step: `start`, write the test, `red`, implement, `verify`.
 
 `red` runs the declared command on the active step and spends no attempt. It records a nonzero exit, unless
-the command timed out, died from a signal or returned 126 or 127. In a long output, `failure_matches` searches the
+the command timed out, died from a signal or returned 126 or 127, its runner said that it ran no tests, or no
+declared test file exists yet. In a long output, `failure_matches` searches the
 first and last MiB. It stores the exit status, the match result
 and digests of the test files, never the output. `failure_matches` is a heuristic: it shows the output
 resembled what was expected, not that the intended assertion failed. Without it the record says `exit_only`.

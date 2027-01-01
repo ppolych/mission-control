@@ -106,7 +106,7 @@ def reconcile_recovery(contract, state, step, args):
     if any(e.get('status') == 'in_progress' for e in state['steps'].values()):raise ValueError('another step active')
     report = recovery_report(contract, state, step)
     if args.digest != report['digest']:
-        raise ValueError('recovery report changed (files changed since it was read); inspect recovery --step ' + step['id']
+        raise ValueError('recovery report changed (files changed since it was read); inspect recovery' + step_flag(step['id'])
                          + ' again, then use its current digest: ' + report['digest'])
     if not args.rationale or not args.rationale.strip():raise ValueError('recovery needs an evidence-linked rationale')
     if args.resolution == 'applied_incorrect':

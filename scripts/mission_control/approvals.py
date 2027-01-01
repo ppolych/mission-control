@@ -109,7 +109,8 @@ def denied_text(names):
 def require_approval(contract, step, state, revalidate=False):
     """Refuse gated active work whose approval no longer covers it, and name the way that leaves other steps alone."""
     if requires_approval(contract, step) and not has_approval(contract, step, state, revalidate=revalidate):
-        raise ValueError('step approval missing or stale, because something it covered changed. Run block --step ' + step['id']
+        from .recovery import step_flag
+        raise ValueError('step approval missing or stale, because something it covered changed. Run block' + step_flag(step['id'])
                          + ' --reason TEXT and follow the next hint, which leads back to an approval request; resume would reopen every step')
 
 
@@ -148,6 +149,12 @@ def request_approval(contract, step, state, revalidate):
     return request
 
 
+def request_is_current(contract, step, state):
+    """Whether the user can still approve what the pending request shows."""
+    request = state['steps'][step['id']]['approval_request']
+    return request['digest'] == approval_digest(contract, step, state.get('workspace'), None, request)
+
+
 def record_decision(contract, step, state, verdict, supplied_digest, rationale, timestamp):
     entry = state['steps'].get(step['id'], {})
     request = entry.get('approval_request', {})
@@ -156,7 +163,8 @@ def record_decision(contract, step, state, verdict, supplied_digest, rationale, 
     if (not requires_approval(contract, step) or entry.get('status') != 'awaiting_approval'
             or request.get('digest') != expected or supplied_digest != expected
             or request.get('step') != step or request.get('workspace') != state.get('workspace')):
-        raise ValueError('decision requires the current presented approval request and --digest')
+        raise ValueError('decision requires the current presented approval request and --digest; if the user '
+                         'answered this one, a watched input changed since: follow the next hint of handoff --compact, which prints a new request')
     if not isinstance(rationale, str) or not rationale.strip():
         raise ValueError('decision requires explicit user approval/denial and nonblank --rationale')
     if verdict == 'approve':

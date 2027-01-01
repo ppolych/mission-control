@@ -36,8 +36,8 @@ for a Python command, the interpreter's `sys.path`, a `.pth` file or an editable
 An implementation path that cannot be observed, such as a directory over the observation limit, is `inconclusive`
 too, because a proof could not tell when it changes.
 
-The copy has no ignored files, so tests that need `node_modules`, a `.venv` inside the workspace or local
-configuration are `inconclusive`, not red. Build output is not copied either, so a Rust build starts from scratch
+The copy has no ignored files except the declared tests, so tests that need `node_modules`, a `.venv` inside the workspace or local
+configuration are `inconclusive`, not red. So is a run without the implementation that ran no tests. Build output is not copied either, so a Rust build starts from scratch
 within the step's `verify_timeout`. The base is the mission's starting commit: when an earlier step of the
 mission changed the same implementation files, its changes are put back too. Uncommitted changes from before the
 mission are not part of the base.
