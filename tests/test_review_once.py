@@ -1,6 +1,8 @@
 """One contract review per draft, and the `source` kind explained before the contract freezes."""
 import re
+import shlex
 
+from test_draft_in_mission import DRAFT
 from test_request_text import DIFFERS, FAITHFUL
 from test_request_draft import Fixture
 
@@ -30,7 +32,7 @@ class ReviewOnce(Fixture):
                 result = self.again()
                 self.assertEqual((result.returncode, result.stdout, self.briefs()), (2, '', 1))
                 self.assertIn('init --contract', result.stderr)
-                self.assertIn(path, result.stderr)
+                self.assertIn('.mission/replies/contract.txt' if reply else path, result.stderr)
         self.assertEqual(self.call(*BRIEF[:3], '--contract', self.save()).returncode, 2)
         self.assertEqual(self.init('--contract-review', '.mission/replies/contract.txt').returncode, 0)
 
@@ -74,6 +76,65 @@ class ReviewOnce(Fixture):
         (self.work / '.mission/replies/one.txt').symlink_to(outside)
         self.draft['mission'] += ' again'
         self.assertEqual(self.again().returncode, 2)
+
+
+class WayOn(Fixture):
+    """A session asked four readers about one brief and then stopped, although its first saved reply was enough."""
+    asked = ReviewOnce.asked
+
+    def saved(self, name, reply, draft):
+        folder = self.work / '.mission/replies'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(f'DRAFT: {draft}\n{reply}\n', encoding='utf-8')
+
+    def init_in(self, text):
+        """The one init command that the text shows, as a shell reads it."""
+        found = re.findall(r'next \(advisory\): (init .*?) -- ', text)
+        self.assertEqual(len(found), 1, text)
+        return shlex.split(found[0])
+
+    def test_a_saved_difference_is_named_in_a_command_that_works(self):
+        draft = self.asked()[1]
+        self.saved('first try.txt', DIFFERS, draft)
+        self.draft['mission'] += ' as asked'
+        argv = self.init_in(self.validate().stderr)
+        self.assertEqual(argv, ['init', '--contract', DRAFT, '--contract-review', '.mission/replies/first try.txt'])
+        self.assertEqual(self.init_in(self.call(*BRIEF, self.save()).stderr), argv)
+        self.ok(*argv)
+
+    def test_a_pass_for_an_older_draft_leads_to_the_saved_difference(self):
+        draft = self.asked()[1]
+        self.saved('1.txt', DIFFERS, draft)
+        self.saved('4.txt', FAITHFUL, draft)
+        self.draft['mission'] += ' as asked'
+        refused = self.init('--contract-review', '.mission/replies/4.txt')
+        self.assertEqual(refused.returncode, 2)
+        self.assertNotIn('print a new brief', refused.stderr)
+        self.ok(*self.init_in(refused.stderr))
+
+    def test_a_pass_for_an_older_draft_alone_leads_to_a_new_brief_that_is_printed(self):
+        draft = self.asked()[1]
+        self.saved('1.txt', FAITHFUL, draft)
+        self.draft['mission'] += ' again'
+        refused = self.init('--contract-review', '.mission/replies/1.txt').stderr
+        self.assertIn('print a new brief', refused)
+        self.assertEqual(self.call(*BRIEF, self.save()).returncode, 0)
+
+    def test_without_a_saved_reply_saving_it_comes_first(self):
+        path, _ = self.asked()
+        self.draft['mission'] += ' as asked'
+        note = self.validate().stderr
+        self.assertLess(note.index('ave that whole reply'), note.index('FAITHFUL'))
+        self.assertIn(path, note)
+
+    def test_a_difference_about_another_request_is_not_offered(self):
+        self.saved('1.txt', DIFFERS, self.asked()[1])
+        self.draft['request']['text'] += ' Now return 3.'
+        self.draft['request']['background'].append('Now return 3.')
+        draft = self.asked()[1]
+        self.saved('2.txt', FAITHFUL, draft)
+        self.draft['mission'] += ' again'
+        self.assertNotIn('1.txt', self.init('--contract-review', '.mission/replies/2.txt').stderr)
 
 
 class SourceKind(Fixture):

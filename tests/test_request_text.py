@@ -74,7 +74,7 @@ class RequestText(PanelFixture):
         refusal = self.call(*brief, self.save())
         self.assertEqual(refusal.returncode, 2)
         for note in (self.validate().stderr, refusal.stderr):
-            self.assertIn('init with --contract-review and that same reply', note)
+            self.assertIn('do not ask again, run this init', note)
             self.assertNotIn('brief --role contract', note)
 
     def test_quotes_need_a_request(self):

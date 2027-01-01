@@ -43,7 +43,7 @@ def preflight_init(contract, args, root):
     require_mission_outside_outputs(contract, workspace, root)
     if 'request' in contract or args.contract_review is not None:
         from .request_text import read_review
-        read_review(contract, args.contract_review)
+        read_review(contract, args.contract_review, root, args.contract)
     lineage = None
     if contract['schema_version'] == 3 and 'revision' in contract:
         from .revisions import parent_snapshots

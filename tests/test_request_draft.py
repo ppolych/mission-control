@@ -197,7 +197,7 @@ class Review(Fixture):
         (self.work / '.mission').symlink_to(real)
         self.ok('brief', '--role', 'contract', '--contract', self.save(), '--save')
         self.draft['mission'] += ' as asked'
-        self.assertIn('that same reply', self.validate().stderr)
+        self.assertIn('after its one review', self.validate().stderr)
 
 
 class Init(Fixture):

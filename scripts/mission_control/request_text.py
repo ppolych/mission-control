@@ -154,7 +154,7 @@ def review_needed(contract):
     return 'request' in contract and (contract.get('acceptance_panel') or {}).get('mode') == 'enforce'
 
 
-def read_review(contract, path):
+def read_review(contract, path, root=None, draft=None):
     """What init records about the draft review: this draft is faithful, or it was corrected after the review.
 
     One review, never a loop: a reader who is asked again keeps finding new details, and no work gets done."""
@@ -190,8 +190,10 @@ def read_review(contract, path):
         raise ValueError('the contract differs from the request: ' + gap + '. Correct the criteria, or state your reading under '
                          'request.readings when the words allow it. Then init with this same review; a second one is not needed')
     if not same and not differs:
+        way_on = asked_before(root, contract, draft or root / 'contract.json').rstrip('\n') if root else ''
         raise ValueError('the contract review judged another version of the draft (' + named[-1] + ') than the one init reads: --contract FILE, '
-                         'or contract.json in the mission directory. Name the draft that was judged, or print a new brief and ask again')
+                         'or contract.json in the mission directory'
+                         + ('\n' + way_on if way_on else '. Name the draft that was judged, or print a new brief and ask again'))
     return {'verdict': 'corrected' if differs else 'faithful', 'gap': gap, 'draft': named[-1], 'reply_digest': digest(reply), 'timestamp': now()}
 
 
@@ -212,32 +214,45 @@ def drafts_named(root, directory, pattern, limit):
     return [row[1:] for row in sorted(found, key=lambda row: (row[0], str(row[3])))]
 
 
-def may_ask_again(root, draft):
-    """A saved reply about this draft that passed it, or that cannot be read, leaves a later draft without a review."""
+def saved_reviews(root, draft):
+    """(says DIFFERS, file name) of each saved reply about this draft, oldest first; an unreadable verdict counts as no difference."""
     from .panel import MAX_REPLY_BYTES
-    replies = [text for name, text, _ in drafts_named(root, 'replies', '*', MAX_REPLY_BYTES) if name == draft]
-    verdicts = [VERDICT_LINE.match([line for line in text.splitlines() if line.strip('`~ \t')][-1]) for text in replies]
-    return bool(replies) and not any(verdict and verdict.group(2) for verdict in verdicts)
+    rows = []
+    for name, text, path in drafts_named(root, 'replies', '*', MAX_REPLY_BYTES):
+        verdict = VERDICT_LINE.match([line for line in text.splitlines() if line.strip('`~ \t')][-1])
+        rows += [(bool(verdict and verdict.group(2)), path.name)] if name == draft else []
+    return rows
 
 
 def asked_before(root, contract, path):
-    """What to do when a review was asked for an earlier version of the draft; empty when a new one may be asked for."""
+    """What to do when a review was asked for an earlier version of the draft; empty when a new one may be asked for.
+
+    A saved reply that passed the earlier draft, or that cannot be read, leaves the later one without a review."""
     from .brief_file import DIRECTORY, MAX_BRIEF_BYTES
     given, root, current = root, root.resolve(), draft_name(contract)
     asked = [row for row in drafts_named(root, DIRECTORY, 'contract-*.txt', MAX_BRIEF_BYTES) if row[0][:6] == current[:6]]
-    if not asked or current in [name for name, _, _ in asked] or may_ask_again(root, asked[-1][0]):
+    if not asked or current in [name for name, _, _ in asked]:
         return ''
+    saved = saved_reviews(root, asked[-1][0])
+    differing = [name for differs, name in saved if differs]
+    if saved and not differing:
+        return ''
+    reply = str(given / 'replies' / differing[-1]) if differing else 'REPLY_FILE'
     if (root / 'state/progress.json').exists():
         # This mission is frozen, so the draft becomes a revision with its own directory.
         target = str(given / 'NEW_DIRECTORY')
         first = command(given, 'revise', '--contract', str(path), '--destination', target, '--reason', 'TEXT')
-        note = 'init the new directory with --contract-review and that same reply'
+        last = 'init the new directory with --contract-review ' + reply
     else:
-        first = command(given, 'init', '--contract', str(path), '--contract-review', 'REPLY_FILE')
-        note = 'init with --contract-review and that same reply'
-    return ('next (advisory): ' + first + ' -- The draft changed after a review was asked for. If that reply says DIFFERS, '
-            + note + '; do not ask again. Only a change after FAITHFUL needs a new brief: save that reply under replies/ in the '
-            'mission directory first. If no reply came, let a subagent follow ' + str(asked[-1][2]) + '\n')
+        first = command(given, 'init', '--contract', str(path), '--contract-review', reply)
+        last = 'this init'
+    if differing:
+        return ('next (advisory): ' + first + ' -- The draft was corrected after its one review, whose saved reply says DIFFERS. That is '
+                'enough: do not ask again, ' + ('run ' if last == 'this init' else '') + last + '.\n')
+    return ('next (advisory): ' + first + ' -- The draft changed after its one review was asked for. First save that whole reply under '
+            'replies/ in the mission directory. If it says DIFFERS, it also serves the corrected draft: do not ask again, '
+            + ('run ' if last == 'this init' else '') + last + '. Only a change after FAITHFUL needs a new brief. If no reply came, '
+            'let a subagent follow ' + str(asked[-1][2]) + '\n')
 
 
 def refuse_second_review(root, contract, path):
