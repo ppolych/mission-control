@@ -35,8 +35,8 @@ Bash, and write drafts inside the mission root. Every command takes `--mission P
 ```bash
 M="$SKILL/scripts/mission.py"
 python3 "$M" validate --contract .mission/draft-contract.json
-python3 "$M" init --contract .mission/draft-contract.json --workspace "$PWD"
-python3 "$M" start --step STEP
+python3 "$M" init --contract .mission/draft-contract.json --workspace "$PWD" \
+  && python3 "$M" start --step STEP
 ```
 
 Write the test and show that it fails (not with `test_first_exempt`):
@@ -63,7 +63,7 @@ decision. A failed test check also shows the end of its output; rerun other chec
 
 Use the latest hint in a continuous session (`next (advisory)` on stderr) and `handoff --compact` after interruption.
 Hints grant no permission. Each call resends your whole context, so join commands that need no look in between with
-`&&`, such as a step's reviews and the next `start`, but never a review with the `verify` it judges.
+`&&`, as the hints show, but never a review with the `verify` it judges.
 
 ## Small changes
 
@@ -123,7 +123,7 @@ stayed `unconfirmed` and why.
 
 ## After the mission
 
-Write at most two reusable lessons to `.mission/lessons.md`, and export `metrics` after goal review. Use one runtime root, `.mission/` by default; `handoff` and `diagnose` grant no permission.
+Write at most two reusable lessons to `.mission/lessons.md`, and export `metrics` in the same call as the goal review.
 
 ## Reference map
 

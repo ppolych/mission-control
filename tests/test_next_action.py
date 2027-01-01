@@ -201,7 +201,7 @@ class ReviewsWhileEvidenceIsAtHand(V3Fixture):
         self.assertEqual(self.call('verify', '--step', 'two').returncode, 0)
         report = self.next()
         self.assertIn('Also ready for review: AC-2, AC-3, AC-4.', report['note'])
-        self.assertIn('reviews and finish --mission', report['note'])
+        self.assertIn('reviews and `finish --mission', report['note'])
         self.record('AC-1', 'supported', '--evidence-kind', 'content')
         self.record('AC-2')
         self.assertEqual(self.next()['argv'][8], 'check:STEP:INDEX')

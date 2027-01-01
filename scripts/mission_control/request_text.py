@@ -247,6 +247,16 @@ def refuse_second_review(root, contract, path):
         raise ValueError('this request already has its contract review, so no new brief is printed\n' + note.rstrip('\n'))
 
 
+def joined_init(contract, path, root):
+    """init and the first start in one call, unless the mission is frozen and the draft has to become a revision."""
+    first = next((step['id'] for step in contract['steps'] if not step.get('depends_on')), None)
+    if first is None or (root / 'state/progress.json').exists():
+        return ''
+    start = ['start', '--step=' + first] if first.startswith('-') else ['start', '--step', first]
+    return (' One call can join them: `' + command(root, 'init', '--contract', str(path), '--contract-review', 'REPLY_FILE')
+            + ' && ' + command(root, *start) + '`.')
+
+
 def print_draft_notes(contract, path, root):
     """After a valid draft: who else judges the work, and the review that init will ask for."""
     import sys
@@ -260,5 +270,5 @@ def print_draft_notes(contract, path, root):
         text += asked_before(root, contract, path) or (
                  'next (advisory): ' + command(root, 'brief', '--role', 'contract', '--contract', str(path), '--save')
                  + ' -- Give the printed prompt to an explore subagent and save its whole reply under replies/ in the '
-                   'mission directory; init needs --contract-review REPLY_FILE.\n')
+                   'mission directory; init needs --contract-review REPLY_FILE.' + joined_init(contract, path, root) + '\n')
     print(text, end='', file=sys.stderr)

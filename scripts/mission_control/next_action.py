@@ -104,6 +104,25 @@ JOIN_NOTE = ' After inspecting, one shell call can join the reviews and '
 VOTE_NOTE = 'Record every remaining reply before changing the work; print a brief only for a vote nobody was asked for. '
 
 
+def _finish_argvs(contract, state, root):
+    """finish, and the briefs that the panel still needs after it; work it already judged needs none."""
+    try:
+        panel = panel_step(contract, state, root) or {'argv': []}
+    except (ValueError, OSError):
+        panel = {'argv': []}
+    roles = [panel['argv'][2]] if panel['argv'][:1] == ['brief'] else []
+    if roles == ['skeptic'] and 'a readable bug review' in panel['note']:
+        roles.append('reviewer')
+    return [_report('finish', argv, '', root)['argv'] for argv in (['finish'], *(['brief', '--role', role, '--save'] for role in roles))]
+
+
+def _finish_advice(contract, state, root):
+    import shlex
+    argvs = _finish_argvs(contract, state, root)
+    return _report('finish', ['finish'], 'Finish checks current coverage.' + (
+        ' One call can join it with the briefs: `' + ' && '.join(map(shlex.join, argvs)) + '`.' if len(argvs) > 1 else ''), root)
+
+
 def _review_advice(contract, items, root, following):
     """Name the first criterion to review, the others that are ready, and what can follow in the same shell call."""
     import shlex
@@ -120,7 +139,7 @@ def _review_advice(contract, items, root, following):
     if others:
         note += ' Also ready for review: ' + ', '.join(others[:MAX_NAMED_REVIEWS])
         note += ' and ' + str(len(others) - MAX_NAMED_REVIEWS) + ' more.' if len(others) > MAX_NAMED_REVIEWS else '.'
-    note += JOIN_NOTE + shlex.join(following) + ' with &&.'
+    note += JOIN_NOTE + '`' + ' && '.join(map(shlex.join, following)) + '` with &&.'
     return _report('criterion_review', argv, note, root)
 
 
@@ -177,8 +196,8 @@ def _completion_action(contract, state, root, coverage):
             return _report('obtain_evidence', [], 'Recorded as unverified: ' + ', '.join(row['id'] for row in unsupported) + '. Obtain the '
                            'missing evidence and review again with criterion-review, or report to the user what could not be checked.', root)
         if len(waiting) < len(unsupported):
-            return _review_advice(contract, waiting, root, ['coverage', '--compact'])
-        return _review_advice(contract, waiting, root, _report('finish', ['finish'], '', root)['argv'])
+            return _review_advice(contract, waiting, root, [['coverage', '--compact']])
+        return _review_advice(contract, waiting, root, _finish_argvs(contract, state, root))
     return None
 
 
@@ -245,6 +264,7 @@ def panel_step(contract, state, root):
 
 
 def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
+    import shlex
     from .reports import goal_review_status
     if root is not None:
         from .revisions import successor
@@ -266,7 +286,9 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
                            'Compare the combined outcome with ' + ('each sentence of request.text in the contract.' if 'request' in contract
                                                                    else 'the original goal.')
                            + (' The panel accepted this version: report minor findings instead of fixing them, because any change '
-                              'needs a new panel.' if contract.get('acceptance_panel', {}).get('mode') == 'enforce' else ''), root)
+                              'needs a new panel.' if contract.get('acceptance_panel', {}).get('mode') == 'enforce' else '')
+                           + ' Join the export to it with &&: ' + shlex.join(_report('metrics', ['metrics'], '', root)['argv'])
+                           + ' >> ' + shlex.quote(str(root or DEFAULT_MISSION) + '/metrics.jsonl') + '.', root)
         from .scope_check import current_status, unanswered
         records = state.get('scope_observations', {})
         unknown = sorted(name for name, record in records.items() if current_status(record, name, state.get('workspace')) == 'open')
@@ -315,11 +337,11 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
         # Review a finished step while its evidence is at hand, before the next one begins.
         reviews = _ready_reviews(contract, state)
         if reviews:
-            return _review_advice(contract, reviews, root, found['argv'])
+            return _review_advice(contract, reviews, root, [found['argv']])
     if found:
         return found
     if all(state['steps'].get(step['id'], {}).get('status') == 'completed' for step in contract['steps']):
-        return _completion_action(contract, state, root, coverage) or _report('finish', ['finish'], 'Finish checks current coverage.', root)
+        return _completion_action(contract, state, root, coverage) or _finish_advice(contract, state, root)
     return _report('ask_user', [], 'No step can run: inspect denials, budgets and dependencies, then report them.',
                    root, requires_user=True)
 

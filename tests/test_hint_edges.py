@@ -1,8 +1,25 @@
-"""Retry hints stay correct with odd step ids, after interruptions and for recorded unknowns."""
+"""Joined hints stay correct in other mission roots, with odd step ids, after interruptions and for recorded unknowns."""
 import json
+import shlex
 
+from test_draft_in_mission import DRAFT
 from test_next_step_advice import FIXED, Fixture
+from test_request_draft import Fixture as RequestFixture
 from test_retry_path import BROKEN, joined
+
+
+class Roots(Fixture):
+    def test_the_metrics_of_another_root_are_exported_from_it(self):
+        self.begin(lambda data: None, start=False)
+        self.ok('init', '--contract', DRAFT, '--workspace', str(self.work), '--mission', '.mission/v2')
+        for command in (['start', '--step', 'fix'], ['red', '--step', 'fix']):
+            self.ok(*command, '--mission', '.mission/v2')
+        (self.work / 'app.py').write_text(FIXED, encoding='utf-8')
+        self.ok('verify', '--step', 'fix', '--mission', '.mission/v2')
+        self.ok('criterion-review', '--criterion', 'AC-1', '--verdict', 'supported', '--rationale', 'The test passes',
+                '--evidence-ref', 'check:fix:0', '--evidence-kind', 'behavior', '--mission', '.mission/v2')
+        note = self.ok('finish', '--mission', '.mission/v2').stderr
+        self.assertIn('metrics --mission .mission/v2 >> .mission/v2/metrics.jsonl', note)
 
 
 class Interrupted(Fixture):
@@ -52,6 +69,20 @@ class StepNames(Fixture):
     def test_a_needless_revalidate_names_start_only_where_it_works(self):
         self.begin()
         self.assertIn('already active', self.refused('start', '--step', 'fix', '--revalidate'))
+
+
+class DraftReview(RequestFixture):
+    def test_the_joined_init_is_complete(self):
+        self.draft['steps'][0]['id'] = '-fix'
+        command = joined(self.validate().stderr)[-1]
+        self.assertEqual(command[0], ['init', '--contract', DRAFT, '--contract-review', 'REPLY_FILE'])
+        self.assertEqual(command[1], shlex.split('start --step=-fix'))
+
+    def test_a_revision_draft_gets_no_init_of_the_same_directory(self):
+        state = self.work / '.mission/state'
+        state.mkdir(parents=True, exist_ok=True)
+        (state / 'progress.json').write_text('{}', encoding='utf-8')
+        self.assertEqual(joined(self.validate().stderr), [])
 
 
 class Plans(Fixture):
