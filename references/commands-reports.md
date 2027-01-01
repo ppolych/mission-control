@@ -120,9 +120,9 @@ A ready identifier is advisory, not an approval or retry grant. Use plain handof
 for the complete report.
 
 `coverage --compact` counts every criterion by state and gives detail for at most ten
-that still need a review, with the earlier verdict, rationale and references. It also
+that still need a review, with the start of its description and the earlier verdict. It also
 lists every stale step and every invalid exact receipt. `omitted_open_criteria` counts
-the open rows left out. Signatures and file hashes are only in plain `coverage`.
+the open rows left out. Whole texts, quotes, signatures and file hashes are only in plain `coverage`.
 `--compact` on any other subcommand is rejected before checkpoint mutation.
 
 Active-work status is collected once per report. Acceptance-to-step indexes are

@@ -4,6 +4,7 @@ from collections import Counter
 
 MAX_OPEN_CRITERIA = 10
 MAX_PATHS = 5
+MAX_SHOWN_TEXT = 120
 OPEN_FIELDS = ('needs_revalidation', 'recovery_required', 'approval_denied')
 
 
@@ -68,10 +69,18 @@ def compact_handoff(report):
     return result
 
 
+def start_of(text):
+    if len(text) <= MAX_SHOWN_TEXT:
+        return text
+    start = text[:MAX_SHOWN_TEXT].rpartition(' ')[0]
+    return (start if len(start) >= MAX_SHOWN_TEXT // 2 else text[:MAX_SHOWN_TEXT]) + ' ...'
+
+
 def compact_coverage(report):
     """Counts for every criterion, detail only for those that still need a review, and every stale step.
 
-    An open criterion keeps its earlier verdict and rationale; signatures and file hashes stay in the full report."""
+    An open criterion keeps its earlier verdict and the start of its texts, which the contract holds whole; quotes,
+    signatures and file hashes stay in the full report."""
     rows = report['criteria']
     open_rows = [row for row in rows if row['status'] != 'supported' or row['stale']]
     criteria = []
@@ -79,6 +88,10 @@ def compact_coverage(report):
         review = row['review']
         if review:
             review = {key: review[key] for key in ('verdict', 'rationale', 'evidence_refs')}
-        criteria.append(dict(row, review=review))
+            review['rationale'] = start_of(review['rationale'])
+        shown = {key: value for key, value in row.items() if key != 'quotes'}
+        if 'description' in shown:
+            shown['description'] = start_of(shown['description'])
+        criteria.append(dict(shown, review=review))
     counts = Counter('stale' if row['stale'] else row['status'] for row in rows)
     return dict(report, compact=True, counts=dict(counts), criteria=criteria, omitted_open_criteria=len(open_rows) - len(criteria))

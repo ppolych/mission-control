@@ -18,9 +18,16 @@ directory; if it already holds a checkpoint, restore that one instead of draftin
 
 1. Write the draft as `.mission/draft-contract.json`, inside the mission root: hosts such as Nestor refuse file tools
    outside the workspace, and `init` copies it to `contract.json`. A revision draft goes inside the current root too.
-2. Copy the user's request word for word into `request.text`, name the documents with its rules, not code files, in `request.sources`, and
-   quote the exact words in each criterion's `quotes`: a paraphrase is where a requirement changes its meaning. State your
-   reading in `request.readings` where the words allow two results. Sentences that ask for nothing go to `background`.
+2. Fill in `request`, because a paraphrase is where a requirement changes its meaning:
+   - `text`: every message of the user that demands something of the result, word for word. Leave out secrets and how to run
+     the mission, such as "use this skill".
+   - `sources`: documents with rules for this work, not code files. A criterion or a reading quotes each of them.
+   - `quotes` of each criterion: the exact words of the text or a source that it stands for, about two whole words or more.
+     The criterion must say the same as its quotes, also about failures.
+   - `background`: copied sentences of `text` that ask for nothing, or only for how you work or word your final message. A
+     sentence that is not in `text` needs no entry. A demand marked as background is a missing criterion.
+   - `readings`: `[{"quote": "a failed try", "reading": "the pause follows it too"}]`, your choice where the words allow two
+     results that the user would notice. Repeat them in the final report.
 3. Write criteria as concrete GIVEN/WHEN/THEN outcomes, with failure cases, and map each to steps. Include one that tests
    whether the combined outcome satisfies the original goal. A rule for every call or input also holds for existing code
    that the work uses: name each place, and declare its file. Keep requirements separate from tactics.
@@ -82,8 +89,7 @@ configuration files without a `.env` suffix, such as `env.example`: hosts such a
 
 Leave mission setup out of the steps: `init` refuses declared paths inside the mission directory, and checks should not run
 the controller. Keep the mission root out of git before the first commit, for example with `.mission/` in
-`.git/info/exclude`: `gate` refuses a commit that carries it. Keep a push out of the steps too: after `finish` and a
-passing `goal-review` commit, run `gate --commit SHA`, and push only if it exits 0.
+`.git/info/exclude`: `gate` refuses a commit that carries it. Keep a push out of the steps too.
 
 Files up to 1 MiB get SHA-256 receipts; larger files and directories get weaker metadata receipts. A directory over 50,000
 entries, a FIFO or a symlink cannot be observed and needs a contract revision. Steps that change the same file make each

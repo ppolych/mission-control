@@ -17,8 +17,8 @@ Preserve the user's scope, existing authorization, and host permissions.
 Before you change a project, have a mission with a started step. If `.mission/` holds a checkpoint, run
 `handoff --compact` and continue it (`brief --role worker --step ID` shows the whole step); do not resume or start a
 competing mission just to refresh context. Otherwise inspect, draft the complete contract, then `validate`, `init` and
-`start`. Only the mission root may be written before `start`. Read-only requests need no mission. Claim completion only from controller results, never from narration.
-Existing authority applies without extra approvals. Never delete the mission root. Report every refusal in your final message.
+`start`. Only the mission root may be written before `start`. Read-only requests need no mission. Claim completion only from
+controller results. Never delete the mission root. Report every refusal in your final message.
 Read [controller activation](references/controller-activation.md) only for an interrupted or malformed mission.
 
 When the user asks for this skill by name, a project change goes through a mission, however small. Urgency does not
@@ -74,11 +74,11 @@ with the step `fix`. Use `test_first_exempt` only if no test can apply. For a re
 
 ## Larger missions
 
-The [mission guide](references/mission-guide.md) and [the template](templates/contract.json) are enough to draft, also with
-`discipline: strict`; read [running missions](references/running-missions.md) only after `init`, when a check fails, work was
-interrupted or a step needs approval, and [the panel](references/acceptance-panel.md) only if one judges the work. Open no other reference before a command or a task
-needs it: whatever you read stays in your context and is paid for again at every step. Inspect the workspace, then present a COMPLETE contract; ask only about consequential gaps. Copy the
-user's request word for word into `request.text`, quote it in each criterion, and state your reading of ambiguous words.
+The [mission guide](references/mission-guide.md) and [the template](templates/contract.json) are enough to draft; read both
+in one call, with [the panel](references/acceptance-panel.md) if one judges the work. Read
+[running missions](references/running-missions.md) only after `init`, when a hint is not enough. Open no other reference
+before a command or a task needs it: whatever you read is paid for again at every step. Inspect the workspace, then present
+a COMPLETE contract; ask only about consequential gaps.
 Never overwrite or weaken an existing contract: new requirements need `revision-diff`, then `revise` into a separate
 destination. After `revise`, use only the new directory. Before a push of a strict mission, commit after the passing
 `goal-review` and run `gate --commit SHA`; push only if it exits 0, and never remove a needed file to make it pass.

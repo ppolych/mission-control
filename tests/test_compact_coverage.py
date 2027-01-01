@@ -43,6 +43,15 @@ class CompactCoverage(V3Fixture):
         self.assertEqual(sorted(row['review']), ['evidence_refs', 'rationale', 'verdict'])
         self.assertEqual((report['stale_steps'], report['counts']['stale']), (['one'], 1))
 
+    def test_long_texts_are_cut_and_quotes_left_out(self):
+        long = 'word ' * 60
+        rows = [{'id': 'AC-1', 'description': long, 'quotes': ['said'], 'status': 'unverified', 'stale': True,
+                 'review': {'verdict': 'supported', 'rationale': long, 'evidence_refs': ['check:one:0'], 'signature': 'x'}}]
+        row = compact_coverage({'criteria': rows, 'all_supported': False, 'stale_steps': []})['criteria'][0]
+        self.assertEqual((len(row['description']) < 130, row['description'][-9:], 'quotes' in row), (True, ' word ...', False))
+        self.assertEqual((row['review']['rationale'], row['review']['evidence_refs']), (row['description'], ['check:one:0']))
+        self.assertEqual(rows[0]['review']['rationale'], long)
+
     def test_it_is_read_only_and_the_full_report_is_unchanged(self):
         self.assertEqual(self.review().returncode, 0)
         path = self.mission / 'state/progress.json'

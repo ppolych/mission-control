@@ -46,7 +46,6 @@
   ],
   "allowed_paths": ["."],
   "acceptance_panel": {"mode": "Replace with enforce if the user asked for a panel or an independent review or a mistake would be costly, else none"},
-  "_comment_request": "sources: documents with rules for this work, not code files. Each criterion quotes the exact words it stands for, from the request or a source. Sentences that ask for nothing, or only for how you work or word the final message, go to request.background: [\"...\"]. Where words allow two results, state yours in request.readings: [{\"quote\": \"...\", \"reading\": \"...\"}]. Reviewers judge against the request, not your summary.",
   "_comment_steps": "A step without a test: test_first_exempt {\"kind\": \"docs\", \"reason\": \"...\"} instead of test_first. Add {\"manual\": \"question\"} to verify only for what no command can decide: it needs an assess before every verify, and each criterion gets its own review anyway.",
-  "_comment_acceptance_panel": "enforce: before init a subagent compares this contract with the request, and after finish others judge the work. observe: the same votes, without refusing. none: only you judge it. Optional: \"skeptics\": 1 to 5, \"review\": true. See references/acceptance-panel.md."
+  "_comment_acceptance_panel": "enforce: a subagent compares this contract with the request before init, and others judge the work after finish. observe: the same votes, without refusing. none: only you judge it. Optional: \"skeptics\": 1 to 5, \"review\": true."
 }

@@ -106,3 +106,7 @@ class Excerpts(Fixture):
 
     def test_lines_that_only_draw_are_left_out(self):
         self.assertEqual(self.shown('=' * 70, 'FAIL: test_a', '-' * 70, '    ^^^^', 'KeyError: 1'), '| FAIL: test_a\n| KeyError: 1')
+
+    def test_a_text_without_spaces_keeps_its_start(self):
+        from mission_control.compact_handoff import start_of
+        self.assertEqual(start_of('\u65e5' * 200), '\u65e5' * 120 + ' ...')

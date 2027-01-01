@@ -17,7 +17,7 @@ Run `python3 "$SKILL/scripts/mission.py" COMMAND --mission PATH`. `--help` lists
 
 - `validate --contract FILE`: validate schema-2/3 JSON without executing checks.
 - `init --contract FILE [--workspace PATH] [--contract-review REPLY_FILE]`: initialize a mission without replacing existing state.
-  A contract with a `request` and an enforced panel needs the review; `references/acceptance-panel.md` has the format of `request`.
+  A contract with a `request` and an enforced panel needs the review; `references/mission-guide.md` has the format of `request`.
 - `status [--compact]`: print checkpoint JSON, or the same short report as `handoff --compact`.
 - `coverage [--compact]`: show schema-3 requirement mappings and current/stale verdicts; `--compact` details only open criteria.
 - `criterion-review --criterion ID --verdict supported|unmet|unverified --rationale TEXT [--evidence-ref REF ...]`: record an evidence-linked acceptance judgment.
