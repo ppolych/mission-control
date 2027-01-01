@@ -25,7 +25,8 @@ directory; if it already holds a checkpoint, restore that one instead of draftin
    - `quotes` of each criterion: the exact words of the text or a source that it stands for, about two whole words or more.
      The criterion must say the same as its quotes, also about failures.
    - `background`: copied sentences of `text` that ask for nothing, or only for how you work or word your final message. A
-     sentence that is not in `text` needs no entry. A demand marked as background is a missing criterion.
+     demand marked as background is a missing criterion. Go through `text` once before `validate`: it refuses a sentence, list
+     item, line that introduces a list or line of code whose words are neither in `quotes` nor here.
    - `readings`: `[{"quote": "a failed try", "reading": "the pause follows it too"}]`, your choice where the words allow two
      results that the user would notice. Repeat them in the final report.
 3. Write criteria as concrete GIVEN/WHEN/THEN outcomes, with failure cases, and map each to steps. Include one that tests

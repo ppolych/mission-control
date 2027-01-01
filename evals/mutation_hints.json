@@ -125,6 +125,7 @@
   "lost_criterion_provenance": "test_provenance.py",
   "lost_output_bytes": "test_observation_boundaries.py",
   "manual_evidence_unlabelled": "test_discipline.py",
+  "marks_alone_are_a_quote": "test_request_draft.py",
   "missing_cited_file": "test_report_freshness.py",
   "missing_process_claims_output": "test_observation_boundaries.py",
   "missing_reply_allows_new_review": "test_review_once.py",

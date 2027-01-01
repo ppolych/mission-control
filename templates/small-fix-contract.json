@@ -4,7 +4,8 @@
   "mission": "Replace with the goal in one line",
   "request": {
     "text": "Replace with the user's whole request, word for word",
-    "sources": []
+    "sources": [],
+    "background": ["Replace with each part of text that asks for nothing, as in the mission guide"]
   },
   "constraints": [],
   "steps": [

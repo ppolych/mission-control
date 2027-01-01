@@ -126,14 +126,25 @@ def accounted_for(whole, letters, covered):
             and whole.lower().count(whole[first:last].lower()) == 1)
 
 
+def found_spans(quote, whole):
+    """Where the quote stands in the text. Code marks may be left out of it: they change no meaning."""
+    exact = [found.span() for found in re.finditer(re.escape(quote), whole)]
+    bare = quote.replace('`', '')
+    if exact or not bare.strip():
+        return exact if quote.strip('` ') else []
+    at = [index for index, sign in enumerate(whole) if sign != '`']
+    return [(at[found.start()], at[found.end() - 1] + 1)
+            for found in re.finditer(re.escape(bare), whole.replace('`', ''))]
+
+
 def unquoted_parts(text, quotes):
     """Parts of the request of which no quote holds whole words, or only a single word or a few letters."""
     whole = plain(text)
     covered = set()
     for quote in set(map(plain, quotes)):
-        for found in re.finditer(re.escape(quote), whole):
-            if not cut(whole, found.start()) and not cut(whole, found.end()):
-                covered.update(range(*found.span()))
+        for start, end in found_spans(quote, whole):
+            if not cut(whole, start) and not cut(whole, end):
+                covered.update(range(start, end))
     parts, cursor = [], 0
     for part in filter(None, split_parts(text)):
         start = whole.index(part, cursor)

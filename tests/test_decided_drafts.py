@@ -14,7 +14,7 @@ class DecidedDrafts(DraftFixture):
         self.ok('validate', '--contract', DRAFT)
         refused = self.call('init', '--contract', DRAFT, '--workspace', str(self.work))
         self.assertEqual(refused.returncode, 2)
-        self.assertIn('template text is still in mission, request.text, acceptance_panel.mode, fix.description, AC-1.description', refused.stderr)
+        self.assertIn('template text is still in mission, request.text, acceptance_panel.mode, request.background, fix.description, AC-1.description', refused.stderr)
         self.assertFalse((self.work / '.mission/state').exists())
 
     def test_a_fresh_mission_root_is_not_created_for_a_refused_draft(self):

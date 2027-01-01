@@ -119,13 +119,14 @@ def validate_decided(contract):
     texts = [('mission', contract['mission'])]
     texts += [('request.text', (contract.get('request') or {}).get('text')),
               ('acceptance_panel.mode', (contract.get('acceptance_panel') or {}).get('mode'))]
+    texts += [('request.background', text) for text in (contract.get('request') or {}).get('background', [])]
     texts += [(step['id'] + '.description', step.get('description', '')) for step in contract['steps']]
     texts += [(item.get('id', '?') + '.description', item.get('description', '')) for item in contract.get('acceptance', [])
               if isinstance(item, dict)]
     texts += [(step['id'] + '.test_first_exempt.reason', step.get('test_first_exempt', {}).get('reason', ''))
               for step in contract['steps'] if isinstance(step.get('test_first_exempt'), dict)]
     # A real request may ask to replace something, so only the template's own sentence counts there.
-    prefixes = {'request.text': PLACEHOLDER_PREFIX + " the user's"}
+    prefixes = {'request.text': PLACEHOLDER_PREFIX + " the user's", 'request.background': PLACEHOLDER_PREFIX + ' each part of text'}
     open_fields = [name for name, text in texts if isinstance(text, str) and text.strip().startswith(prefixes.get(name, PLACEHOLDER_PREFIX))]
     if open_fields:
         raise ValueError('template text is still in ' + ', '.join(open_fields) + '; write the decided content '

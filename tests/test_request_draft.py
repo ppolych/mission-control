@@ -60,6 +60,15 @@ class Parts(Fixture):
         self.accepted('a. Return 2.\nb. Keep the name.', 'Return 2.', 'Keep the name.')
         self.accepted('Use a linter, e.g. ruff, for this.', 'Use a linter')
 
+    def test_code_marks_may_be_left_out_of_a_quote(self):
+        self.accepted('`value()` in `app.py` returns 1.\nMake it return 2.', 'value() in app.py returns 1', 'Make it return 2.')
+        self.named('Return 2 always. Never delete the `customers` table.', 'Never delete the `customers` table.', 'Return 2 `always`')
+        self.only('Return 2 always.', 'Return `3` always.')
+        self.assertIn('AC-1 quotes are not in the request', self.validate().stderr)
+        for quote in ('`` `', '`'):
+            self.only('Return `2` always.', quote)
+            self.assertIn('AC-1 quotes are not in the request', self.validate().stderr)
+
     def test_no_layout_hides_a_demand(self):
         for text, part, quote in (
                 ('```npm test``` must pass.\nNever delete the table.', 'Never delete the table.', 'must pass'),

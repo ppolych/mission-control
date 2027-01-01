@@ -7,7 +7,7 @@ whether the request was copied faithfully from the conversation, or whether a cr
 from pathlib import Path
 import re
 
-from .request_parts import plain, shortened, unquoted_parts
+from .request_parts import found_spans, plain, shortened, unquoted_parts
 
 RESERVATION = re.compile(r'^\W*CONTRACT\W*:\W*FAITHFUL\b.*\w')
 MAX_TEXT = 20_000
@@ -75,8 +75,8 @@ def validate_draft(contract, workspace):
     rows = [row for row in quotes(contract) if row[0] != 'background']
     # All problems at once: each refusal costs the agent a turn.
     problems = ['the words that ' + owner + ' quotes are not in the request or its sources: ' + repr(quote[:200])
-                + '; copy them exactly' for owner, quote in rows if not any(plain(quote) in text for text in texts)][:MAX_PARTS]
-    unused = [name for name, text in zip(names, texts[1:]) if not any(plain(quote) in text for _, quote in quotes(contract))]
+                + '; copy them exactly' for owner, quote in rows if not any(found_spans(plain(quote), text) for text in texts)][:MAX_PARTS]
+    unused = [name for name, text in zip(names, texts[1:]) if not any(found_spans(plain(quote), text) for _, quote in quotes(contract))]
     if unused:
         problems.append('nothing quotes ' + ', '.join(unused) + ', although the request relies on it: read it again for rules this '
                         'work must follow, such as how a failure shows, and quote them in the criteria, or take it out of sources')
