@@ -36,6 +36,10 @@ class Intervals(unittest.TestCase):
             self.assertIsNone(report['interval'])
             self.assertTrue(report['reason'])
 
+    def test_rounding_of_thirds_is_no_variation(self):
+        report = intervals.difference([([1, 1, 0], [1, 1, 1]), ([0, 0, 0], [1, 0, 0])])
+        self.assertEqual((report['difference'], report['interval']), (0.333, None))
+
     def test_equal_arms_are_rarely_called_different(self):
         source, alarms = random.Random(3), 0
         for _ in range(1000):

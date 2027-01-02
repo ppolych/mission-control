@@ -1,4 +1,5 @@
 """How far a count of trials could be from the true rate. Dependency-free and without random numbers."""
+from fractions import Fraction
 from functools import lru_cache
 import math
 from statistics import NormalDist, mean, stdev
@@ -37,13 +38,14 @@ def difference(pairs):
     """Second arm minus first arm, where each pair holds the results of both arms on one task.
 
     The task is the unit: repetitions make a task's own rate steadier, and only more tasks make the interval honest."""
-    found = [mean(second) - mean(first) for first, second in pairs]
-    report = {'tasks': len(found), 'difference': round(mean(found), 3) if found else None, 'interval': None}
+    # Floats would let rounding look like a spread between tasks.
+    found = [mean(map(Fraction, second)) - mean(map(Fraction, first)) for first, second in pairs]
+    report = {'tasks': len(found), 'difference': round(float(mean(found)), 3) if found else None, 'interval': None}
     if len(found) < 2:
         return dict(report, reason='fewer than two tasks have results in both arms')
     spread = stdev(found)
     if not spread:
         return dict(report, reason='every task shows the same difference, so nothing tells how much tasks vary')
     half = t_value(len(found) - 1) * spread / math.sqrt(len(found))
-    middle = mean(found)
+    middle = float(mean(found))
     return dict(report, interval=[round(max(-1, middle - half), 3), round(min(1, middle + half), 3)])
