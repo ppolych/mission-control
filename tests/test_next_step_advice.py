@@ -342,8 +342,8 @@ class OtherRoot(Fixture):
         data = self.revised()
         data['steps'][0]['effects']['writes'].append('.mission/tool.py')
         (self.work / '.mission/revised.json').write_text(json.dumps(data), encoding='utf-8')
-        self.ok('revise', '--contract', '.mission/revised.json', '--destination', '.mission/r2', '--reason', 'Tool')
-        self.assertIn('inside the mission directory', self.refused('init', '--mission', '.mission/r2', '--workspace', str(self.work)))
+        refusal = self.refused('revise', '--contract', '.mission/revised.json', '--destination', '.mission/r2', '--reason', 'Tool')
+        self.assertIn('inside the mission directory', refusal)
 
     def test_the_parent_points_to_its_initialized_revision(self):
         self.revised()

@@ -124,8 +124,8 @@ def agree_with_advice(advice, rows):
 
 
 def handoff_report(contract, state, root):
-    from .guidance import installation_identity, step_guidance
-    from .next_action import next_action, with_controller
+    from .guidance import installation_identity, step_guidance, with_controller
+    from .next_action import next_action
     from .recovery import requires_recovery
     active_step_present=any(entry.get('status')=='in_progress' for entry in state['steps'].values())
     steps={}
@@ -167,6 +167,9 @@ def handoff_report(contract, state, root):
         from .scope_check import scope_report
         report['scope']=scope_report(contract, state)
     agree_with_advice(report['next_action'], steps)
+    if report['next_action']['action'] == 'report_outcome' and report['goal_review_status'] == 'pass':
+        from .guidance import new_work
+        report['next_action']['note'] += ' ' + new_work(root)
     report['completion_summary'] = completion_summary(contract, state, coverage=coverage, scope=report.get('scope'))
     return report
 

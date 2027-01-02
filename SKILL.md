@@ -107,7 +107,8 @@ verification, use `applied_incorrect`.
 When `finish` names a stale step, run `start --step ID --revalidate` on it, assess its manual checks again, `verify`, and
 review its criteria again; this also works after `finish`. Never `resume` for this, since it reopens every step, and never
 narrow `writes`, start a new mission or copy earlier verdicts to get around it. An `unmet` criterion is fixed the same way,
-after changing the files, or reported as a gap. New work after `finish` needs a new mission.
+after changing the files, or reported as a gap. New work after the goal review
+needs its own mission: keep the finished one and pass `--mission .mission-2` to `init` and every later command.
 
 ## Finish — Check the original goal before reporting success
 

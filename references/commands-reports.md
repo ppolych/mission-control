@@ -68,7 +68,7 @@ to refresh an outstanding request against the current watched inputs.
 
 | Field | Meaning |
 | --- | --- |
-| `action` | `start`, `revalidate`, `assess`, `verify`, `inspect_recovery`, `inspect_approval`, `inspect_validation`, `wait_for_user_decision`, `criterion_review`, `finish`, `goal_review`, `report_outcome`, `inspect_stop_reason` or `ask_user` |
+| `action` | `start`, `revalidate`, `assess`, `verify`, `inspect_recovery`, `inspect_approval`, `inspect_validation`, `wait_for_user_decision`, `criterion_review`, `finish`, `goal_review`, `report_outcome`, `inspect_stop_reason` or `ask_user`. In strict missions also `red`, `prove`, `test_first_note`, `already_satisfied` and `scope_note`; with a panel `acceptance_panel`; for reviews `fix_unmet` and `obtain_evidence`; and `resume`, `controller_adopt` or `continue_revision` when the mission itself needs it |
 | `step` | Step concerned, or null |
 | `argv` | Arguments after `mission.py`, empty when no command applies. Uppercase words are placeholders |
 | `note` | What to do before running it |

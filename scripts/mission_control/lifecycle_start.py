@@ -126,7 +126,10 @@ def way_to_start(contract, state, step, entry):
     if contract['schema_version'] == 3 and requires_recovery(contract, step, entry):
         return recovery_needed(contract, state, step, entry)
     checks_only = entry.get('status') == 'completed' or entry.get('needs_revalidation') and not starts_again(contract, state, step, entry)
-    return 'start' + step_flag(step['id']) + (' --revalidate' if checks_only else '')
+    first = [name for name, value in state['steps'].items() if value.get('status') == 'in_progress']
+    first = first or [name for name in step.get('depends_on', []) if state['steps'].get(name, {}).get('status') != 'completed']
+    return (('finish step ' + first[0] + ' first, then ' if first else '')
+            + 'start' + step_flag(step['id']) + (' --revalidate' if checks_only else ''))
 
 
 def reopen_finished_mission(contract, step, state, path):

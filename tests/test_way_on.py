@@ -44,6 +44,28 @@ class WayOn(PanelFixture):
         self.assertIn('start --step fix --revalidate', self.refused('verify', '--step', 'fix'))
         self.ok('start', '--step', 'fix', '--revalidate')
 
+    def test_another_active_step_is_named_first(self):
+        self.repository()
+        data = json.loads((self.work / DRAFT).read_text(encoding='utf-8'))
+        data['steps'].append(dict(data['steps'][0], id='two'))
+        (self.work / DRAFT).write_text(json.dumps(data), encoding='utf-8')
+        self.ok('init', '--contract', DRAFT, '--workspace', str(self.work))
+        self.ok('start', '--step', 'two')
+        for args in (('verify',), ('red',), ('prove',)):
+            with self.subTest(args):
+                self.assertIn('finish step two first, then start --step fix', self.refused(*args, '--step', 'fix'))
+
+    def test_red_after_a_change_of_unconfirmed_work_names_the_start(self):
+        self.repository()
+        self.ok('init', '--contract', DRAFT, '--workspace', str(self.work))
+        self.ok('start', '--step', 'fix')
+        (self.work / 'app.py').write_text('def value():\n    return 2\n', encoding='utf-8')
+        self.ok('test-first-note', '--step', 'fix', '--reason', 'Written first')
+        self.ok('verify', '--step', 'fix')
+        self.assertIn('prove --step fix can still show', self.refused('red', '--step', 'fix'))
+        (self.work / 'app.py').write_text('def value():\n    return 1 + 1\n', encoding='utf-8')
+        self.assertIn('start --step fix --revalidate, then prove --step fix', self.refused('red', '--step', 'fix'))
+
     def test_work_that_was_resumed_is_sent_to_the_start_that_is_accepted(self):
         self.finished()
         self.assertEqual(self.call('goal-review', '--verdict', 'fail', '--rationale', 'Not yet').returncode, 1)

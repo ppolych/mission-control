@@ -56,6 +56,10 @@ mission. Changed requirements use the existing separate revision workflow.
 
 ## 3. Bootstrap a new mission
 
+A mission whose goal review passed is finished. New work gets its own directory beside it,
+such as `.mission-2`, named with `--mission` in every command; `handoff` and a refused
+`init` name the next free one. Keep the finished mission: it is the evidence of its work.
+
 With no checkpoint, inspect the workspace and relevant lessons first. Draft the
 complete schema-3 contract and observable criteria, then present the draft for
 review. Proceed under existing authorization where sufficient; ask only for a

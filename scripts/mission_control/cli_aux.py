@@ -49,7 +49,7 @@ def keep_unknown_as_comments(values, known):
 
 
 def run_migrate(args, root):
-    from .contract import CONTRACT_FIELDS, STEP_FIELDS
+    from .contract import CONTRACT_FIELDS, SCHEMA_3_FIELDS, STEP_FIELDS
     from .publication import publish_migration
     from .validation import validate
     if not args.destination:
@@ -80,11 +80,11 @@ def run_migrate(args, root):
         step['verify'] = [{'manual': item} for item in checks]
         step.pop('steps', None)
         step['legacy_passes'] = step.pop('passes', False)
-        keep_unknown_as_comments(step, STEP_FIELDS)
+        keep_unknown_as_comments(step, STEP_FIELDS - SCHEMA_3_FIELDS)
     contract.pop('_usage', None)
     contract['steps'] = contract.pop('features', contract.get('steps'))
     contract['schema_version'] = 2
-    keep_unknown_as_comments(contract, CONTRACT_FIELDS)
+    keep_unknown_as_comments(contract, CONTRACT_FIELDS - SCHEMA_3_FIELDS)
     validate(contract)
     publish_migration(destination, contract, backups)
     return 0

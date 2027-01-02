@@ -40,7 +40,7 @@ def run_report(contract, state, args, root):
         report = diagnose_report(contract, state)
         report['mission_directory'] = str(root.resolve())
         report['goal_review_status'] = goal_review_status(state)
-        from .next_action import with_controller
+        from .guidance import with_controller
         rows = {row['step']: row for row in report['steps']}
         found = next_action(contract, state, root, guidance_rows=rows)
         from .reports import agree_with_advice
@@ -60,7 +60,7 @@ def run_report(contract, state, args, root):
         found = next_action(contract, state, root)
         if state.get('controller', {}).get('version', VERSION) != VERSION:
             from .guidance import installation_identity
-            from .next_action import with_controller
+            from .guidance import with_controller
             found = with_controller(found, state, installation_identity(), root)
         # What an agent needs first comes first; the evidence and the journal can be long.
         report = dict({'next_action': found, 'goal_review_status': goal_review_status(state)}, **state)
@@ -218,7 +218,8 @@ def run_mission_command(args, root):
                 validate_draft(contract, Path(args.workspace or Path.cwd()).resolve())
         path = root / 'state/progress.json'
         if command == 'init' and os.path.lexists(path):
-            raise ValueError('already initialized or checkpoint entry requires recovery')
+            from .guidance import occupied
+            raise ValueError(occupied(root, path))
         if command != 'init' and not path.exists():
             raise ValueError('initialize mission first: init --mission ' + str(root) + ' --workspace PATH')
         if path.exists():

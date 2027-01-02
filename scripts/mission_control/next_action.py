@@ -44,27 +44,29 @@ def _active_step(contract, state, root, guidance_rows):
         advice = test_first_advice(contract, step, state['steps'][identifier], state.get('workspace'))
         if advice == 'red':
             note = ('The test changed after red and nothing is implemented yet: run red again.' if 'red' in state['steps'][identifier]
-                    else 'Write the test, then show it fails before implementing.')
+                    else 'Write the test, then show it fails before implementing.'
+                    + (' If it passes here, record test-first-note --reason TEXT.' if 'base_proof' in state['steps'][identifier]
+                       else ' If it passes because the work was already there, run prove.'))
             return _report('red', ['red', '--step', identifier], note, root, identifier)
         if advice == 'prove':
-            return _report('prove', ['prove', '--step', identifier],
-                           'After the work, show the tests fail without the implementation. It runs them in a temporary '
-                           'copy and does not change the workspace.', root, identifier)
+            return _report('prove', ['prove', '--step', identifier], 'After the work, show the tests fail without the implementation. '
+                           'It runs them in a temporary copy and does not change the workspace.', root, identifier)
         if advice == 'note':
             reason = state['steps'][identifier]['base_proof']['reason']
-            return _report('test_first_note', ['test-first-note', '--step', identifier, '--reason', 'TEXT'],
-                           'prove did not confirm the tests: ' + reason + '. Improve the tests and prove again, '
-                           'or record why.', root, identifier)
+            return _report('test_first_note', ['test-first-note', '--step', identifier, '--reason', 'TEXT'], 'prove did not confirm the '
+                           'tests: ' + reason + '. Improve the tests and prove again, or record why.', root, identifier)
         pending = guidance['missing_assessments'] + guidance['unverified_assessments']
         if pending:
             argv = ['assess', '--step', identifier, '--check', str(pending[0]), '--verdict', 'VERDICT', '--rationale', 'TEXT']
-            return _report('assess', argv, 'Finish the work first. Then inspect the actual result and record an evidence-based verdict.', root, identifier)
+            first = 'Checks only: do not repeat the work. ' if state['steps'][identifier].get('revalidating') else 'Finish the work first. '
+            return _report('assess', argv, first + 'Inspect the actual result and record an evidence-based verdict.', root, identifier)
         if advice == 'satisfied':
             return _report('already_satisfied', ['verify', '--step', identifier, '--already-satisfied', '--rationale', 'TEXT'],
                            'The work was there before this step began, and prove shows that the tests need it. If more work remains, do it '
                            'first.', root, identifier)
         return _report('verify', ['verify', '--step', identifier], 'Checks only: do not repeat the work.' if state['steps'][identifier].get('revalidating')
-                       else 'Finish the work first; verify runs the declared checks.', root, identifier)
+                       else 'Finish the work first; verify runs the declared checks.' + (
+                           ' If nothing had to change, add --already-satisfied --rationale TEXT.' if 'test_first_exempt' in step else ''), root, identifier)
     return None
 
 
@@ -363,20 +365,6 @@ def next_action(contract, state, root=None, guidance_rows=None, coverage=None):
         return _completion_action(contract, state, root, coverage) or _finish_advice(contract, state, root)
     return _report('ask_user', [], 'No step can run: inspect denials, budgets and dependencies, then report them.',
                    root, requires_user=True)
-
-
-def with_controller(report, state, installation, root):
-    """After a skill upgrade every mutating command is refused until the change is acknowledged, so say that first."""
-    recorded = state.get('controller')
-    if (not recorded or recorded['engine_fingerprint'] == installation['engine_fingerprint']
-            or report['argv'] and report['argv'][0] in READ_ONLY):
-        return report
-    if not report['argv']:
-        return dict(report, note=report['note'] + ' The controller changed since this mission began, so commands that change state are '
-                    'refused until controller-adopt, which needs the user to confirm the upgrade.')
-    return _report('controller_adopt', ['controller-adopt', '--rationale', 'TEXT'],
-                   'The controller changed since this mission began (' + recorded['version'] + ' to ' + installation['version']
-                   + '). Adopt it only if the user upgraded the skill on purpose; then: ' + report['action'] + '.', root, requires_user=True)
 
 
 def _shorter(note, contract, state, command):

@@ -1,4 +1,5 @@
 """Read-only continuation hints; never confer execution authority."""
+import os
 from pathlib import Path
 from .settings import VERSION
 
@@ -8,6 +9,51 @@ def installation_identity():
     return {'version': VERSION,
             'cli': str(Path(__file__).resolve().parents[1] / 'mission.py'),
             'engine_fingerprint': engine_fingerprint()}
+
+
+def with_controller(report, state, installation, root):
+    """After a skill upgrade every mutating command is refused until the change is acknowledged, so say that first."""
+    from .next_action import READ_ONLY, _report
+    recorded = state.get('controller')
+    if (not recorded or recorded['engine_fingerprint'] == installation['engine_fingerprint']
+            or report['argv'] and report['argv'][0] in READ_ONLY):
+        return report
+    if not report['argv']:
+        return dict(report, note=report['note'] + ' The controller changed since this mission began, so commands that change state are '
+                    'refused until controller-adopt, which needs the user to confirm the upgrade.')
+    return _report('controller_adopt', ['controller-adopt', '--rationale', 'TEXT'],
+                   'The controller changed since this mission began (' + recorded['version'] + ' to ' + installation['version']
+                   + '). Adopt it only if the user upgraded the skill on purpose; then: ' + report['action'] + '.', root, requires_user=True)
+
+
+def new_work(root):
+    """Where the next mission goes, because one directory holds one mission and its evidence is kept."""
+    import shlex
+    while (root.resolve().parent / 'contract.json').is_file():
+        root = root.parent if root.parent.name else root.resolve().parent
+    number = 2
+    while os.path.lexists(str(root) + '-' + str(number)):
+        number += 1
+    name = shlex.quote(str(root) + '-' + str(number))
+    return ('New work needs its own mission: keep this one, write the draft in ' + name + ' and give --mission ' + name
+            + ' to init and every later command.')
+
+
+def occupied(root, path):
+    """Why init refuses a directory that already has a checkpoint, and the way on."""
+    import json
+    from .fsio import read_bounded
+    from .reports import goal_review_status
+    from .settings import MAX_STATE_BYTES
+    try:
+        state = json.loads(read_bounded(path, MAX_STATE_BYTES)[0].decode('utf-8-sig'))
+        if state.get('stop_reason') == 'done_verified' and goal_review_status(state) == 'pass':
+            return 'already initialized, and that mission is finished. ' + new_work(root)
+        if isinstance(state['steps'], dict):
+            return 'already initialized; handoff --compact shows where that mission stands and its next command'
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return 'already initialized or checkpoint entry requires recovery'
 
 
 def step_guidance(contract, state, step, active_step_present=None):

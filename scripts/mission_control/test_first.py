@@ -7,8 +7,12 @@ NOT_RUNNABLE_STATUSES = (126, 127)
 
 
 def implementation_paths(step):
-    tests = set(step['test_first']['test_paths'])
-    return [name for name in step['effects']['writes'] if name not in tests]
+    """Declared writes that are not tests. A directory that holds a test changes with it, so the other writes declared in it stand for it."""
+    from .scope_check import covered
+    tests = step['test_first']['test_paths']
+    names = [name for name in step['effects']['writes'] if name not in tests]
+    return [name for name in names if not (any(covered(test, [name]) for test in tests)
+                                           and any(other != name and covered(other, [name]) for other in names))]
 
 
 def validate_test_first(step):
@@ -77,6 +81,10 @@ def instead_of_red(contract, state, step, entry):
         way = way_to_start(contract, state, step, entry)
         return 'start it first: ' + way + (', then prove' + step_flag(step['id']) if way.endswith(' --revalidate') else '')
     if label == 'unconfirmed':
+        from .coverage import verification_is_current
+        if not verification_is_current(step, state):
+            return ('the files of this one changed after verify: ' + way_to_start(contract, state, step, entry) + ', then prove' + step_flag(step['id'])
+                    + ' shows whether its tests fail without the implementation')
         return 'this one is verified. prove' + step_flag(step['id']) + ' can still show that its tests fail without the implementation'
     return 'this one is verified and its red/green is ' + str(label)
 
@@ -233,8 +241,11 @@ def test_first_advice(contract, step, entry, workspace):
     if not red and not started:
         if notes or revalidating:
             return None
-        if current_result(step, entry, workspace) != 'red_against_base':
-            return 'red'
+        proof = current_result(step, entry, workspace)
+        if proof != 'red_against_base':
+            # red refuses tests that pass and names prove, so red cannot be the answer to a proof of such tests.
+            fails = (entry.get('base_proof', {}).get('control') or {}).get('exit_status')
+            return 'note' if proof and not fails else 'red'
         # A test written in this step is a change, so the ordinary verify records it.
         written = artifact_observations(workspace, step['effects']['writes'])
         return 'satisfied' if all(baseline.get(name) == value for name, value in written.items()) else None

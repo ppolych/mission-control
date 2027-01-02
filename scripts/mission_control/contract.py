@@ -6,6 +6,9 @@ CONTRACT_FIELDS = {'schema_version', 'mission', 'constraints', 'budget', 'steps'
 STEP_FIELDS = {'id', 'description', 'depends_on', 'verify', 'verify_timeout', 'risk', 'needs_approval',
                'commands', 'acceptance_refs', 'watch', 'retry', 'effects', 'legacy_passes',
                'test_first', 'test_first_exempt', 'manual_only', 'validation'}
+# A legacy contract becomes schema 2, where these names mean nothing.
+SCHEMA_3_FIELDS = {'acceptance_panel', 'acceptance', 'allowed_paths', 'revision', 'discipline', 'workspace_isolation', 'request',
+                   'acceptance_refs', 'watch', 'retry', 'effects', 'test_first', 'test_first_exempt', 'manual_only', 'validation'}
 
 
 def read_draft(path):

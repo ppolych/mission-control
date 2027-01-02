@@ -211,7 +211,8 @@ class CarriedScope(DraftFixture):
         self.begin(step('a'))
         path = self.work / '.mission/state/progress.json'
         from mission_control.guidance import installation_identity
-        from mission_control.next_action import next_action, with_controller
+        from mission_control.guidance import with_controller
+        from mission_control.next_action import next_action
         state = json.loads(path.read_text())
         state['controller'].update(version='0.0.1', engine_fingerprint='0' * 64)
         found = with_controller(next_action(self.data, state, Path('.mission')), state, installation_identity(), Path('.mission'))
