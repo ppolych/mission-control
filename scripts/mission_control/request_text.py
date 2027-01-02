@@ -13,7 +13,7 @@ RESERVATION = re.compile(r'^\W*CONTRACT\W*:\W*FAITHFUL\b.*\w')
 MAX_TEXT = 20_000
 MAX_SOURCE_BYTES = 256 * 1024
 MAX_PARTS = 60
-DRAFT_LINE = re.compile(r'^\W*DRAFT\W*:\W*([0-9a-f]{12})\W*$', re.M)
+DRAFT_LINE = re.compile(r'^[^\w\n]*DRAFT\W*:\W*([0-9a-f]{12})[^\w\n]*$', re.M)
 VERDICT_LINE = re.compile(r'^\W*CONTRACT\W*:\W*(?:(FAITHFUL)\W*|(DIFFERS)\b[\s*—:-]*(.*))$')
 
 
@@ -27,9 +27,11 @@ def validate_structure(contract):
         return
     value = contract['request']
     if (not isinstance(value, dict) or set(value) - {'text', 'sources', 'readings', 'background'} or not isinstance(value.get('text'), str)
-            or not value['text'].strip() or len(value['text']) > MAX_TEXT):
-        raise ValueError('request needs text, the user\'s words up to ' + str(MAX_TEXT) + ' characters, and optional sources, '
-                         'readings and background')
+            or not value['text'].strip()):
+        raise ValueError('request needs text, the user\'s words, and optional sources, readings and background')
+    if len(value['text']) > MAX_TEXT:
+        raise ValueError('request.text holds ' + str(len(value['text'])) + ' characters, and at most ' + str(MAX_TEXT) + ' fit. Save long pasted '
+                         'material, such as a log, in a file in the workspace, name it in request.sources, and keep the user\'s own sentences in text')
     text_list(value.get('sources', []), 'request sources', paths=True)
     text_list(value.get('background', []), 'request background')
     readings = value.get('readings', [])

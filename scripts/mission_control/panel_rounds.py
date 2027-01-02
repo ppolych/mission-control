@@ -6,7 +6,7 @@ voters until a majority agrees would turn a refutation into a pass."""
 import re
 
 TICKET_LENGTH = 12
-TICKET = re.compile(r'^\W*WORK:\W*([0-9a-f]{12})\b', re.M | re.I)
+TICKET = re.compile(r'^(?:[^\w\n]|_)*WORK[\W_]*:[\W_]*([0-9a-f]{12})(?![^\W_])', re.M | re.I)
 MAX_REFUSED_VERSIONS = 3
 
 
@@ -24,9 +24,11 @@ def named_work(command, reply):
     if command == 'skeptic-record':
         found = TICKET.findall(reply)
         return found[-1].lower() if found else None
-    from .panel import first_json_object
-    value = (first_json_object(reply) or {}).get('work')
-    return value if isinstance(value, str) and re.fullmatch('[0-9a-f]{12}', value) else None
+    from .panel import last_review
+    from .provenance import bounded_label
+    value = (last_review(reply) or {}).get('work')
+    # Another word there is a name too, and never the current one.
+    return bounded_label(value.strip().lower(), 40) or None if isinstance(value, str) else None
 
 
 def require_same_work(command, reply, current):
@@ -82,4 +84,6 @@ def earlier_findings(contract, state, limit=10):
     current = work_digest(contract, state)
     earlier = [review for review in reviews if review['work_digest'] != current and review['status'] == 'parsed']
     found = [finding for finding in earlier[-1]['findings'] if blocking(finding)] if earlier else []
-    return [finding['title'] + (' (' + finding['location'] + ')' if finding.get('location') else '') for finding in found[:limit]]
+    withheld = 'a finding whose title was withheld because it names something like a token or a password'
+    return [(withheld if finding['title'] == '[redacted]' else finding['title'])
+            + (' (' + finding['location'] + ')' if finding.get('location') else '') for finding in found[:limit]]

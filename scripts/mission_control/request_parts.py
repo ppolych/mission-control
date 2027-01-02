@@ -151,7 +151,7 @@ def unquoted_parts(text, quotes):
         cursor = start + len(part)
         marker = LIST_ITEM.match(part)
         letters = [at for at in range(start + (marker.end() if marker else 0), cursor) if whole[at].isalnum()]
-        # A bare list number or a rule line asks for nothing.
-        if any(whole[at].isalpha() for at in letters) and not accounted_for(whole, letters, covered):
+        # A bare list number or a rule line asks for nothing, but a list or a table may hold values alone, such as ports.
+        if letters and (marker or part.startswith('|') or any(whole[at].isalpha() for at in letters)) and not accounted_for(whole, letters, covered):
             parts.append(part)
     return list(dict.fromkeys(parts))

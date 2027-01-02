@@ -186,7 +186,7 @@ def skeptic(contract, state):
             'cases that no demand covers are no gaps: leave them out. '
             + LENGTH.format('If you do not refute, one or two sentences on what you checked are enough. ')
             + ticket_text(contract, state, 'Then repeat this line, which names the version you judged:\nWORK: NAME\n')
-            + 'End your reply with exactly one of these lines:\n'
+            + 'End your reply with exactly one of these lines, and add nothing after NOT_REFUTED:\n'
             'VERDICT: NOT_REFUTED\nVERDICT: REFUTED - <the criterion that is not met, and why>\n')
 
 

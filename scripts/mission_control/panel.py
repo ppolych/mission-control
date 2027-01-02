@@ -16,7 +16,9 @@ MAX_REPLY_BYTES = 256 * 1024
 MAX_FINDINGS = 200
 RESULT_KEYS = ('check', 'code', 'command_exit_status', 'signal', 'error_type', 'grade', 'identity', 'census')
 SHOWN_GAP = 100
-VERDICT_LINE = re.compile(r'^\W*VERDICT\W*:\W*(NOT_REFUTED|REFUTED)\b(?:[\s.*_`]*|[\s.*_`]*[-—:]+\s*(.*))$', re.M)
+VERDICT_LINE = re.compile(r'^[\W_]*VERDICT[\W_]*:[\W_]*(NOT_REFUTED|REFUTED)(?![^\W_])(.*)$')
+# The two forms of the brief repeated, or a question, decide nothing.
+UNDECIDED = re.compile(r'\s*\?|\W*(?:or\W+)?NOT_REFUTED\b', re.I)
 
 
 def settings(contract):
@@ -98,34 +100,42 @@ def work_digest(contract, state):
 
 
 def parse_vote(text):
-    """Only the last non-blank line votes: a verdict followed by second thoughts is not a vote."""
+    """Only the last line votes: a verdict followed by second thoughts is not a vote.
+
+    An acceptance with a remark can be a reservation, so it is unreadable. An objection counts however it goes on,
+    because a lost one could be replaced by a new vote."""
     from .provenance import bounded_label
-    lines = [line for line in text.splitlines() if line.strip()]
+    lines = [line for line in text.splitlines() if line.strip('`~ \t')]
     match = VERDICT_LINE.fullmatch(lines[-1]) if lines else None
-    if not match:
+    verdict, rest = match.groups() if match else ('', '')
+    if not match or (re.search(r'[^\W_]', rest) if verdict == 'NOT_REFUTED' else UNDECIDED.match(rest)):
         return {'verdict': 'inconclusive', 'gap': None}
-    verdict, gap = match.groups()
-    return {'verdict': verdict.lower(), 'gap': bounded_label((gap or '').strip(), 500) or None}
+    return {'verdict': verdict.lower(), 'gap': bounded_label(rest.strip(' \t.,:*_`-\u2013\u2014'), 500) or None}
 
 
-def first_json_object(text, attempts=20):
-    """The first JSON object in the reply; bounded tries, and deep nesting is unreadable, not a crash."""
-    start = text.find('{')
-    while start != -1 and attempts > 0:
-        attempts -= 1
+def last_review(text, attempts=200):
+    """The last JSON object with findings, as the last line of a vote counts: a reviewer may correct an earlier one.
+
+    Bounded tries; with more the reply is unreadable, and deep nesting is unreadable too, not a crash."""
+    found, rest, start = None, '', text.find('{')
+    while start != -1:
+        if not attempts:
+            return None
+        attempts, end = attempts - 1, start + 1
         try:
-            value, _ = json.JSONDecoder().raw_decode(text[start:])
-            if isinstance(value, dict):
-                return value
+            value, end = json.JSONDecoder().raw_decode(text, start)
+            if isinstance(value, dict) and 'findings' in value:
+                found, rest = value, text[end:]
         except (ValueError, RecursionError):
             pass
-        start = text.find('{', start + 1)
-    return None
+        start = text.find('{', end)
+    # A later one that cannot be read may hold a correction.
+    return None if '"findings"' in rest else found
 
 
 def parse_review(text, lifecycle=False):
     from .provenance import bounded_label
-    value = first_json_object(text)
+    value = last_review(text)
     if not value or not isinstance(value.get('findings'), list) or value.get('overall_correctness') not in (
             'patch is correct', 'patch is incorrect'):
         return {'status': 'inconclusive', 'findings': []}

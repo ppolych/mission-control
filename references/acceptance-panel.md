@@ -29,7 +29,8 @@ votes, at the same time, and save each whole reply, verbatim, under `.mission/re
 with `skeptic-record --content FILE` for each vote and `review-record --content FILE` for the review.
 
 - A skeptic reply counts only by its last line, `VERDICT: NOT_REFUTED` or `VERDICT: REFUTED - <gap>`; a review only by the
-  JSON the brief asks for. Replace an unreadable reply with a new vote.
+  last JSON object of the form the brief asks for. `NOT_REFUTED` with a remark is unreadable, because the remark can be a
+  reservation. Replace an unreadable reply with a new vote.
 - The panel is satisfied when more than half of at least `skeptics` votes are `NOT_REFUTED` and the latest review has no
   finding of priority 0 or 1 at confidence 0.5 or more. An unknown priority or confidence blocks.
 - A vote refutes for a demand of the request, its documents or a criterion, with a case the demand covers. Cases that nobody
