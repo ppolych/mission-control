@@ -1,6 +1,7 @@
 # Release validation history
 
 ## Contents
+- [Review of 0.4.3, 2027-01-02, same version](#review-of-043-2027-01-02-same-version)
 - [Release 0.4.3 verification, 2027-01-01](#release-043-verification-2027-01-01)
 - [Reliability patterns — same version, 2026-10-31](#reliability-patterns--same-version-2026-10-31)
 - [0.3.2 — quality, evidence and learning](#032--quality-evidence-and-learning)
