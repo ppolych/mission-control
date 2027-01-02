@@ -2,9 +2,9 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
-## Unreleased
+## 0.4.3.1
 
-Found by reviewing 0.4.3; the version number is unchanged.
+Fixes found by reviewing 0.4.3.
 
 - Test results are read more strictly. A Node file without tests is no passed test, a cancelled Node test is a failed one, and an npm, pnpm, yarn or bun script that exits 0 although its summary counts failures does not pass. Maven modules are added up, `bun test` is counted, and colored output, an aborted Cargo test binary and the results of Python 3.14 are read correctly.
 - A check whose background process keeps the output open no longer loses its result. Output with very many empty lines no longer stalls the controller.

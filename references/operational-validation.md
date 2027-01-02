@@ -1,7 +1,7 @@
 # Release validation history
 
 ## Contents
-- [Review of 0.4.3, 2027-01-02, same version](#review-of-043-2027-01-02-same-version)
+- [Release 0.4.3.1 verification, 2027-01-02](#release-0431-verification-2027-01-02)
 - [Release 0.4.3 verification, 2027-01-01](#release-043-verification-2027-01-01)
 - [Reliability patterns — same version, 2026-10-31](#reliability-patterns--same-version-2026-10-31)
 - [0.3.2 — quality, evidence and learning](#032--quality-evidence-and-learning)
@@ -18,7 +18,7 @@
 - [Agent-usability review at unchanged 0.3.3](#agent-usability-review-at-unchanged-033)
 - [Performance measurement](#performance-measurement)
 Initial operational run: 2026-10-31, release **0.3.1**. Later release records
-are appended below; current release is **0.4.3**.
+are appended below; current release is **0.4.3.1**.
 Test counts are the number `unittest` reports (`Ran N tests`), which equals
 `unittest.defaultTestLoader.discover('tests').countTestCases()`. A text count of
 `def test_` is lower, because test classes inherit test methods from shared fixtures.
@@ -48,7 +48,7 @@ live approval/workspace identity. Lesson scans are bounded historical context.
 Polling/retry classifications and review quality are agent guidance, not an
 external process monitor, permission system or measured autonomy benchmark.
 
-## Review of 0.4.3, 2027-01-02, same version
+## Release 0.4.3.1 verification, 2027-01-02
 
 `evals/check_all.sh` passed on WSL2: 1302 tests in each of two passes, the second with a symlinked `TMPDIR`. All 248 mutants were caught, 15 of them new. Four reviews reproduced their findings as scripts; the scripts were run again after the fixes. In 244 saved skeptic replies and briefs no `NOT_REFUTED` line had a remark, so the stricter reading loses none of those votes. pytest, jest, vitest, mocha, bun, Maven and .NET are not installed here, so their summaries were tested as text only. No agent session and no macOS run was performed.
 
