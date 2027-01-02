@@ -91,7 +91,7 @@ def go_events(output):
 def unittest_events(output):
     rows = re.findall(r'^\S+ \(([^()\n]+)\)(?:\n[^\n]+)? \.\.\. (ok|FAIL|ERROR|skipped\b.*)$', output, re.M)
     outcomes = [(name, 'pass' if result == 'ok' else 'skip' if result.startswith('skipped') else 'fail') for name, result in rows]
-    summaries = re.findall(r'^Ran (\d+) tests? in [^\n]+\n\s*(OK|FAILED)(?: \(([^\n]*)\))?$', output, re.M)
+    summaries = re.findall(r'^Ran (\d+) tests? in [^\n]+\n\s*(OK|FAILED)(?: \(([^\n]*)\))? ?$', output, re.M)
     if len(summaries) != 1 or len(re.findall(r'^Ran \d+ tests? in ', output, re.M)) != 1:
         return outcomes, False
     count, status, details = summaries[0]
@@ -154,8 +154,9 @@ def reconcile(check, output, spec, truncated=False):
     parse = {'go': go_events, 'unittest': unittest_events, 'cargo': cargo_events, 'pytest': pytest_events}.get(runner(check))
     if parse is None:
         raise ValueError(UNSUPPORTED)
+    from .validation_tier import plain
     try:
-        outcomes, complete = parse(output)
+        outcomes, complete = parse(plain(output))
     except (ValueError, OverflowError):
         # A malformed or unrepresentable count is a failed observation, never a lost attempt.
         outcomes, complete = [], False

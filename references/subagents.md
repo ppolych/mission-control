@@ -76,6 +76,10 @@ project chose, so any JavaScript runner's summary is read there. Go counts tests
 command must use one of them. `go test -list`, `-c` and `-run '^$'` run no tests and grade `build_only`.
 For counted Go tests, a package summary alone leaves the count unknown. A suite with only skipped tests grades
 `build_only`. Disabled flags such as `-v=false` and `-json=false` do not satisfy the draft requirement.
+Node reports a file that ran no test as one passing test named after the file, and such a file does not count; neither
+does a plain script with assertions that `node --test` runs. A cancelled Node test counts as failed. When an `npm`, `pnpm`,
+`yarn` or `bun` script ends with success although its summary counts failed tests, as with `runner | tee log`, the
+`test_first` check fails.
 
 In a strict mission whose `status` records a `controller`, the `test_first` command of each step must reach
 `assertions_executed`, or verify fails with the reason. Drafting refuses a `test_first` command that is not a recognized

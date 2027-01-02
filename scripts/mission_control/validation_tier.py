@@ -22,8 +22,17 @@ BUILD_SUBCOMMANDS = {
     'dotnet': {'build'}, 'docker': {'build'},
 }
 NPM_BUILD_SCRIPTS = {'build', 'lint', 'typecheck', 'type-check', 'check'}
-RUNNER_EXAMPLES = ('["go", "test", "./..."], ["python3", "-m", "pytest"], ["python3", "-m", "unittest"], '
+RUNNER_EXAMPLES = ('["go", "test", "-v", "./..."], ["python3", "-m", "pytest"], ["python3", "-m", "unittest"], '
                    '["cargo", "test"], ["npm", "test"] or ["node", "--test"]')
+
+COLORS = re.compile(r'\x1b\[[0-9;]*m')
+JS_FILE = r'\S[^\n]*\.[cm]?[jt]sx?'
+# A runner that found nothing to run prints one of these instead of a summary.
+NO_TESTS_FOUND = re.compile(r'^(?:Could not find \'|npm (?:ERR!|error) Missing script: |Error: no test specified$)', re.M)
+
+
+def plain(output):
+    return COLORS.sub('', output)
 
 
 def program_name(argv):
@@ -116,7 +125,8 @@ def number_before(text, label):
 
 
 def go_counts(output, require_test_events=False):
-    verbose = re.findall(r'^\s*--- (PASS|FAIL|SKIP): ', output, re.M)
+    # The result follows on the same line when the tested code printed text without a line end.
+    verbose = [a or b for a, b in re.findall(r'^(?:[ \t]*--- (PASS|FAIL|SKIP): |\S.*?--- (PASS|FAIL|SKIP): \S+ \(\d+\.\d+s\)\s*$)', output, re.M)]
     events = re.findall(r'"Action":"(pass|fail|skip)","Package":"[^"]*","Test":', output)
     if verbose or events:
         found = [word.lower() for word in verbose] + events
@@ -135,7 +145,10 @@ def cargo_counts(output):
     lines = re.findall(r'^test result: .*$', output, re.M)
     if not lines:
         return None
-    return tuple(sum(number_before(line, label) for line in lines) for label in ('passed', 'failed', 'ignored')) + ('tests',)
+    counts = tuple(sum(number_before(line, label) for line in lines) for label in ('passed', 'failed', 'ignored'))
+    if not counts[0] + counts[1] and len(re.findall(r'^running \d+ tests?$', output, re.M)) > len(lines):
+        return None  # a test aborted its whole binary, which then prints no result
+    return counts + ('tests',)
 
 
 def unittest_counts(output):
@@ -143,6 +156,9 @@ def unittest_counts(output):
     if not ran:
         return None
     tail = output[output.rindex('Ran ' + ran[-1]):]
+    # Text that the tests printed can follow, because Python writes its buffered output at the end.
+    summary = re.match(r'[^\n]*\n\s*((?:OK|FAILED|NO TESTS RAN)\b[^\n]*)', tail)
+    tail = summary[1] if summary else tail
     failed = sum(int(n) for n in re.findall(r'(?<!expected )(?:failures|errors)=(\d+)', tail))
     skipped = sum(int(n) for n in re.findall(r'skipped=(\d+)', tail))
     passed = max(int(ran[-1]) - failed - skipped, 0)
@@ -162,7 +178,25 @@ def tap_counts(output):
     passed, failed = last('pass'), last('fail')
     if passed is None and failed is None:
         return None
-    return passed or 0, failed or 0, last('skipped') or 0, 'tests'
+    return max((passed or 0) - files_without_tests(output), 0), (failed or 0) + (last('cancelled') or 0), last('skipped') or 0, 'tests'
+
+
+def files_without_tests(output):
+    """Node counts a file that ran no test, also because a name pattern left all of them out, as one passing test."""
+    runs = re.split(r'^(?:#|\u2139) pass \d+$', output, flags=re.M)
+    last = runs[-2] if len(runs) > 1 else output
+    tap = re.findall(r'^# Subtest: (' + JS_FILE + r')\n(?:#[^\n]*\n)*ok \d+ - \1\n(?!  ---\n(?:  [^\n]*\n)*?  type: \'suite\')', last, re.M)
+    parents = set(re.findall(r'^\u25b6 ([^\n]+)$', last, re.M))
+    spec = [name for name in re.findall(r'^\u2714 (' + JS_FILE + r') \([\d.]+ms\)$', last, re.M) if name not in parents]
+    return len(tap) + len(spec)
+
+
+def bun_counts(output):
+    rows = dict(reversed(pair) for pair in re.findall(r'^ *(\d+) (pass|fail|skip|errors?)$', output, re.M))
+    if not {'pass', 'fail'} & set(rows):
+        return None
+    failed = sum(int(rows.get(key, 0)) for key in ('fail', 'error', 'errors'))
+    return int(rows.get('pass', 0)), failed, int(rows.get('skip', 0)), 'tests'
 
 
 def deno_counts(output):
@@ -173,10 +207,12 @@ def deno_counts(output):
 
 
 def maven_counts(output):
-    lines = re.findall(r'^\S*\s*Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)', output, re.M)
+    lines = re.findall(r'^\S*[ \t]*Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)', output, re.M)
     if not lines:
         return None
-    run, failures, errors, skipped = map(int, lines[-1])
+    # Each module ends with its total; the lines of its classes also name a time.
+    totals = re.findall(r'^\S*[ \t]*Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)(?!.*Time elapsed)', output, re.M)
+    run, failures, errors, skipped = (sum(map(int, column)) for column in zip(*(totals or lines[-1:])))
     return max(run - failures - errors - skipped, 0), failures + errors, skipped, 'tests'
 
 
@@ -189,8 +225,8 @@ def dotnet_counts(output):
 
 
 def mocha_counts(output):
-    passing = re.findall(r'^\s*(\d+) passing\b', output, re.M)
-    failing = re.findall(r'^\s*(\d+) failing\b', output, re.M)
+    passing = re.findall(r'^[ \t]*(\d+) passing\b', output, re.M)
+    failing = re.findall(r'^[ \t]*(\d+) failing\b', output, re.M)
     if not passing and not failing:
         return None
     return int(passing[-1]) if passing else 0, int(failing[-1]) if failing else 0, 0, 'tests'
@@ -212,7 +248,7 @@ def summary_line_counts(output):
 
 
 def nextest_counts(output):
-    lines = re.findall(r'^\s*Summary \[.*?\]\s+\d+ tests? run: (.*)$', output, re.M)
+    lines = re.findall(r'^[ \t]*Summary \[.*?\]\s+\d+ tests? run: (.*)$', output, re.M)
     if not lines:
         return None
     return number_before(lines[-1], 'passed'), number_before(lines[-1], 'failed'), number_before(lines[-1], 'skipped'), 'tests'
@@ -237,8 +273,10 @@ def parsers_for(argv):
         return (maven_counts,)
     if program == 'dotnet':
         return (dotnet_counts,)
+    if program == 'bun' and rest[:1] == ['test']:
+        return (bun_counts,)
     # npm, pnpm, yarn, bun and npx run a script the project chose, so any JavaScript runner's summary may appear.
-    return (summary_line_counts, mocha_counts, tap_counts)
+    return (summary_line_counts, mocha_counts, tap_counts, bun_counts)
 
 
 def summary_counts(output, argv=()):
@@ -255,7 +293,7 @@ def grade(check, output, require_tests=False):
     tier = argv_tier(check)
     if tier != ASSERTIONS:
         return {'tier': tier}
-    program = program_name(check[1:])
+    program, output = program_name(check[1:]), plain(output)
     try:
         if program == 'go':
             counts = go_counts(output, require_test_events=require_tests or bool(go_count_flags(check[3:])))
@@ -263,6 +301,8 @@ def grade(check, output, require_tests=False):
             counts = summary_counts(output, check[1:])
     except (ValueError, OverflowError):
         counts = None
+    if counts is None and (program == 'node' or program in NODE_MANAGERS) and NO_TESTS_FOUND.search(output):
+        counts = 0, 0, 0, 'tests'
     if counts is None:
         return {'tier': UNKNOWN, 'runner': program}
     passed, failed, skipped, unit = counts
@@ -289,6 +329,9 @@ def describe(record):
 
 def shortfall(record):
     """Why a test-first check did not prove executed tests, or None when it did."""
+    if record.get('runner') in NODE_MANAGERS and record.get('failed'):
+        return ('the test command reported success, but its own summary counts ' + str(record['failed']) + ' failed; a script such '
+                'as "runner | tee log" ends with the status of its last command, so call the runner directly')
     if record['tier'] == ASSERTIONS:
         return None
     if record['tier'] == BUILD_ONLY:

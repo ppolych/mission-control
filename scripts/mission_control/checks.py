@@ -121,7 +121,7 @@ def run_captured(cmd,cwd,limit,with_limit=False,metadata=None):
     def drain():
         nonlocal size, complete
         with os.fdopen(read_end, 'rb') as stream:
-            for chunk in iter(lambda: stream.read(65536), b''):
+            for chunk in iter(lambda: stream.read1(65536), b''):
                 size += len(chunk)
                 if identity is not None:
                     identity.update(chunk)
@@ -144,7 +144,8 @@ def run_captured(cmd,cwd,limit,with_limit=False,metadata=None):
         truncated = size > TAIL_BYTES
         if metadata is not None and started and complete and not reader.is_alive():
             metadata['output_digest'] = {'sha256': identity.hexdigest(), 'bytes': size, 'truncated': truncated}
-    if reader.is_alive() or not complete:
+    # A process that the command detached can hold the pipe open. All that the command itself wrote is read by now.
+    if not complete and not reader.is_alive():
         raise OSError('check output could not be read completely')
     output = bytes(tail).decode('utf-8', 'replace')
     if with_limit:
