@@ -47,6 +47,10 @@ live approval/workspace identity. Lesson scans are bounded historical context.
 Polling/retry classifications and review quality are agent guidance, not an
 external process monitor, permission system or measured autonomy benchmark.
 
+## Review of 0.4.3, 2027-01-02, same version
+
+`evals/check_all.sh` passed on WSL2: 1302 tests in each of two passes, the second with a symlinked `TMPDIR`. All 248 mutants were caught, 15 of them new. Four reviews reproduced their findings as scripts; the scripts were run again after the fixes. In 244 saved skeptic replies and briefs no `NOT_REFUTED` line had a remark, so the stricter reading loses none of those votes. pytest, jest, vitest, mocha, bun, Maven and .NET are not installed here, so their summaries were tested as text only. No agent session and no macOS run was performed.
+
 ## Release 0.4.3 verification, 2027-01-01
 
 `evals/check_all.sh` passed on WSL2: 1254 tests in each of two passes, the second with a symlinked `TMPDIR`. All 233 mutants were caught.

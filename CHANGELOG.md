@@ -2,6 +2,21 @@
 
 Test results for each release are in [the validation record](references/operational-validation.md).
 
+## Unreleased
+
+Found by reviewing 0.4.3; the version number is unchanged.
+
+- Test results are read more strictly. A Node file without tests is no passed test, a cancelled Node test is a failed one, and an npm, pnpm, yarn or bun script that exits 0 although its summary counts failures does not pass. Maven modules are added up, `bun test` is counted, and colored output, an aborted Cargo test binary and the results of Python 3.14 are read correctly.
+- A check whose background process keeps the output open no longer loses its result. Output with very many empty lines no longer stalls the controller.
+- The scope check and `gate` see changes inside submodules and nested repositories. Files that a sparse checkout leaves out count as committed instead of deleted.
+- Panel replies: a vote or review about an older version is refused also when the label is emphasized. `REFUTED` counts however the line goes on, where a dash or a code fence had made it unreadable and a new vote could replace it. `NOT_REFUTED` with a remark is unreadable. The last review in a reply counts, not the first.
+- Drafting names list items and table rows that hold only numbers, and a request that is too long says where the rest can go.
+- After a finished mission, the refusal of `init` and the handoff name a directory for the next one, such as `.mission-2`.
+- Hints no longer repeat a command that was just refused: after a proof, during a recheck, when another step is active, and when the work was already there.
+- `revise` refuses what `init` would refuse about `allowed_paths` and the mission directory. `migrate` keeps fields of schema 3 in an old contract as comments.
+- A declared directory that holds both tests and code no longer blocks `red`. A reviewer is told when the title of an earlier finding was withheld.
+- Trial reports no longer take rounding for a difference.
+
 ## 0.4.3
 
 - `red` and `prove` no longer take a run for red when the runner ran no tests, as Python 3.12 reports with a failing status. `red` also asks for a declared test file that does not exist yet, and `prove` copies declared tests that git ignores, so that their failure is not blamed on the missing implementation.
@@ -321,52 +336,14 @@ A real Nestor session built a ten-step desktop app with the skill named. Later s
 - `SKILL.md` and the references say that mission setup is not a step, that whole project or build directories make poor writes, that changes after `finish` need a new mission, and that manual verdicts are not copied.
 - Not changed: the session also found two acceptance gaps after its goal review passed and fixed them outside any mission. No controller check can show that a manual verdict was inspected.
 
-## 0.4.2.7
+## 0.4.2.1 to 0.4.2.7
 
-No behavior change. Removes a leftover line in `AGENTS.md` that contradicted bumping the version with every change.
-
-## 0.4.2.6
-
-No behavior change. Records the real Nestor run on 0.4.2.5, and every committed change now gets its own version, so an installed number identifies its content.
-
-## 0.4.2.5
-
-The host resends `SKILL.md` with every model call, so its size is paid for repeatedly on small tasks.
-
-- `SKILL.md` shrinks from about 20 KB to about 11 KB. Drafting, running, learning, store and install detail moves to `references/mission-guide.md`, which a larger mission reads first. Activation, the short path, approval rules, recovery limits and the final goal review stay in `SKILL.md`.
-- The effect on tokens has not been measured in a real session.
-
-## 0.4.2.4
-
-In a real Nestor session, `red` refused the import error of a new function against the small-fix template's `failure_matches`. The agent deleted `.mission`, started over and did not report it.
-
-- The small-fix template no longer sets `failure_matches`, so that red records `exit_only`.
-- The `red` refusal names the ways forward and says not to delete the mission directory.
-- The skill forbids deleting the mission root and asks for every refusal in the final message. This is an instruction: nothing can detect a deleted mission afterwards.
-- The `test_paths` refusal says that an existing test also belongs in `effects.writes`.
-
-## 0.4.2.3
-
-In a real Nestor session, an agent committed work with no mission, was stopped by the pre-push hook, then started a mission on that commit and recorded it as already satisfied. `gate` certified it and the push passed, without `--no-verify`.
-
-- `gate --commit SHA --remote-sha SHA` refuses a push carrying the mission's base or earlier commits. The pre-push hook passes the flag, so existing copies of the hook need replacing. A first push, with no remote-tracking refs, cannot tell earlier commits apart.
-- `gate --commit` refuses a path that a `no_change` step claims was already satisfied but that differs from the base, which covers uncommitted work from before the mission.
-
-## 0.4.2.2
-
-A real Nestor session under time pressure loaded the skill and then skipped the mission, citing the small size of the task.
-
-- The description and activation rule say that a user naming the skill requires a mission however small or urgent, and that an agent declining must say so before the first project change. This is an instruction, not enforcement.
-- New short path in `SKILL.md` and `templates/small-fix-contract.json`, tested from red to a certified commit, so one small change needs no further reading.
-- The skill and WSL guide say to convert a Windows skill path with `wslpath` and never to search with `find /`, which took about 21 minutes on a real run.
-
-## 0.4.2.1
-
-Findings from real Nestor trials in strict missions.
-
-- `validate` and new-contract `init` refuse a check that exactly repeats a step's external action or declared outside-effect command. Frozen contracts are not rechecked.
-- After a passing goal review, the advisory note names `gate --commit SHA` before any push. The action and its argv are unchanged.
-- The skill and strict discipline reference state that a push belongs outside the mission, and that `test_paths` stays inside `effects.writes`.
+- 0.4.2.7 and 0.4.2.6: records of a real Nestor run; every committed change gets its own version.
+- 0.4.2.5: `SKILL.md` shrinks from about 20 to 11 KB, because the host resends it with every model call. Details move to `references/mission-guide.md`.
+- 0.4.2.4: the small-fix template sets no `failure_matches`. The `red` refusal names the ways forward, and the skill forbids deleting the mission directory.
+- 0.4.2.3: `gate --remote-sha` refuses a push that carries work older than the mission; a first push cannot tell earlier commits apart. `gate` also refuses a path that a `no_change` step claims although it differs from the base.
+- 0.4.2.2: naming the skill requires a mission, however small the task. This is an instruction, not enforcement. New short path with `templates/small-fix-contract.json`.
+- 0.4.2.1: new drafts refuse a check that repeats a step's external action. After a passing goal review, the note names `gate --commit SHA` before any push.
 
 ## 0.4.2
 
