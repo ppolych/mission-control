@@ -197,6 +197,9 @@ The latest statement applies, and every note stays in history and the journal.
 A link is observed by its target, never through it. Bytecode in `__pycache__` is not work and is left out of a
 declared directory. The scope check ignores it too, unless git tracks it or a commit adds it.
 
+Changes inside a submodule, or in another repository that lies in the workspace, are named file by file, such as
+`vendor/lib.py`. The directory itself, `vendor`, is named when its commit changed.
+
 **Limits.** Ignored files, changes outside the workspace, and a write undone within the step are not seen.
 Outside git nothing is observed. Repository configuration such as a clean filter can still run during
 `git status`; `core.fsmonitor` is disabled, but this does not protect against a hostile repository.

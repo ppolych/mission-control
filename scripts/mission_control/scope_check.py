@@ -30,6 +30,11 @@ def path_digest(workspace, name):
         # The target is the content git keeps for a link; it is read, never followed.
         return digest({'status': 'link', 'target': os.readlink(os.path.join(workspace, path))})
     except OSError:
+        from .repository_paths import nested_head
+        nested, head = nested_head(workspace, path)
+        if nested:
+            # Its changed files have names of their own, so the directory stands for its commit only.
+            return digest({'status': 'repository', 'head': head})
         return digest(observe_artifact(workspace, path, listed=True))
 
 
@@ -72,20 +77,17 @@ def bytecode(name):
 
 def snapshot(workspace, root):
     """Dirty paths and HEAD now; any failure is reported as unavailable, never as clean."""
+    from .repository_paths import changed_paths
     try:
         prefix, head = head_with(workspace, '--show-prefix')
-        items = null_separated(run_git(workspace, 'status', '--porcelain=v1', '-z', '--untracked-files=all',
-                                       '--no-renames', '--ignore-submodules=dirty', '--', '.'))
+        items = changed_paths(workspace, bytecode, prefix)
     except GitError as error:
         return {'status': 'unavailable', 'reason': str(error)}
-    items = [item for item in items if not (item.startswith('??') and bytecode(item[3:]))]
     if len(items) > MAX_SCOPE_PATHS:
         return {'status': 'unavailable', 'reason': 'more than ' + str(MAX_SCOPE_PATHS) + ' changed paths'}
     mission = mission_relative(root, workspace)
     paths = {}
-    for item in items:
-        name = item[3:]
-        name = name[len(prefix):] if name.startswith(prefix) else name
+    for name in items:
         if not excluded(name, mission, workspace):
             paths[name] = path_digest(workspace, name)
     return {'status': 'available', 'head': head, 'prefix': prefix, 'paths': paths}

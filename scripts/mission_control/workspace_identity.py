@@ -64,15 +64,17 @@ def files_without_git(root, mission):
     return paths
 
 
-def workspace_files(root, mission, fmt):
+def workspace_files(root, mission, fmt, left_out=None):
     if not fmt:
         return files_without_git(root, mission)
     from .git_read import null_separated, run_git
-    # With -t each name follows a tag, which is ? for a file outside the index.
+    # With -t each name follows a tag, which is ? for a file outside the index and S for one that a sparse checkout leaves out.
     listed = null_separated(run_git(root, 'ls-files', '-z', '-t', '--cached', '--others', '--exclude-standard', '--', '.'))
     names = [row[2:] for row in listed if row[0] != '?' or not derived(row[2:])]
     if len(names) > MAX_TREE_ENTRIES or len(names) != len(set(names)):
         raise ValueError('validation needs a bounded, unambiguous Git index')
+    if left_out is not None:
+        left_out.update(row[2:] for row in listed if row[0] == 'S')
     return [name for name in names if not excluded(name, mission, root)]
 
 
@@ -136,12 +138,13 @@ class Observation:
         self._listing = None
         self._files = {}
         self._committed = None
-        self._modes = None
+        self._index = None
+        self._left_out = set()
 
     def listing(self):
         if self._listing is None:
             fmt, head = git_context(self.workspace)
-            self._listing = fmt, head, frozenset(workspace_files(self.workspace, self.mission, fmt))
+            self._listing = fmt, head, frozenset(workspace_files(self.workspace, self.mission, fmt, self._left_out))
         return self._listing
 
     def file(self, name, fmt, remaining):
@@ -176,13 +179,21 @@ class Observation:
 
     def mode(self, name, seen):
         """The mode git would commit: its index decides when core.fileMode is false."""
-        from .git_read import ignores_file_mode, null_separated, run_git
+        from .git_read import ignores_file_mode
         if not self.listing()[0] or not ignores_file_mode(self.workspace):
             return seen
-        if self._modes is None:
+        return self.index().get(name, ['100644'])[0]
+
+    def index(self):
+        from .git_read import null_separated, run_git
+        if self._index is None:
             rows = null_separated(run_git(self.workspace, 'ls-files', '-s', '-z', '--', '.'))
-            self._modes = {name: meta.split(' ')[0] for meta, _, name in (row.partition('\t') for row in rows)}
-        return self._modes.get(name, '100644')
+            self._index = {name: meta.split(' ')[:2] for meta, _, name in (row.partition('\t') for row in rows)}
+        return self._index
+
+    def sparse(self, name):
+        """Mode and object ID of a file that a sparse checkout leaves out on purpose; git commits it unchanged."""
+        return self.index().get(name) if name in self._left_out else None
 
     def committed_tree(self, head):
         if self._committed is None:
@@ -208,6 +219,8 @@ def measure(observed, step):
         remaining -= size
         if name in paths and blob:
             tree[name] = [observed.mode(name, blob[0]), blob[1]]
+        elif name in paths and observed.sparse(name):
+            tree[name] = observed.sparse(name)
         if raw or name in declared:
             content[name] = raw
     return {'head': head, 'tree': digest(tree), 'content': digest(content), 'format': fmt,
